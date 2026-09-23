@@ -36,6 +36,7 @@ const outDir = join(ROOT, values.out ?? (profile === 'e2e' ? 'dist-e2e' : 'dist'
 /** Точки входа TypeScript → файлы в dist. */
 const ENTRIES: readonly { src: string; out: string; format: 'esm' | 'iife' }[] = [
   { src: 'background/index.ts', out: 'background.js', format: 'esm' },
+  { src: 'content/content.ts', out: 'content.js', format: 'iife' },
   { src: 'popup/popup.ts', out: 'popup/popup.js', format: 'esm' },
   { src: 'options/options.ts', out: 'options/options.js', format: 'esm' },
 ];

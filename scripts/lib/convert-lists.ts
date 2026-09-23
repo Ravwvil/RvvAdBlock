@@ -3,6 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compileList } from '../../src/converter/compile.ts';
+import { buildCosmetic, type CosmeticOutput } from '../../src/converter/cosmetic-build.ts';
 import type { DnrRule } from '../../src/converter/dnr-types.ts';
 import { checkStaticLimits } from '../../src/converter/limits.ts';
 import { formatReport, type ListReport } from '../../src/converter/report.ts';
@@ -15,6 +16,7 @@ import {
   type FilterListMeta,
   type FiltersMeta,
 } from '../../src/shared/filters-meta.ts';
+import { COSMETIC_DIR, COSMETIC_META_PATH, shardPath } from '../../src/shared/cosmetic-format.ts';
 import type { RulesetResource } from './manifest.ts';
 import { ROOT } from './paths.ts';
 import { readRawList } from './raw-lists.ts';
@@ -75,15 +77,27 @@ export function runConversion(options: ConversionOptions): ConversionResult {
     const raw = readRawList(rawDir, list.id);
     const compiled = compileList(raw.text, { verifyRegex });
     const ruleset = buildRuleset(compiled.network);
+    return { list, raw, compiled, ruleset };
+  });
+
+  const cosmetic = buildCosmetic(
+    built.map((b) => ({
+      id: b.list.id,
+      filters: b.compiled.cosmetic,
+      hostExceptions: b.compiled.hostExceptions,
+    })),
+  );
+  for (const { list, raw, compiled, ruleset } of built) {
+    const cosmeticStats = cosmetic.stats.get(list.id);
     reports.push({
       id: list.id,
       title: list.title,
       version: raw.meta.version,
       stats: compiled.stats,
       ruleset: ruleset.stats,
+      ...(cosmeticStats ? { cosmetic: cosmeticStats } : {}),
     });
-    return { list, raw, compiled, ruleset };
-  });
+  }
 
   const limits = checkStaticLimits(built.map((b) => ({ id: b.list.id, rules: b.ruleset.rules })));
   console.log(formatReport(reports, limits));
@@ -128,5 +142,18 @@ export function runConversion(options: ConversionOptions): ConversionResult {
   }
   const meta: FiltersMeta = { lists: metaLists };
   writeFileSync(join(options.outDir, FILTERS_META_PATH), JSON.stringify(meta, null, 2) + '\n');
+  writeCosmetic(options.outDir, cosmetic);
   return { rulesets };
+}
+
+function writeCosmetic(outDir: string, cosmetic: CosmeticOutput): void {
+  for (const [id, css] of cosmetic.genericCss) {
+    mkdirSync(join(outDir, COSMETIC_DIR, id), { recursive: true });
+    const file = cosmetic.meta.lists[id].genericFile;
+    if (file) writeFileSync(join(outDir, file), css);
+    cosmetic.shards.get(id)?.forEach((shard, index) => {
+      writeFileSync(join(outDir, shardPath(id, index)), JSON.stringify(shard));
+    });
+  }
+  writeFileSync(join(outDir, COSMETIC_META_PATH), JSON.stringify(cosmetic.meta));
 }

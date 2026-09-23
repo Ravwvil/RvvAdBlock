@@ -1,6 +1,7 @@
 // Service worker расширения.
 // Все обработчики событий регистрируются синхронно на верхнем уровне модуля, чтобы Chrome
 // мог «разбудить» остановленный service worker по событию. Состояние в памяти не хранится.
+import { handleCosmeticRequest } from './cosmetic.ts';
 import { createSerialQueue } from './queue.ts';
 import { reconcile } from './reconcile.ts';
 import { handleUiRequest } from './rpc.ts';
@@ -22,7 +23,21 @@ function syncState(reason: string): void {
 chrome.runtime.onInstalled.addListener(({ reason }) => syncState(`onInstalled:${reason}`));
 chrome.runtime.onStartup.addListener(() => syncState('onStartup'));
 
+function isCosmeticRequest(message: unknown): boolean {
+  return (
+    typeof message === 'object' &&
+    message !== null &&
+    (message as { type?: unknown }).type === 'cosmetic:request'
+  );
+}
+
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+  if (isCosmeticRequest(message)) {
+    void handleCosmeticRequest(sender)
+      .catch((error: unknown) => console.error('Ошибка косметической фильтрации:', error))
+      .finally(() => sendResponse({ ok: true }));
+    return true;
+  }
   void handleUiRequest(message, sender, queue).then(sendResponse);
   return true; // ответ асинхронный
 });

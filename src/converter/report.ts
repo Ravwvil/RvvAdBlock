@@ -1,5 +1,6 @@
 // Текстовый отчёт конвертера: сколько сконвертировано и сколько пропущено, по причинам.
 import type { CategoryStats, ListStats } from './compile.ts';
+import type { CosmeticListStats } from './cosmetic-build.ts';
 import type { LimitsResult } from './limits.ts';
 import { SKIP_REASONS, type SkipReason } from './reasons.ts';
 import type { RulesetStats } from './ruleset.ts';
@@ -10,6 +11,7 @@ export interface ListReport {
   readonly version: string | null;
   readonly stats: ListStats;
   readonly ruleset: RulesetStats;
+  readonly cosmetic?: CosmeticListStats;
 }
 
 const percent = (part: number, total: number): string =>
@@ -52,6 +54,13 @@ export function formatReport(lists: readonly ListReport[], limits: LimitsResult)
       `  ${''.padEnd(18)} слито ${r.mergedFilters} фильтров «||host^» в ${r.mergedRules} правил ` +
         `с requestDomains; избыточных доменов ${r.redundantDomains}, дублей ${r.duplicates}`,
       categoryLine('Косметика:', list.stats.cosmetic),
+      ...(list.cosmetic
+        ? [
+            `  ${''.padEnd(18)} общих ${list.cosmetic.generic} (+ ${list.cosmetic.conditional} с исключениями), ` +
+              `доменных ${list.cosmetic.specificEntries} на ${list.cosmetic.specificDomains} доменах, ` +
+              `исключений ${list.cosmetic.exceptionEntries}`,
+          ]
+        : []),
       ...skippedLines('сетевые', list.stats.network),
       ...skippedLines('косметика', list.stats.cosmetic),
     );

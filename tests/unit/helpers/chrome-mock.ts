@@ -104,6 +104,9 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
         },
       ),
     },
+    scripting: {
+      insertCSS: vi.fn((_injection: chrome.scripting.CSSInjection) => Promise.resolve()),
+    },
     action: {
       setBadgeBackgroundColor: vi.fn(() => Promise.resolve()),
       setBadgeTextColor: vi.fn(() => Promise.resolve()),
