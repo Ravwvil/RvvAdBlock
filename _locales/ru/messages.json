@@ -1,0 +1,22 @@
+{
+  "extName": {
+    "message": "RvvAdBlock",
+    "description": "Название расширения"
+  },
+  "extDescription": {
+    "message": "Блокирует рекламу и рекламные трекеры. Работает на declarativeNetRequest, без удалённого кода и телеметрии.",
+    "description": "Описание в Chrome Web Store (до 132 символов)"
+  },
+  "langCode": {
+    "message": "ru",
+    "description": "Код языка для атрибута lang"
+  },
+  "optionsTitle": {
+    "message": "Настройки RvvAdBlock",
+    "description": "Заголовок страницы настроек"
+  },
+  "stubNotice": {
+    "message": "Каркас расширения. Функции появятся на следующих этапах.",
+    "description": "Временная надпись на этапе каркаса"
+  }
+}

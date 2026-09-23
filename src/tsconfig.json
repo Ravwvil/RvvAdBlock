@@ -1,0 +1,9 @@
+{
+  "//": "Код расширения: service worker, content script, UI. Без типов Node.",
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["chrome"]
+  },
+  "include": ["**/*.ts"]
+}

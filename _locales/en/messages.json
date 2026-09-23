@@ -1,0 +1,22 @@
+{
+  "extName": {
+    "message": "RvvAdBlock",
+    "description": "Extension name"
+  },
+  "extDescription": {
+    "message": "Blocks ads and ad trackers. Built on declarativeNetRequest, with no remote code and no telemetry.",
+    "description": "Chrome Web Store description (up to 132 characters)"
+  },
+  "langCode": {
+    "message": "en",
+    "description": "Language code for the lang attribute"
+  },
+  "optionsTitle": {
+    "message": "RvvAdBlock settings",
+    "description": "Options page title"
+  },
+  "stubNotice": {
+    "message": "Extension skeleton. Features arrive in the next stages.",
+    "description": "Temporary text during the skeleton stage"
+  }
+}

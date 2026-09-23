@@ -1,0 +1,98 @@
+// Сборка расширения в dist/ (или dist-e2e/ для профиля e2e).
+//   node scripts/build.ts [--profile=prod|e2e] [--out=<каталог>]
+import { build } from 'esbuild';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, extname, join, relative } from 'node:path';
+import { parseArgs } from 'node:util';
+import { buildManifest, referencedFiles, type Manifest } from './lib/manifest.ts';
+import { ROOT, SRC_DIR } from './lib/paths.ts';
+
+const { values } = parseArgs({
+  options: {
+    profile: { type: 'string', default: 'prod' },
+    out: { type: 'string' },
+  },
+});
+const profile = values.profile;
+if (profile !== 'prod' && profile !== 'e2e') {
+  throw new Error(`Неизвестный профиль сборки: ${profile}`);
+}
+const outDir = join(ROOT, values.out ?? (profile === 'e2e' ? 'dist-e2e' : 'dist'));
+
+/** Точки входа TypeScript → файлы в dist. */
+const ENTRIES: readonly { src: string; out: string; format: 'esm' | 'iife' }[] = [
+  { src: 'background/index.ts', out: 'background.js', format: 'esm' },
+  { src: 'popup/popup.ts', out: 'popup/popup.js', format: 'esm' },
+  { src: 'options/options.ts', out: 'options/options.js', format: 'esm' },
+];
+
+/** Расширения статических файлов из src/, которые копируются как есть. */
+const STATIC_EXT = new Set(['.html', '.css', '.png']);
+
+function walk(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    return entry.isDirectory() ? walk(path) : [path];
+  });
+}
+
+async function bundle(): Promise<void> {
+  for (const entry of ENTRIES) {
+    await build({
+      entryPoints: [join(SRC_DIR, entry.src)],
+      outfile: join(outDir, entry.out),
+      bundle: true,
+      format: entry.format,
+      platform: 'browser',
+      target: 'chrome120',
+      charset: 'utf8',
+      // Без минификации: код в Chrome Web Store должен быть читаемым для проверки.
+      minify: false,
+      sourcemap: false,
+      logLevel: 'warning',
+    });
+  }
+}
+
+function copyStatic(): void {
+  for (const file of walk(SRC_DIR)) {
+    if (!STATIC_EXT.has(extname(file))) continue;
+    const target = join(outDir, relative(SRC_DIR, file));
+    mkdirSync(dirname(target), { recursive: true });
+    cpSync(file, target);
+  }
+  cpSync(join(ROOT, '_locales'), join(outDir, '_locales'), { recursive: true });
+}
+
+function writeManifest(): Manifest {
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string };
+  const template = JSON.parse(readFileSync(join(SRC_DIR, 'manifest.json'), 'utf8')) as Manifest;
+  const manifest = buildManifest(template, { version: pkg.version, rulesets: [] });
+  writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+  return manifest;
+}
+
+function verify(manifest: Manifest): void {
+  const missing = referencedFiles(manifest).filter((f) => !existsSync(join(outDir, f)));
+  if (missing.length > 0) {
+    throw new Error(`В сборке нет файлов, на которые ссылается манифест: ${missing.join(', ')}`);
+  }
+}
+
+const started = performance.now();
+rmSync(outDir, { recursive: true, force: true });
+mkdirSync(outDir, { recursive: true });
+await bundle();
+copyStatic();
+verify(writeManifest());
+console.log(
+  `Сборка (${profile}) готова: ${relative(ROOT, outDir)}/ за ${Math.round(performance.now() - started)} мс`,
+);

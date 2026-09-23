@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.zip binary
+# Исходники списков храним байт-в-байт, чтобы совпадала sha256 из .meta.json
+filters/raw/*.txt -text

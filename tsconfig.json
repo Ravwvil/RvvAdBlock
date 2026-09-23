@@ -1,0 +1,9 @@
+{
+  "//": "Node-часть: скрипты сборки, тесты, конфиги. Код расширения проверяется отдельно через src/tsconfig.json.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node", "chrome"]
+  },
+  "include": ["scripts/**/*.ts", "tests/**/*.ts", "*.config.ts"]
+}
