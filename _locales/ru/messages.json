@@ -1,22 +1,120 @@
 {
-  "extName": {
-    "message": "RvvAdBlock",
-    "description": "Название расширения"
-  },
+  "extName": { "message": "RvvAdBlock", "description": "Название расширения" },
   "extDescription": {
     "message": "Блокирует рекламу и рекламные трекеры. Работает на declarativeNetRequest, без удалённого кода и телеметрии.",
     "description": "Описание в Chrome Web Store (до 132 символов)"
   },
-  "langCode": {
-    "message": "ru",
-    "description": "Код языка для атрибута lang"
+  "langCode": { "message": "ru", "description": "Код языка для атрибута lang" },
+
+  "popupSettings": { "message": "Открыть настройки" },
+  "popupUnsupported": { "message": "На этой странице расширение не работает" },
+  "popupStatusOn": { "message": "Защита включена на этом сайте" },
+  "popupStatusSiteOff": { "message": "Защита выключена на этом сайте" },
+  "popupStatusGlobalOff": { "message": "Защита выключена везде" },
+  "popupBlocked": { "message": "Заблокировано на странице" },
+  "popupBlockedUnknown": { "message": "Число недоступно для этой страницы" },
+  "popupSiteToggle": { "message": "Защита на этом сайте" },
+  "popupAllowedBy": {
+    "message": "Сайт в белом списке по записи «$ENTRY$».",
+    "placeholders": { "entry": { "content": "$1", "example": "example.com" } }
   },
+  "popupGlobalToggle": { "message": "Защита везде" },
+  "popupReloadHint": { "message": "Перезагрузите страницу, чтобы изменения вступили в силу." },
+  "popupReload": { "message": "Перезагрузить" },
+
   "optionsTitle": {
     "message": "Настройки RvvAdBlock",
     "description": "Заголовок страницы настроек"
   },
-  "stubNotice": {
-    "message": "Каркас расширения. Функции появятся на следующих этапах.",
-    "description": "Временная надпись на этапе каркаса"
-  }
+  "optionsNav": { "message": "Разделы" },
+  "optionsProtection": { "message": "Защита" },
+  "optionsGlobalToggle": { "message": "Блокировать рекламу и трекеры" },
+  "optionsGlobalHelp": {
+    "message": "Если выключить, расширение ничего не блокирует и не скрывает ни на одном сайте."
+  },
+
+  "allowlistTitle": { "message": "Белый список" },
+  "allowlistHelp": {
+    "message": "На сайтах из белого списка расширение ничего не блокирует и не скрывает. Запись действует и на все поддомены."
+  },
+  "allowlistInputLabel": { "message": "Домен или адрес сайта" },
+  "allowlistInputPlaceholder": { "message": "например, example.com" },
+  "allowlistAdd": { "message": "Добавить" },
+  "allowlistEmpty": { "message": "Белый список пуст." },
+  "allowlistRemove": { "message": "Удалить" },
+  "allowlistRemoveLabel": {
+    "message": "Удалить $HOST$ из белого списка",
+    "placeholders": { "host": { "content": "$1", "example": "example.com" } }
+  },
+  "allowlistAdded": {
+    "message": "$HOST$ добавлен в белый список.",
+    "placeholders": { "host": { "content": "$1", "example": "example.com" } }
+  },
+  "allowlistRemoved": {
+    "message": "$HOST$ удалён из белого списка.",
+    "placeholders": { "host": { "content": "$1", "example": "example.com" } }
+  },
+  "allowlistDuplicate": {
+    "message": "$HOST$ уже в белом списке.",
+    "placeholders": { "host": { "content": "$1", "example": "example.com" } }
+  },
+  "allowlistErrorEmpty": { "message": "Введите домен, например example.com." },
+  "allowlistErrorWildcard": {
+    "message": "Маски «*» не нужны: запись и так действует на все поддомены."
+  },
+  "allowlistErrorScheme": { "message": "Поддерживаются только адреса http:// и https://." },
+  "allowlistErrorPort": { "message": "Укажите домен без номера порта." },
+  "allowlistErrorPath": {
+    "message": "Укажите только домен или вставьте полный адрес страницы, начиная с https://."
+  },
+  "allowlistErrorInvalid": { "message": "Это не похоже на домен." },
+
+  "listsTitle": { "message": "Списки фильтров" },
+  "listsHelp": {
+    "message": "Списки встроены в расширение и обновляются только вместе с ним — расширение ничего не скачивает из сети."
+  },
+  "listsVersion": {
+    "message": "Версия $VERSION$",
+    "placeholders": { "version": { "content": "$1", "example": "202609231907" } }
+  },
+  "listsModified": {
+    "message": "изменён $DATE$",
+    "placeholders": { "date": { "content": "$1", "example": "23 Sep 2026 19:07 UTC" } }
+  },
+  "listsRules": {
+    "message": "правил: $COUNT$",
+    "placeholders": { "count": { "content": "$1", "example": "4405" } }
+  },
+  "listsHomepage": { "message": "Сайт списка" },
+  "listsSaved": { "message": "Сохранено." },
+
+  "aboutTitle": { "message": "О расширении" },
+  "aboutVersion": {
+    "message": "Версия $VERSION$",
+    "placeholders": { "version": { "content": "$1", "example": "1.0.0" } }
+  },
+  "aboutPurpose": {
+    "message": "RvvAdBlock блокирует рекламу и рекламные трекеры — и больше ничего не делает."
+  },
+  "aboutPrivacy": {
+    "message": "Расширение не собирает и не отправляет никаких данных, не загружает код и правила из сети. Настройки хранятся только в этом браузере."
+  },
+  "aboutLicense": {
+    "message": "Код расширения распространяется под лицензией GNU GPL v3 или более поздней."
+  },
+  "aboutListsTitle": { "message": "Списки фильтров и их лицензии" },
+  "aboutListsNote": {
+    "message": "Правила расширения получены из этих списков: фильтры сконвертированы в формат declarativeNetRequest, неподдерживаемые удалены."
+  },
+  "aboutColList": { "message": "Список" },
+  "aboutColAuthors": { "message": "Авторы" },
+  "aboutColLicense": { "message": "Лицензия" },
+  "aboutLicenseTexts": { "message": "Тексты лицензий" },
+  "aboutAttribution": { "message": "Полная атрибуция списков" },
+
+  "errorInvalidHost": { "message": "Это не похоже на домен." },
+  "errorAllowlistFull": { "message": "Белый список заполнен (не больше 5000 записей)." },
+  "errorForbidden": { "message": "Запрос отклонён." },
+  "errorBadRequest": { "message": "Некорректный запрос." },
+  "errorUnknown": { "message": "Не удалось применить изменение. Попробуйте ещё раз." }
 }

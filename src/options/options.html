@@ -9,9 +9,105 @@
     <script type="module" src="options.js"></script>
   </head>
   <body>
+    <header class="page-header">
+      <div class="page-header__inner">
+        <img src="../icons/icon-48.png" alt="" width="32" height="32" />
+        <h1 data-i18n="optionsTitle">RvvAdBlock</h1>
+      </div>
+      <nav class="page-nav" data-i18n-aria-label="optionsNav">
+        <a href="#protection" data-i18n="optionsProtection"></a>
+        <a href="#allowlist" data-i18n="allowlistTitle"></a>
+        <a href="#lists" data-i18n="listsTitle"></a>
+        <a href="#about" data-i18n="aboutTitle"></a>
+      </nav>
+    </header>
+
     <main class="options">
-      <h1 data-i18n="optionsTitle"></h1>
-      <p data-i18n="stubNotice"></p>
+      <section id="protection" class="card" aria-labelledby="protection-title">
+        <h2 id="protection-title" data-i18n="optionsProtection"></h2>
+        <div class="control">
+          <div>
+            <span
+              id="global-toggle-label"
+              class="control__label"
+              data-i18n="optionsGlobalToggle"
+            ></span>
+            <p id="global-toggle-help" class="help" data-i18n="optionsGlobalHelp"></p>
+          </div>
+          <button
+            type="button"
+            id="global-toggle"
+            class="switch"
+            role="switch"
+            aria-checked="false"
+            aria-labelledby="global-toggle-label"
+            aria-describedby="global-toggle-help"
+          >
+            <span class="switch__thumb" aria-hidden="true"></span>
+          </button>
+        </div>
+      </section>
+
+      <section id="allowlist" class="card" aria-labelledby="allowlist-title">
+        <h2 id="allowlist-title" data-i18n="allowlistTitle"></h2>
+        <p id="allowlist-help" class="help" data-i18n="allowlistHelp"></p>
+        <form id="allowlist-form" class="allowlist-form" novalidate>
+          <label for="allowlist-input" data-i18n="allowlistInputLabel"></label>
+          <div class="allowlist-form__row">
+            <input
+              id="allowlist-input"
+              name="host"
+              type="text"
+              inputmode="url"
+              autocomplete="off"
+              spellcheck="false"
+              maxlength="2048"
+              aria-describedby="allowlist-help allowlist-error"
+              data-i18n-placeholder="allowlistInputPlaceholder"
+            />
+            <button type="submit" class="button button--primary" data-i18n="allowlistAdd">
+              Add
+            </button>
+          </div>
+          <p id="allowlist-error" class="error" hidden></p>
+        </form>
+        <p id="allowlist-status" class="status-message" role="status" aria-live="polite"></p>
+        <ul id="allowlist-items" class="allowlist"></ul>
+        <p id="allowlist-empty" class="help" data-i18n="allowlistEmpty" hidden></p>
+      </section>
+
+      <section id="lists" class="card" aria-labelledby="lists-title">
+        <h2 id="lists-title" data-i18n="listsTitle"></h2>
+        <p class="help" data-i18n="listsHelp"></p>
+        <div id="lists-items" class="lists"></div>
+        <p id="lists-status" class="status-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="about" class="card" aria-labelledby="about-title">
+        <h2 id="about-title" data-i18n="aboutTitle"></h2>
+        <p><strong data-i18n="extName"></strong> · <span id="about-version"></span></p>
+        <p data-i18n="aboutPurpose"></p>
+        <p data-i18n="aboutPrivacy"></p>
+        <p data-i18n="aboutLicense"></p>
+
+        <h3 data-i18n="aboutListsTitle"></h3>
+        <p class="help" data-i18n="aboutListsNote"></p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="aboutColList"></th>
+                <th scope="col" data-i18n="aboutColAuthors"></th>
+                <th scope="col" data-i18n="aboutColLicense"></th>
+              </tr>
+            </thead>
+            <tbody id="about-lists"></tbody>
+          </table>
+        </div>
+
+        <h3 data-i18n="aboutLicenseTexts"></h3>
+        <div id="license-texts" class="license-texts"></div>
+      </section>
     </main>
   </body>
 </html>

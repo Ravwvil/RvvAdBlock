@@ -10,8 +10,80 @@
   </head>
   <body>
     <main class="popup">
-      <h1 data-i18n="extName">RvvAdBlock</h1>
-      <p data-i18n="stubNotice"></p>
+      <header class="popup__header">
+        <img class="popup__logo" src="../icons/icon-32.png" alt="" width="20" height="20" />
+        <h1 class="popup__title" data-i18n="extName">RvvAdBlock</h1>
+        <button
+          type="button"
+          id="open-options"
+          class="icon-button"
+          data-i18n-aria-label="popupSettings"
+          data-i18n-title="popupSettings"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+            <path
+              fill="currentColor"
+              d="M19.14 12.94a7.5 7.5 0 0 0 .05-.94 7.5 7.5 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.3 7.3 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.63.94l-2.39-.96a.5.5 0 0 0-.61.22L2.7 8.48a.5.5 0 0 0 .12.64l2.03 1.58a7.5 7.5 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.61.22l2.39-.96c.5.38 1.04.7 1.63.94l.36 2.54c.05.24.25.42.49.42h3.8c.24 0 .45-.18.49-.42l.36-2.54c.59-.24 1.13-.56 1.63-.94l2.39.96c.22.08.48 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"
+            />
+          </svg>
+        </button>
+      </header>
+
+      <section class="site" aria-labelledby="site-host">
+        <p id="site-host" class="site__host"></p>
+        <p id="site-status" class="status" data-state="on">
+          <span class="status__dot" aria-hidden="true"></span>
+          <span id="site-status-text"></span>
+        </p>
+      </section>
+
+      <section class="counter" aria-live="polite">
+        <span class="counter__label" data-i18n="popupBlocked"></span>
+        <span id="blocked-count" class="counter__value">…</span>
+      </section>
+
+      <section class="controls">
+        <div class="control">
+          <span id="site-toggle-label" class="control__label" data-i18n="popupSiteToggle"></span>
+          <button
+            type="button"
+            id="site-toggle"
+            class="switch"
+            role="switch"
+            aria-checked="false"
+            aria-labelledby="site-toggle-label"
+            aria-describedby="allowed-by"
+          >
+            <span class="switch__thumb" aria-hidden="true"></span>
+          </button>
+        </div>
+        <p id="allowed-by" class="control__note" hidden></p>
+        <div class="control">
+          <span
+            id="global-toggle-label"
+            class="control__label"
+            data-i18n="popupGlobalToggle"
+          ></span>
+          <button
+            type="button"
+            id="global-toggle"
+            class="switch"
+            role="switch"
+            aria-checked="false"
+            aria-labelledby="global-toggle-label"
+          >
+            <span class="switch__thumb" aria-hidden="true"></span>
+          </button>
+        </div>
+      </section>
+
+      <div id="reload-banner" class="banner" role="status" hidden>
+        <span data-i18n="popupReloadHint"></span>
+        <button type="button" id="reload" class="button button--primary" data-i18n="popupReload">
+          Reload
+        </button>
+      </div>
+      <p id="error" class="error" role="alert" hidden></p>
     </main>
   </body>
 </html>

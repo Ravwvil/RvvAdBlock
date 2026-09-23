@@ -1,22 +1,115 @@
 {
-  "extName": {
-    "message": "RvvAdBlock",
-    "description": "Extension name"
-  },
+  "extName": { "message": "RvvAdBlock", "description": "Extension name" },
   "extDescription": {
     "message": "Blocks ads and ad trackers. Built on declarativeNetRequest, with no remote code and no telemetry.",
     "description": "Chrome Web Store description (up to 132 characters)"
   },
-  "langCode": {
-    "message": "en",
-    "description": "Language code for the lang attribute"
+  "langCode": { "message": "en", "description": "Language code for the lang attribute" },
+
+  "popupSettings": { "message": "Open settings" },
+  "popupUnsupported": { "message": "The extension doesn't work on this page" },
+  "popupStatusOn": { "message": "Protection is on for this site" },
+  "popupStatusSiteOff": { "message": "Protection is off for this site" },
+  "popupStatusGlobalOff": { "message": "Protection is off everywhere" },
+  "popupBlocked": { "message": "Blocked on this page" },
+  "popupBlockedUnknown": { "message": "Count unavailable for this page" },
+  "popupSiteToggle": { "message": "Protection on this site" },
+  "popupAllowedBy": {
+    "message": "This site is allowlisted by the entry “$ENTRY$”.",
+    "placeholders": { "entry": { "content": "$1", "example": "example.com" } }
   },
-  "optionsTitle": {
-    "message": "RvvAdBlock settings",
-    "description": "Options page title"
+  "popupGlobalToggle": { "message": "Protection everywhere" },
+  "popupReloadHint": { "message": "Reload the page for the change to take effect." },
+  "popupReload": { "message": "Reload" },
+
+  "optionsTitle": { "message": "RvvAdBlock settings", "description": "Options page title" },
+  "optionsNav": { "message": "Sections" },
+  "optionsProtection": { "message": "Protection" },
+  "optionsGlobalToggle": { "message": "Block ads and trackers" },
+  "optionsGlobalHelp": {
+    "message": "When turned off, the extension doesn't block or hide anything on any site."
   },
-  "stubNotice": {
-    "message": "Extension skeleton. Features arrive in the next stages.",
-    "description": "Temporary text during the skeleton stage"
-  }
+
+  "allowlistTitle": { "message": "Allowlist" },
+  "allowlistHelp": {
+    "message": "The extension doesn't block or hide anything on allowlisted sites. An entry also covers all subdomains."
+  },
+  "allowlistInputLabel": { "message": "Domain or site address" },
+  "allowlistInputPlaceholder": { "message": "e.g. example.com" },
+  "allowlistAdd": { "message": "Add" },
+  "allowlistEmpty": { "message": "The allowlist is empty." },
+  "allowlistRemove": { "message": "Remove" },
+  "allowlistRemoveLabel": {
+    "message": "Remove $HOST$ from the allowlist",
+    "placeholders": { "host": { "content": "$1", "example": "example.com" } }
+  },
+  "allowlistAdded": {
+    "message": "$HOST$ was added to the allowlist.",
+    "placeholders": { "host": { "content": "$1", "example": "example.com" } }
+  },
+  "allowlistRemoved": {
+    "message": "$HOST$ was removed from the allowlist.",
+    "placeholders": { "host": { "content": "$1", "example": "example.com" } }
+  },
+  "allowlistDuplicate": {
+    "message": "$HOST$ is already allowlisted.",
+    "placeholders": { "host": { "content": "$1", "example": "example.com" } }
+  },
+  "allowlistErrorEmpty": { "message": "Enter a domain, e.g. example.com." },
+  "allowlistErrorWildcard": {
+    "message": "No “*” wildcards needed: an entry already covers all subdomains."
+  },
+  "allowlistErrorScheme": { "message": "Only http:// and https:// addresses are supported." },
+  "allowlistErrorPort": { "message": "Enter the domain without a port number." },
+  "allowlistErrorPath": {
+    "message": "Enter just the domain, or paste the full page address starting with https://."
+  },
+  "allowlistErrorInvalid": { "message": "This doesn't look like a domain." },
+
+  "listsTitle": { "message": "Filter lists" },
+  "listsHelp": {
+    "message": "The lists are built into the extension and only update together with it — the extension doesn't download anything."
+  },
+  "listsVersion": {
+    "message": "Version $VERSION$",
+    "placeholders": { "version": { "content": "$1", "example": "202609231907" } }
+  },
+  "listsModified": {
+    "message": "modified $DATE$",
+    "placeholders": { "date": { "content": "$1", "example": "23 Sep 2026 19:07 UTC" } }
+  },
+  "listsRules": {
+    "message": "rules: $COUNT$",
+    "placeholders": { "count": { "content": "$1", "example": "4405" } }
+  },
+  "listsHomepage": { "message": "List homepage" },
+  "listsSaved": { "message": "Saved." },
+
+  "aboutTitle": { "message": "About" },
+  "aboutVersion": {
+    "message": "Version $VERSION$",
+    "placeholders": { "version": { "content": "$1", "example": "1.0.0" } }
+  },
+  "aboutPurpose": { "message": "RvvAdBlock blocks ads and ad trackers — and does nothing else." },
+  "aboutPrivacy": {
+    "message": "The extension doesn't collect or send any data and doesn't download code or rules. Settings are stored only in this browser."
+  },
+  "aboutLicense": {
+    "message": "The extension code is licensed under the GNU GPL v3 or any later version."
+  },
+  "aboutListsTitle": { "message": "Filter lists and their licenses" },
+  "aboutListsNote": {
+    "message": "The extension's rules are derived from these lists: filters were converted to the declarativeNetRequest format and unsupported ones were removed."
+  },
+  "aboutColList": { "message": "List" },
+  "aboutColAuthors": { "message": "Authors" },
+  "aboutColLicense": { "message": "License" },
+  "aboutLicenseTexts": { "message": "License texts" },
+  "aboutAttribution": { "message": "Full attribution of the lists" },
+
+  "errorInvalidHost": { "message": "This doesn't look like a domain." },
+  "errorAllowlistFull": { "message": "The allowlist is full (up to 5000 entries)." },
+  "errorForbidden": { "message": "Request rejected." },
+  "errorBadRequest": { "message": "Invalid request." },
+  "errorUnknown": { "message": "Couldn't apply the change. Please try again." }
 }

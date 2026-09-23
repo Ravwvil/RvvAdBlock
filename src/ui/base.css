@@ -1,4 +1,4 @@
-/* Общие переменные темы и базовые стили для popup и страницы настроек. */
+/* Общие переменные темы и базовые компоненты для popup и страницы настроек. */
 :root {
   color-scheme: light dark;
   --bg: #ffffff;
@@ -12,14 +12,9 @@
   --off: #8a8f98;
   --danger: #b3261e;
   --focus: #1a73e8;
+  --switch-off: #b9bec6;
   --radius: 8px;
-  font:
-    14px/1.45 system-ui,
-    'Segoe UI',
-    Roboto,
-    'Helvetica Neue',
-    Arial,
-    sans-serif;
+  --font: 14px/1.45 system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -35,6 +30,7 @@
     --off: #7d838c;
     --danger: #f28b82;
     --focus: #8ab4f8;
+    --switch-off: #4b515a;
   }
 }
 
@@ -44,15 +40,31 @@
   box-sizing: border-box;
 }
 
+/* Шрифт задаётся на body: Chrome подключает к страницам расширений свой CSS с
+   body { font-size: 75% }, который иначе перекрыл бы наследование от :root. */
 body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
+  font: var(--font);
+}
+
+button,
+input {
+  font: inherit;
 }
 
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+a {
+  color: var(--focus);
+}
+
+[hidden] {
+  display: none !important;
 }
 
 .visually-hidden {
@@ -62,4 +74,98 @@ body {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Кнопки */
+.button {
+  font: inherit;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.button:hover {
+  border-color: var(--muted);
+}
+
+.button--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.button--primary:hover {
+  filter: brightness(1.08);
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--surface);
+  color: var(--fg);
+}
+
+/* Переключатель: <button role="switch" aria-checked> */
+.switch {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: var(--switch-off);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.switch[aria-checked='true'] {
+  background: var(--ok);
+}
+
+.switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.switch__thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform 0.15s;
+}
+
+.switch[aria-checked='true'] .switch__thumb {
+  transform: translateX(18px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switch__thumb {
+    transition: none;
+  }
+}
+
+.error {
+  margin: 8px 0 0;
+  color: var(--danger);
 }

@@ -1,4 +1,256 @@
-// Страница настроек. Этап 1: только локализованная заглушка.
-import { applyI18n } from '../ui/i18n.ts';
+// Страница настроек: глобальный выключатель, белый список, встроенные списки, «О расширении».
+import {
+  findAllowlistEntry,
+  parseAllowlistInput,
+  type AllowlistInputError,
+} from '../shared/allowlist.ts';
+import type { FilterListMeta, FiltersMeta } from '../shared/filters-meta.ts';
+import { toUnicodeHostname } from '../shared/punycode.ts';
+import { normalizeSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
+import { byId, h, isSwitchOn, setSwitch } from '../ui/dom.ts';
+import { applyI18n, t } from '../ui/i18n.ts';
+import { call, errorCode, loadFiltersMeta } from '../ui/rpc.ts';
 
-applyI18n();
+const INPUT_ERRORS: Record<AllowlistInputError, string> = {
+  empty: 'allowlistErrorEmpty',
+  wildcard: 'allowlistErrorWildcard',
+  scheme: 'allowlistErrorScheme',
+  port: 'allowlistErrorPort',
+  path: 'allowlistErrorPath',
+  invalid: 'allowlistErrorInvalid',
+};
+
+/** Файлы лицензий из каталога licenses/ (кроме лицензий списков — они берутся из filters-meta). */
+const EXTENSION_LICENSE_FILES = ['GPL-3.0.txt'];
+const ATTRIBUTION_FILE = 'ATTRIBUTION.md';
+
+const globalToggle = byId<HTMLButtonElement>('global-toggle');
+const form = byId<HTMLFormElement>('allowlist-form');
+const input = byId<HTMLInputElement>('allowlist-input');
+const inputError = byId('allowlist-error');
+const allowlistStatus = byId('allowlist-status');
+const allowlistItems = byId<HTMLUListElement>('allowlist-items');
+const allowlistEmpty = byId('allowlist-empty');
+const listsItems = byId('lists-items');
+const listsStatus = byId('lists-status');
+
+let settings: Settings;
+let filtersMeta: FiltersMeta = { lists: [] };
+
+function showInputError(key: string | null): void {
+  inputError.textContent = key ? t(key) : '';
+  inputError.hidden = key === null;
+  input.setAttribute('aria-invalid', String(key !== null));
+}
+
+function hostLabel(host: string): HTMLElement {
+  const unicode = toUnicodeHostname(host);
+  return h(
+    'span',
+    { class: 'allowlist__host' },
+    unicode,
+    unicode !== host ? h('span', { class: 'allowlist__ascii' }, host) : null,
+  );
+}
+
+function renderAllowlist(): void {
+  allowlistItems.replaceChildren(
+    ...settings.allowlist.map((host) => {
+      const remove = h(
+        'button',
+        {
+          type: 'button',
+          class: 'button',
+          'aria-label': t('allowlistRemoveLabel', toUnicodeHostname(host)),
+          'data-host': host,
+        },
+        t('allowlistRemove'),
+      );
+      return h('li', {}, hostLabel(host), remove);
+    }),
+  );
+  allowlistEmpty.hidden = settings.allowlist.length > 0;
+}
+
+function listMetaLine(list: FilterListMeta): HTMLElement {
+  const parts: (string | Node)[] = [];
+  if (list.version) parts.push(t('listsVersion', list.version));
+  const modified = list.lastModified ?? new Date(list.downloadedAt).toLocaleString(t('langCode'));
+  parts.push(t('listsModified', modified));
+  parts.push(t('listsRules', list.ruleCount.toLocaleString(t('langCode'))));
+  const line = h('p', { class: 'list-item__meta', id: `list-${list.id}-meta` });
+  parts.forEach((part, index) => {
+    if (index > 0) line.append(' · ');
+    line.append(part);
+  });
+  line.append(
+    ' · ',
+    h(
+      'a',
+      { href: list.homepage, target: '_blank', rel: 'noopener noreferrer' },
+      t('listsHomepage'),
+    ),
+  );
+  return line;
+}
+
+function renderLists(): void {
+  listsItems.replaceChildren(
+    ...filtersMeta.lists.map((list) => {
+      const checkbox = h('input', {
+        type: 'checkbox',
+        id: `list-${list.id}`,
+        'data-list': list.id,
+        'aria-describedby': `list-${list.id}-meta`,
+        checked: settings.rulesets[list.id],
+      });
+      return h(
+        'div',
+        { class: 'list-item' },
+        checkbox,
+        h('label', { for: `list-${list.id}` }, list.title),
+        listMetaLine(list),
+      );
+    }),
+  );
+}
+
+function render(): void {
+  setSwitch(globalToggle, settings.enabled);
+  renderAllowlist();
+  // Чекбоксы списков обновляем на месте, чтобы не терять фокус.
+  for (const list of filtersMeta.lists) {
+    const checkbox = document.getElementById(`list-${list.id}`) as HTMLInputElement | null;
+    if (checkbox) checkbox.checked = settings.rulesets[list.id];
+  }
+}
+
+function renderAbout(): void {
+  byId('about-version').textContent = t('aboutVersion', chrome.runtime.getManifest().version);
+  byId('about-lists').replaceChildren(
+    ...filtersMeta.lists.map((list) =>
+      h(
+        'tr',
+        {},
+        h(
+          'td',
+          {},
+          h('a', { href: list.homepage, target: '_blank', rel: 'noopener noreferrer' }, list.title),
+        ),
+        h('td', {}, list.authors),
+        h('td', {}, list.license),
+      ),
+    ),
+  );
+
+  const files = [
+    ...new Set([...EXTENSION_LICENSE_FILES, ...filtersMeta.lists.flatMap((l) => l.licenseFiles)]),
+  ];
+  const entries: [title: string, file: string][] = [
+    ...files.map((file): [string, string] => [file.replace(/\.txt$/, ''), file]),
+    [t('aboutAttribution'), ATTRIBUTION_FILE],
+  ];
+  byId('license-texts').replaceChildren(
+    ...entries.map(([title, file]) => {
+      const pre = h('pre', { tabindex: '0' });
+      const details = h('details', {}, h('summary', {}, title), pre);
+      // Текст подгружается при первом раскрытии: он лежит в пакете расширения, не в сети.
+      details.addEventListener('toggle', () => {
+        if (!details.open || pre.textContent) return;
+        void fetch(chrome.runtime.getURL(`licenses/${file}`))
+          .then((response) => response.text())
+          .then((text) => {
+            pre.textContent = text;
+          });
+      });
+      return details;
+    }),
+  );
+}
+
+async function apply(request: Parameters<typeof call>[0], status: HTMLElement): Promise<boolean> {
+  try {
+    settings = await call(request);
+    render();
+    return true;
+  } catch (error) {
+    status.textContent = t(errorCode(error));
+    render();
+    return false;
+  }
+}
+
+globalToggle.addEventListener('click', () => {
+  void apply({ type: 'setEnabled', enabled: !isSwitchOn(globalToggle) }, allowlistStatus);
+});
+
+input.addEventListener('input', () => showInputError(null));
+
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  allowlistStatus.textContent = '';
+  const parsed = parseAllowlistInput(input.value);
+  if (!parsed.ok) {
+    showInputError(INPUT_ERRORS[parsed.error]);
+    input.focus();
+    return;
+  }
+  showInputError(null);
+  const label = toUnicodeHostname(parsed.host);
+  if (findAllowlistEntry(parsed.host, settings.allowlist) === parsed.host) {
+    allowlistStatus.textContent = t('allowlistDuplicate', label);
+    return;
+  }
+  void apply({ type: 'allowSite', host: parsed.host }, allowlistStatus).then((ok) => {
+    if (!ok) return;
+    allowlistStatus.textContent = t('allowlistAdded', label);
+    input.value = '';
+    input.focus();
+  });
+});
+
+allowlistItems.addEventListener('click', (event) => {
+  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-host]');
+  const host = button?.dataset.host;
+  if (!host) return;
+  // Куда вернуть фокус после удаления: на следующую запись, иначе — на поле ввода.
+  const index = settings.allowlist.indexOf(host);
+  void apply({ type: 'removeAllowlistEntry', host }, allowlistStatus).then((ok) => {
+    if (!ok) return;
+    allowlistStatus.textContent = t('allowlistRemoved', toUnicodeHostname(host));
+    const buttons = allowlistItems.querySelectorAll<HTMLButtonElement>('button[data-host]');
+    (buttons[Math.min(index, buttons.length - 1)] ?? input).focus();
+  });
+});
+
+listsItems.addEventListener('change', (event) => {
+  const checkbox = event.target as HTMLInputElement;
+  const id = filtersMeta.lists.find((l) => l.id === checkbox.dataset.list)?.id;
+  if (!id) return;
+  listsStatus.textContent = '';
+  void apply({ type: 'setRulesetEnabled', id, enabled: checkbox.checked }, listsStatus).then(
+    (ok) => {
+      if (ok) listsStatus.textContent = t('listsSaved');
+    },
+  );
+});
+
+// Изменения из popup (или другой вкладки настроек) сразу отражаются здесь.
+chrome.storage.onChanged.addListener((changes, area) => {
+  const change = changes[SETTINGS_KEY];
+  if (area !== 'local' || !change || settings === undefined) return;
+  settings = normalizeSettings(change.newValue);
+  render();
+});
+
+async function init(): Promise<void> {
+  applyI18n();
+  [settings, filtersMeta] = await Promise.all([call({ type: 'getSettings' }), loadFiltersMeta()]);
+  renderLists();
+  render();
+  renderAbout();
+}
+
+init().catch((error: unknown) => {
+  allowlistStatus.textContent = t(errorCode(error));
+});

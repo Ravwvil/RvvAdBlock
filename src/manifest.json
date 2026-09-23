@@ -27,7 +27,7 @@
     "service_worker": "background.js",
     "type": "module"
   },
-  "permissions": ["declarativeNetRequest", "storage", "scripting"],
+  "permissions": ["declarativeNetRequest", "storage", "scripting", "activeTab"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "content_scripts": [
     {
