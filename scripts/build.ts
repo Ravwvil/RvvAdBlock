@@ -12,7 +12,13 @@ import {
 } from 'node:fs';
 import { dirname, extname, join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
-import { buildManifest, referencedFiles, type Manifest } from './lib/manifest.ts';
+import { runConversion } from './lib/convert-lists.ts';
+import {
+  buildManifest,
+  referencedFiles,
+  type Manifest,
+  type RulesetResource,
+} from './lib/manifest.ts';
 import { ROOT, SRC_DIR } from './lib/paths.ts';
 
 const { values } = parseArgs({
@@ -70,12 +76,15 @@ function copyStatic(): void {
     cpSync(file, target);
   }
   cpSync(join(ROOT, '_locales'), join(outDir, '_locales'), { recursive: true });
+  // Тексты лицензий (показываются в разделе «О расширении»).
+  cpSync(join(ROOT, 'licenses'), join(outDir, 'licenses'), { recursive: true });
+  cpSync(join(ROOT, 'LICENSE'), join(outDir, 'licenses', 'GPL-3.0.txt'));
 }
 
-function writeManifest(): Manifest {
+function writeManifest(rulesets: readonly RulesetResource[]): Manifest {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string };
   const template = JSON.parse(readFileSync(join(SRC_DIR, 'manifest.json'), 'utf8')) as Manifest;
-  const manifest = buildManifest(template, { version: pkg.version, rulesets: [] });
+  const manifest = buildManifest(template, { version: pkg.version, rulesets });
   writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   return manifest;
 }
@@ -90,9 +99,11 @@ function verify(manifest: Manifest): void {
 const started = performance.now();
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
+// Конвертация списков печатает отчёт и падает при нарушении лимитов DNR.
+const { rulesets } = runConversion({ profile, outDir });
 await bundle();
 copyStatic();
-verify(writeManifest());
+verify(writeManifest(rulesets));
 console.log(
   `Сборка (${profile}) готова: ${relative(ROOT, outDir)}/ за ${Math.round(performance.now() - started)} мс`,
 );
