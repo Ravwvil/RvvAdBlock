@@ -1,0 +1,11 @@
+{
+  "id": "easyprivacy",
+  "title": "EasyPrivacy",
+  "sourceUrl": "https://easylist.to/easylist/easyprivacy.txt",
+  "downloadedAt": "2026-09-23T19:16:09.237Z",
+  "version": "202609231907",
+  "lastModified": "23 Sep 2026 19:07 UTC",
+  "sha256": "5d3321a461b75cde5d342cc56427ede020e99ac7f03c5a4abaf281ccc70d24f2",
+  "bytes": 1505529,
+  "license": "GPL-3.0-or-later OR CC-BY-SA-3.0"
+}

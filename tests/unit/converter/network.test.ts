@@ -1,0 +1,281 @@
+import { describe, expect, it } from 'vitest';
+import {
+  convertNetworkFilter,
+  type NetworkConversion,
+  type RegexVerifier,
+} from '../../../src/converter/network.ts';
+import { isSkip, skip, type Skip } from '../../../src/converter/reasons.ts';
+
+function convert(line: string, verifyRegex?: RegexVerifier): NetworkConversion {
+  const result = convertNetworkFilter(line, verifyRegex ? { verifyRegex } : {});
+  if (isSkip(result))
+    throw new Error(`Ожидалась конвертация «${line}», получен пропуск ${result.skip}`);
+  return result;
+}
+
+function single(line: string) {
+  const result = convert(line);
+  expect(result.rules).toHaveLength(1);
+  return result.rules[0]!;
+}
+
+function skipped(line: string, verifyRegex?: RegexVerifier): Skip {
+  const result = convertNetworkFilter(line, verifyRegex ? { verifyRegex } : {});
+  if (!isSkip(result)) throw new Error(`Ожидался пропуск «${line}»`);
+  return result;
+}
+
+describe('шаблоны URL', () => {
+  it('||domain^ → urlFilter и кандидат на слияние', () => {
+    const { rule, mergeHost } = single('||ads.example.com^');
+    expect(rule).toEqual({
+      priority: 1,
+      action: { type: 'block' },
+      condition: { urlFilter: '||ads.example.com^' },
+    });
+    expect(mergeHost).toBe('ads.example.com');
+  });
+
+  it('|http… — якорь начала адреса сохраняется', () => {
+    const { rule, mergeHost } = single('|http://example.com/ad');
+    expect(rule.condition.urlFilter).toBe('|http://example.com/ad');
+    expect(mergeHost).toBeNull();
+  });
+
+  it('якорь конца адреса «|» сохраняется', () => {
+    expect(single('.wasm|').rule.condition.urlFilter).toBe('.wasm|');
+  });
+
+  it('^ и * передаются как есть', () => {
+    const { rule, mergeHost } = single('/ads/*/banner^');
+    expect(rule.condition.urlFilter).toBe('/ads/*/banner^');
+    expect(mergeHost).toBeNull();
+  });
+
+  it('||* заменяется на * (DNR запрещает шаблон, начинающийся с ||*)', () => {
+    expect(single('||*.example.com/ad^').rule.condition.urlFilter).toBe('*.example.com/ad^');
+  });
+
+  it('путь после ||host^ исключает слияние', () => {
+    expect(single('||example.com/ad.js').mergeHost).toBeNull();
+    expect(single('||example.com^*/ad.js').mergeHost).toBeNull();
+  });
+
+  it('IP-адрес не сливается в requestDomains', () => {
+    expect(single('||1.2.3.4^').mergeHost).toBeNull();
+  });
+
+  it('IDN в хосте → punycode, не-ASCII в пути → percent-encoding', () => {
+    const { rule, mergeHost } = single('||реклама.рф^');
+    expect(rule.condition.urlFilter).toBe('||xn--80aanufhx.xn--p1ai^');
+    expect(mergeHost).toBe('xn--80aanufhx.xn--p1ai');
+    expect(single('||example.com/баннер.gif').rule.condition.urlFilter).toBe(
+      '||example.com/%D0%B1%D0%B0%D0%BD%D0%BD%D0%B5%D1%80.gif',
+    );
+  });
+
+  it('фильтр без шаблона допустим с типом ресурса или доменом', () => {
+    expect(single('*$ping,third-party').rule.condition).toEqual({
+      domainType: 'thirdParty',
+      resourceTypes: ['ping'],
+    });
+    expect(single('$script,domain=example.com').rule.condition).toEqual({
+      initiatorDomains: ['example.com'],
+      resourceTypes: ['script'],
+    });
+  });
+});
+
+describe('исключения @@', () => {
+  it('@@ → allow с тем же приоритетом (allow побеждает block при равном приоритете)', () => {
+    const { rule, mergeHost } = single('@@||example.com/ads.js');
+    expect(rule.action.type).toBe('allow');
+    expect(rule.priority).toBe(1);
+    expect(mergeHost).toBeNull();
+  });
+
+  it('@@||host^ тоже кандидат на слияние', () => {
+    expect(single('@@||cdn.example.com^').mergeHost).toBe('cdn.example.com');
+  });
+
+  it('@@…$document → allowAllRequests для main_frame/sub_frame и отключение косметики', () => {
+    const result = convert('@@||example.com^$document');
+    expect(result.rules).toHaveLength(1);
+    expect(result.rules[0]!.rule).toEqual({
+      priority: 1,
+      action: { type: 'allowAllRequests' },
+      condition: { urlFilter: '||example.com^', resourceTypes: ['main_frame', 'sub_frame'] },
+    });
+    expect(result.hostExceptions).toEqual([{ kind: 'elemhide', domains: ['example.com'] }]);
+  });
+
+  it('@@…$document,script → allowAllRequests и отдельное allow для скриптов', () => {
+    const result = convert('@@||example.com^$document,script');
+    expect(result.rules.map((r) => r.rule.action.type)).toEqual(['allowAllRequests', 'allow']);
+    expect(result.rules[1]!.rule.condition.resourceTypes).toEqual(['script']);
+  });
+
+  it('@@…$generichide и $elemhide — только исключения косметики, без сетевых правил', () => {
+    expect(convert('@@||example.com^$generichide')).toEqual({
+      rules: [],
+      hostExceptions: [{ kind: 'generichide', domains: ['example.com'] }],
+    });
+    expect(convert('@@||example.com^$elemhide').hostExceptions).toEqual([
+      { kind: 'elemhide', domains: ['example.com'] },
+    ]);
+    expect(convert('@@$generichide,domain=a.com|b.com').hostExceptions).toEqual([
+      { kind: 'generichide', domains: ['a.com', 'b.com'] },
+    ]);
+  });
+
+  it('$generichide без выделяемого домена пропускается', () => {
+    expect(skipped('@@://10.0.0.$generichide').skip).toBe('unsupported-elemhide-pattern');
+  });
+
+  it('$elemhide в блокирующем фильтре пропускается', () => {
+    expect(skipped('||example.com^$elemhide').skip).toBe('cosmetic-option-in-block');
+  });
+});
+
+describe('модификаторы', () => {
+  it('$third-party / $~third-party / $3p / $1p', () => {
+    expect(single('||a.com^$third-party').rule.condition.domainType).toBe('thirdParty');
+    expect(single('||a.com^$~third-party').rule.condition.domainType).toBe('firstParty');
+    expect(single('||a.com^$3p').rule.condition.domainType).toBe('thirdParty');
+    expect(single('||a.com^$1p').rule.condition.domainType).toBe('firstParty');
+    expect(single('||a.com^$~first-party').rule.condition.domainType).toBe('thirdParty');
+  });
+
+  it('$domain= → initiatorDomains / excludedInitiatorDomains, IDN → punycode', () => {
+    const { condition } = single('/ad.js$domain=b.com|a.com|~sub.a.com|пример.рф').rule;
+    expect(condition.initiatorDomains).toEqual(['a.com', 'b.com', 'xn--e1afmkfd.xn--p1ai']);
+    expect(condition.excludedInitiatorDomains).toEqual(['sub.a.com']);
+  });
+
+  it.each([
+    ['script', 'script'],
+    ['image', 'image'],
+    ['stylesheet', 'stylesheet'],
+    ['xmlhttprequest', 'xmlhttprequest'],
+    ['subdocument', 'sub_frame'],
+    ['media', 'media'],
+    ['font', 'font'],
+    ['ping', 'ping'],
+    ['websocket', 'websocket'],
+    ['other', 'other'],
+    ['object', 'object'],
+    ['xhr', 'xmlhttprequest'],
+    ['frame', 'sub_frame'],
+    ['css', 'stylesheet'],
+  ])('тип $%s → %s', (option, type) => {
+    expect(single(`||a.com/ad$${option}`).rule.condition.resourceTypes).toEqual([type]);
+  });
+
+  it('несколько типов сортируются и не дублируются', () => {
+    expect(single('/ad$script,image,script').rule.condition.resourceTypes).toEqual([
+      'image',
+      'script',
+    ]);
+  });
+
+  it('только исключённые типы → excludedResourceTypes с main_frame', () => {
+    expect(single('/ad$~script,~image').rule.condition).toEqual({
+      urlFilter: '/ad',
+      excludedResourceTypes: ['image', 'main_frame', 'script'],
+    });
+  });
+
+  it('положительные и исключённые типы вместе → только resourceTypes', () => {
+    expect(single('/ad$script,image,~image').rule.condition.resourceTypes).toEqual(['script']);
+  });
+
+  it('$important повышает приоритет блокировки и исключения', () => {
+    expect(single('||a.com^$important').rule.priority).toBe(2);
+    expect(single('@@||a.com^$important').rule.priority).toBe(3);
+  });
+
+  it('$match-case → isUrlFilterCaseSensitive и без слияния', () => {
+    const { rule, mergeHost } = single('||a.com^$match-case');
+    expect(rule.condition.isUrlFilterCaseSensitive).toBe(true);
+    expect(mergeHost).toBeNull();
+  });
+
+  it('$document в блокирующем фильтре → блокировка main_frame', () => {
+    const { rule, mergeHost } = single('/zcredirect?$document');
+    expect(rule.condition.resourceTypes).toEqual(['main_frame']);
+    expect(mergeHost).toBeNull();
+  });
+
+  it('$~document у блокирующего фильтра игнорируется', () => {
+    expect(single('||a.com^$~document').rule.condition).toEqual({ urlFilter: '||a.com^' });
+  });
+
+  it('регистр имён модификаторов не важен', () => {
+    expect(single('||a.com^$Third-Party,SCRIPT').rule.condition).toEqual({
+      urlFilter: '||a.com^',
+      domainType: 'thirdParty',
+      resourceTypes: ['script'],
+    });
+  });
+});
+
+describe('регулярные выражения', () => {
+  const allowAll: RegexVerifier = () => null;
+
+  it('/regex/ → regexFilter', () => {
+    const { rule } = convert('/banner\\d+\\.gif/$image', allowAll).rules[0]!;
+    expect(rule.condition).toEqual({ regexFilter: 'banner\\d+\\.gif', resourceTypes: ['image'] });
+  });
+
+  it.each(['/ad(?=x)/', '/ad(?!x)/', '/(?<=a)d/', '/(a)\\1/', '/a++/'])(
+    'конструкции, несовместимые с RE2, пропускаются: %s',
+    (line) => {
+      expect(skipped(line, allowAll).skip).toBe('regex-unsupported');
+    },
+  );
+
+  it('слишком длинный regex пропускается', () => {
+    expect(skipped(`/${'a'.repeat(300)}/`, allowAll).skip).toBe('regex-too-long');
+  });
+
+  it('некорректный regex пропускается', () => {
+    expect(skipped('/ad[/', allowAll).skip).toBe('regex-invalid');
+  });
+
+  it('решение внешней проверки (isRegexSupported) учитывается, включая регистр', () => {
+    const calls: [string, boolean][] = [];
+    const verifier: RegexVerifier = (regex, caseSensitive) => {
+      calls.push([regex, caseSensitive]);
+      return skip('regex-unsupported', 'memoryLimitExceeded');
+    };
+    expect(skipped('/a.{100,}/$match-case', verifier)).toEqual({
+      skip: 'regex-unsupported',
+      detail: 'memoryLimitExceeded',
+    });
+    expect(calls).toEqual([['a.{100,}', true]]);
+  });
+});
+
+describe('пропуск неподдерживаемого', () => {
+  it.each([
+    ['||a.com^$popup', 'popup'],
+    ['||a.com^$badfilter', 'badfilter'],
+    ['||a.com^$csp=script-src none', 'unsupported-option'],
+    ['||a.com/ad.js$redirect=noop.js', 'unsupported-option'],
+    ['||a.com^$removeparam=utm_source', 'unsupported-option'],
+    ['||a.com^$rewrite=abp-resource:blank-js', 'unsupported-option'],
+    ['||a.com^$foobar', 'unknown-option'],
+    ['||a.com^$domain=google.*', 'entity-domain'],
+    ['||a.com^$domain=~[::1]', 'invalid-domain'],
+    ['/addyn|*|adtech;', 'invalid-pattern'],
+    ['/ad banner.gif', 'invalid-pattern'],
+    ['*', 'too-broad'],
+    ['*$third-party', 'too-broad'],
+  ])('%s → %s', (line, reason) => {
+    expect(skipped(line).skip).toBe(reason);
+  });
+
+  it('деталь причины содержит имя модификатора', () => {
+    expect(skipped('||a.com^$csp=x')).toEqual({ skip: 'unsupported-option', detail: 'csp' });
+  });
+});

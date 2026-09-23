@@ -10,6 +10,8 @@
   },
   "scripts": {
     "build": "node scripts/build.ts",
+    "filters:update": "node scripts/filters-update.ts",
+    "filters:convert": "node scripts/filters-convert.ts",
     "icons": "node scripts/gen-icons.ts",
     "lint": "tsc -p tsconfig.json && tsc -p src/tsconfig.json && eslint . && prettier --check .",
     "format": "prettier --write .",
@@ -19,7 +21,9 @@
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.63.0",
     "@types/chrome": "0.3.0",
+    "@types/css-tree": "3.2.0",
     "@types/node": "24.13.6",
+    "css-tree": "3.2.1",
     "esbuild": "0.28.2",
     "eslint": "10.11.0",
     "eslint-config-prettier": "10.1.8",

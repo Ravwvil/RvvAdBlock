@@ -1,0 +1,51 @@
+// Причины пропуска фильтров (для отчёта конвертера).
+
+export const SKIP_REASONS = {
+  // Сетевые фильтры
+  popup: '$popup: блокировка всплывающих окон невозможна в DNR',
+  'unsupported-option': 'модификатор не поддерживается DNR или вне рамок проекта',
+  'unknown-option': 'неизвестный модификатор',
+  badfilter: '$badfilter не поддерживается',
+  'entity-domain': 'домен вида site.* (entity) не поддерживается DNR',
+  'invalid-domain': 'некорректный домен',
+  'invalid-pattern': 'некорректный шаблон URL',
+  'too-broad': 'шаблон без ограничений заблокировал бы всё',
+  'regex-unsupported':
+    'regex несовместим с RE2 или не проходит isRegexSupported (lookaround, лимит памяти 2 КБ…)',
+  'regex-too-long': 'regex слишком длинный (риск превысить 2 КБ после компиляции)',
+  'regex-invalid': 'некорректное регулярное выражение',
+  'regex-unverified': 'regex не проверен в Chromium (выполните npm run filters:update)',
+  'cosmetic-option-in-block': '$elemhide/$generichide допустимы только в исключениях @@',
+  'unsupported-elemhide-pattern': 'для $elemhide/$generichide не удалось выделить домен',
+  // Косметические фильтры
+  scriptlet: 'scriptlet / внедрение JS (вне рамок проекта)',
+  snippet: 'сниппеты #$# (вне рамок проекта)',
+  procedural: 'процедурный косметический фильтр (вне рамок проекта)',
+  'html-filter': 'HTML-фильтрация ($$, ##^) не поддерживается',
+  'adguard-modifier': 'модификаторы AdGuard [$…] не поддерживаются',
+  'invalid-selector': 'некорректный CSS-селектор',
+  'unsupported-pseudo': 'нестандартный псевдокласс или псевдоэлемент',
+  'css-injection': 'внедрение стилей «selector { … }», а не скрытие (вне рамок проекта)',
+  'unsafe-selector': 'селектор с символами, опасными для CSS ({, }, комментарии)',
+} as const;
+
+export type SkipReason = keyof typeof SKIP_REASONS;
+
+export interface Skip {
+  readonly skip: SkipReason;
+  /** Уточнение, например имя модификатора — попадает в отчёт как «причина:деталь». */
+  readonly detail?: string;
+}
+
+export function skip(reason: SkipReason, detail?: string): Skip {
+  return detail === undefined ? { skip: reason } : { skip: reason, detail };
+}
+
+export function isSkip(value: unknown): value is Skip {
+  return typeof value === 'object' && value !== null && 'skip' in value;
+}
+
+/** Ключ для статистики: «unsupported-option:csp» или просто «popup». */
+export function skipKey(s: Skip): string {
+  return s.detail ? `${s.skip}:${s.detail}` : s.skip;
+}

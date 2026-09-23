@@ -1,0 +1,149 @@
+{
+  "checkedAt": "2026-09-23T19:16:12.435Z",
+  "browser": "Chromium 153.0.0.0",
+  "results": {
+    "ci:(https?:\\/\\/)104\\.154\\..{100,}": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:(https?:\\/\\/)104\\.197\\..{100,}": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:(https?:\\/\\/)104\\.198\\..{100,}": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:(https?:\\/\\/)130\\.211\\..{100,}": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:(https?:\\/\\/)142\\.91\\.159\\..{100,}": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:(https?:\\/\\/)213\\.32\\.115\\..{100,}": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:(https?:\\/\\/)216\\.21\\..{100,}": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:(https?:\\/\\/)217\\.182\\.11\\..{100,}": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:(https?:\\/\\/)51\\.195\\.31\\..{100,}": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:(https?:\\/\\/)\\w{30,}\\.me\\/\\w{30,}\\.": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci::\\/\\/20\\d\\d\\d\\d\\d\\d\\..*\\.html": {
+      "supported": true
+    },
+    "ci:\\.gsmarena\\.com\\/[0-9]+\\.[a-z]+\\?s?Search=": {
+      "supported": true
+    },
+    "ci:\\/[0-9a-f]{32}\\/invoke\\.js": {
+      "supported": true
+    },
+    "ci:\\/[a-z]{1,3}\\?zoneId\\=\\d{7}\\-\\d{7}$": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/cdn\\.jsdelivr\\.net\\/npm\\/[-a-z_]{4,22}@latest\\/dist\\/script\\.min\\.js$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:^https:\\/\\/static\\.dzeninfra\\.ru\\/s3\\/zen-apps\\/[^?]*\\/[^/?]*[a-zA-Z0-9]{20,}[^/?]*\\.js(?:\\?.*)?$": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/static\\.dzeninfra\\.ru\\/s3\\/zen-apps\\/[^?]+(?:[^u]....|.[^n]...|..[^d]..|...[^l].|....[^e])\\.js(?:\\?.*)?$": {
+      "supported": true
+    },
+    "ci:^https?://([^.]+\\.)+[a-z]+\\.(?:biz|ru|space)/[a-z][/?][-a-z0-9_?&=]{5,45}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:^https?://24smi\\.org/*[/]*[/][^\\s]{8,}": {
+      "supported": true
+    },
+    "ci:^https?://[^\\s]+(\\/eu_widget|\\/news_widget\\/|\\/widget\\/)": {
+      "supported": true
+    },
+    "ci:^https?://[a-z0-9]+\\.in\\.net/+[-a-z0-9_?&=]{25,}": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:^https?:\\/\\/.*\\.(club|bid|biz|xyz|site|pro|info|online|icu|monster|buzz|website|biz|re|casa|top|one|space|network|live|systems|ml|world|life|co)\\/.*": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:^https?:\\/\\/.*\\.(club|news|live|online|store|tech|guru|cloud|bid|xyz|site|pro|info|online|icu|monster|buzz|fun|website|photos|re|casa|top|today|space|network|live|work|systems|ml|world|life)\\/.*": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:^https?:\\/\\/.*\\/.*sw[0-9._].*": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/.*\\/[a-z0-9A-Z_]{2,15}\\.(php|jx|jsx|1ph|jsf|jz|jsm|j$)": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:^https?:\\/\\/fdts\\.ebay-kleinanzeigen\\.de\\/[a-z0-9]{13,18}\\.js\\?": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/pov\\.spectrum\\.net\\/[a-zA-Z0-9]{14,}\\.js": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/s3\\.*\\.amazonaws\\.com\\/[a-f0-9]{45,}\\/[a-f,0-9]{8,10}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:^https?:\\/\\/stratege\\.ru\\/misc\\/[a-z0-9]{25,}": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/tjmaxx\\.tjx\\.com\\/libraries\\/[a-z0-9]{20,}": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/tmx\\.(td|tdbank)\\.com\\/[a-z0-9]{14,18}\\.js.*": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/www\\.[0-9a-z]{8,}\\.com\\/[0-9a-z]{1,4}\\.js$": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/www\\.ebay-kleinanzeigen\\.de\\/[a-z0-9]{8}\\-[0-9a-f]{4}\\-": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/www\\.kroger\\.com\\/content\\/{20,}": {
+      "supported": true
+    },
+    "ci:a-detector": {
+      "supported": true
+    },
+    "ci:nb.by\\/img\\/ban\\d\\/": {
+      "supported": true
+    },
+    "ci:smart-facebook-page-like-overlay-pro": {
+      "supported": true
+    },
+    "ci:upload/banners": {
+      "supported": true
+    },
+    "ci:wp-content/plugins/my-popup": {
+      "supported": true
+    },
+    "ci:wp-content/plugins/socialer": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/[0-9a-f]{10}\\.[0-9a-f]{10}\\.com\\/.*\\.js$": {
+      "supported": true
+    },
+    "cs:^https?:\\/\\/[-a-z]{6,}\\.(?:com?|info|pro|xyz)\\/[a-d][-.\\/A-Z_a-z][DHWXm][-.\\/A-Z_a-z][59FVZ][-.\\/A-Z_a-z][6swyz][-.\\/A-Z_a-z][-\\/0-9A-Z_a-z][-.\\/A-Z_a-z][-\\/0-9A-Z_a-z]+(?:$|\\?)": {
+      "supported": true
+    }
+  }
+}
