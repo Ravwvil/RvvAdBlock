@@ -1,0 +1,34 @@
+// Сообщения между страницами расширения (popup, настройки), content script и service worker.
+import type { FilterListId } from './filter-lists.ts';
+import type { Settings } from './settings.ts';
+
+/** Запросы от страниц расширения. Изменяющие запросы SW принимает только от них. */
+export type UiRequest =
+  | { readonly type: 'getSettings' }
+  | { readonly type: 'setEnabled'; readonly enabled: boolean }
+  /** Добавить сайт в белый список (host — домен или адрес, SW проверит сам). */
+  | { readonly type: 'allowSite'; readonly host: string }
+  /** Снять защиту-исключение с хоста: удаляются все записи, которые его покрывают. */
+  | { readonly type: 'disallowSite'; readonly host: string }
+  /** Удалить конкретную запись белого списка (страница настроек). */
+  | { readonly type: 'removeAllowlistEntry'; readonly host: string }
+  | { readonly type: 'setRulesetEnabled'; readonly id: FilterListId; readonly enabled: boolean };
+
+/** Запрос от content script: применить косметику к документу-отправителю. */
+export interface CosmeticRequest {
+  readonly type: 'cosmetic:request';
+}
+
+export type Request = UiRequest | CosmeticRequest;
+
+/** Коды ошибок совпадают с ключами локализации в _locales. */
+export type ErrorCode =
+  | 'errorInvalidHost'
+  | 'errorAllowlistFull'
+  | 'errorForbidden'
+  | 'errorBadRequest'
+  | 'errorUnknown';
+
+export type UiResponse =
+  | { readonly ok: true; readonly settings: Settings }
+  | { readonly ok: false; readonly error: ErrorCode };

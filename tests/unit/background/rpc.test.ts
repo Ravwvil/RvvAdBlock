@@ -1,0 +1,142 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { SerialQueue } from '../../../src/background/queue.ts';
+import type { UiResponse } from '../../../src/shared/messages.ts';
+import { SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
+import { installChromeMock, type ChromeMock } from '../helpers/chrome-mock.ts';
+
+let mock: ChromeMock;
+let handle: (message: unknown, sender?: chrome.runtime.MessageSender) => Promise<UiResponse>;
+
+const PAGE: chrome.runtime.MessageSender = {
+  id: 'test-extension-id',
+  url: 'chrome-extension://test-extension-id/popup/popup.html',
+};
+const CONTENT_SCRIPT: chrome.runtime.MessageSender = {
+  id: 'test-extension-id',
+  url: 'https://example.com/',
+  tab: { id: 5 } as chrome.tabs.Tab,
+};
+
+beforeEach(async () => {
+  mock = await installChromeMock({ enabledRulesets: ['easylist', 'easyprivacy', 'ruadlist'] });
+  const { handleUiRequest } = await import('../../../src/background/rpc.ts');
+  const { createSerialQueue } = await import('../../../src/background/queue.ts');
+  const queue: SerialQueue = createSerialQueue();
+  handle = (message, sender = PAGE) => handleUiRequest(message, sender, queue);
+});
+
+async function settingsOf(response: Promise<UiResponse>): Promise<Settings> {
+  const result = await response;
+  if (!result.ok) throw new Error(`Ожидался успех, получено ${result.error}`);
+  return result.settings;
+}
+
+const stored = (): Settings => mock.state.storage[SETTINGS_KEY] as Settings;
+
+describe('проверка отправителя и запроса', () => {
+  it('изменения от content script отклоняются', async () => {
+    await expect(handle({ type: 'setEnabled', enabled: false }, CONTENT_SCRIPT)).resolves.toEqual({
+      ok: false,
+      error: 'errorForbidden',
+    });
+    expect(mock.chrome.storage.local.set).not.toHaveBeenCalled();
+  });
+
+  it('запросы от другого расширения отклоняются', async () => {
+    await expect(
+      handle({ type: 'getSettings' }, { id: 'other', url: 'chrome-extension://other/x.html' }),
+    ).resolves.toMatchObject({ ok: false, error: 'errorForbidden' });
+  });
+
+  it.each([
+    { type: 'nope' },
+    { type: 'setEnabled', enabled: 'yes' },
+    { type: 'allowSite' },
+    { type: 'setRulesetEnabled', id: 'unknown', enabled: true },
+    null,
+    'getSettings',
+  ])('некорректный запрос %j отклоняется', async (message) => {
+    await expect(handle(message)).resolves.toEqual({ ok: false, error: 'errorBadRequest' });
+  });
+});
+
+describe('глобальный выключатель', () => {
+  it('выключение сохраняется, отключает rulesets, счётчик и делает иконку серой', async () => {
+    const settings = await settingsOf(handle({ type: 'setEnabled', enabled: false }));
+    expect(settings.enabled).toBe(false);
+    expect(stored().enabled).toBe(false);
+    expect(mock.state.enabledRulesets).toEqual([]);
+    expect(mock.state.actionOptions).toEqual({ displayActionCountAsBadgeText: false });
+    expect(JSON.stringify(mock.state.icon)).toContain('icon-off-16.png');
+  });
+
+  it('повторное включение возвращает выбранные списки', async () => {
+    await handle({ type: 'setRulesetEnabled', id: 'ruadlist', enabled: false });
+    await handle({ type: 'setEnabled', enabled: false });
+    await handle({ type: 'setEnabled', enabled: true });
+    expect(mock.state.enabledRulesets.sort()).toEqual(['easylist', 'easyprivacy']);
+    expect(JSON.stringify(mock.state.icon)).toContain('/icons/icon-16.png');
+  });
+});
+
+describe('белый список', () => {
+  it('добавление сайта создаёт динамическое правило allowAllRequests', async () => {
+    const settings = await settingsOf(handle({ type: 'allowSite', host: 'www.Example.com' }));
+    expect(settings.allowlist).toEqual(['example.com']);
+    expect(mock.state.dynamicRules).toEqual([
+      {
+        id: 1,
+        priority: 100,
+        action: { type: 'allowAllRequests' },
+        condition: { requestDomains: ['example.com'], resourceTypes: ['main_frame'] },
+      },
+    ]);
+  });
+
+  it('несколько сайтов — одно правило с отсортированными доменами', async () => {
+    await handle({ type: 'allowSite', host: 'b.com' });
+    await handle({ type: 'allowSite', host: 'https://a.com/page' });
+    expect(mock.state.dynamicRules).toHaveLength(1);
+    expect(mock.state.dynamicRules[0]!.condition.requestDomains).toEqual(['a.com', 'b.com']);
+  });
+
+  it('некорректный домен отклоняется без изменений', async () => {
+    await expect(handle({ type: 'allowSite', host: 'not a domain' })).resolves.toEqual({
+      ok: false,
+      error: 'errorInvalidHost',
+    });
+    expect(mock.chrome.storage.local.set).not.toHaveBeenCalled();
+  });
+
+  it('повторное добавление не дублирует запись', async () => {
+    await handle({ type: 'allowSite', host: 'example.com' });
+    const settings = await settingsOf(handle({ type: 'allowSite', host: 'example.com' }));
+    expect(settings.allowlist).toEqual(['example.com']);
+  });
+
+  it('disallowSite снимает все записи, покрывающие хост', async () => {
+    await handle({ type: 'allowSite', host: 'example.com' });
+    await handle({ type: 'allowSite', host: 'shop.example.com' });
+    await handle({ type: 'allowSite', host: 'other.org' });
+    const settings = await settingsOf(handle({ type: 'disallowSite', host: 'shop.example.com' }));
+    expect(settings.allowlist).toEqual(['other.org']);
+    expect(mock.state.dynamicRules[0]!.condition.requestDomains).toEqual(['other.org']);
+  });
+
+  it('удаление последней записи удаляет динамическое правило', async () => {
+    await handle({ type: 'allowSite', host: 'example.com' });
+    await handle({ type: 'removeAllowlistEntry', host: 'example.com' });
+    expect(mock.state.dynamicRules).toEqual([]);
+    expect(stored().allowlist).toEqual([]);
+  });
+});
+
+describe('встроенные списки', () => {
+  it('выключение списка отключает его ruleset', async () => {
+    const settings = await settingsOf(
+      handle({ type: 'setRulesetEnabled', id: 'easyprivacy', enabled: false }),
+    );
+    expect(settings.rulesets.easyprivacy).toBe(false);
+    expect(mock.state.enabledRulesets.sort()).toEqual(['easylist', 'ruadlist']);
+  });
+});

@@ -46,6 +46,33 @@ describe('reconcile: rulesets', () => {
   });
 });
 
+describe('reconcile: белый список', () => {
+  beforeEach(async () => {
+    await setup([]);
+  });
+
+  it('создаёт правило allowAllRequests с приоритетом выше правил из списков', async () => {
+    await reconcile(settings({ allowlist: ['a.com', 'b.com'] }));
+    expect(mock.state.dynamicRules).toEqual([
+      {
+        id: 1,
+        priority: 100,
+        action: { type: 'allowAllRequests' },
+        condition: { requestDomains: ['a.com', 'b.com'], resourceTypes: ['main_frame'] },
+      },
+    ]);
+  });
+
+  it('идемпотентен и удаляет правило, когда список пуст', async () => {
+    await reconcile(settings({ allowlist: ['a.com'] }));
+    mock.chrome.declarativeNetRequest.updateDynamicRules.mockClear();
+    await reconcile(settings({ allowlist: ['a.com'] }));
+    expect(mock.chrome.declarativeNetRequest.updateDynamicRules).not.toHaveBeenCalled();
+    await reconcile(settings({ allowlist: [] }));
+    expect(mock.state.dynamicRules).toEqual([]);
+  });
+});
+
 describe('reconcile: после обновления расширения', () => {
   it('восстанавливает выключенный список, который манифест снова включил', async () => {
     // После обновления Chrome включает rulesets по манифесту (все enabled: true).
