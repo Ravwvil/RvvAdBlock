@@ -25,7 +25,9 @@ export function desiredRulesets(settings: Settings): string[] {
  * allowAllRequests для main_frame: разрешает саму страницу сайта из белого списка и все запросы
  * внутри неё, включая фреймы. requestDomains покрывает и поддомены.
  */
-export function allowlistRule(allowlist: readonly string[]): chrome.declarativeNetRequest.Rule | null {
+export function allowlistRule(
+  allowlist: readonly string[],
+): chrome.declarativeNetRequest.Rule | null {
   if (allowlist.length === 0) return null;
   return {
     id: ALLOWLIST_RULE_ID,
@@ -71,7 +73,9 @@ async function reconcileAllowlist(settings: Settings): Promise<void> {
   const current = await chrome.declarativeNetRequest.getDynamicRules();
   const [only] = current;
   const upToDate =
-    desired === null ? current.length === 0 : current.length === 1 && !!only && sameRule(only, desired);
+    desired === null
+      ? current.length === 0
+      : current.length === 1 && !!only && sameRule(only, desired);
   if (upToDate) return;
   // Удаление и добавление в одном вызове — атомарно.
   await chrome.declarativeNetRequest.updateDynamicRules({

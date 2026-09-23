@@ -23,11 +23,7 @@ export type Request = UiRequest | CosmeticRequest;
 
 /** Коды ошибок совпадают с ключами локализации в _locales. */
 export type ErrorCode =
-  | 'errorInvalidHost'
-  | 'errorAllowlistFull'
-  | 'errorForbidden'
-  | 'errorBadRequest'
-  | 'errorUnknown';
+  'errorInvalidHost' | 'errorAllowlistFull' | 'errorForbidden' | 'errorBadRequest' | 'errorUnknown';
 
 export type UiResponse =
   | { readonly ok: true; readonly settings: Settings }

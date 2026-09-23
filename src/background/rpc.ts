@@ -59,13 +59,17 @@ function applyRequest(settings: Settings, request: UiRequest): Settings {
       const parsed = parseAllowlistInput(request.host);
       if (!parsed.ok) throw new RpcError('errorInvalidHost');
       if (findAllowlistEntry(parsed.host, settings.allowlist) === parsed.host) return settings;
-      if (settings.allowlist.length >= MAX_ALLOWLIST_ENTRIES) throw new RpcError('errorAllowlistFull');
+      if (settings.allowlist.length >= MAX_ALLOWLIST_ENTRIES) {
+        throw new RpcError('errorAllowlistFull');
+      }
       return { ...settings, allowlist: [...settings.allowlist, parsed.host] };
     }
     case 'disallowSite': {
       // Убираем все записи, которые покрывают хост: иначе сайт останется в белом списке.
       const host = request.host.toLowerCase();
-      const allowlist = settings.allowlist.filter((entry) => findAllowlistEntry(host, [entry]) === null);
+      const allowlist = settings.allowlist.filter(
+        (entry) => findAllowlistEntry(host, [entry]) === null,
+      );
       return { ...settings, allowlist };
     }
     case 'removeAllowlistEntry':

@@ -30,7 +30,9 @@ export function parseAllowlistInput(input: string): AllowlistInput {
     } catch {
       return { ok: false, error: 'invalid' };
     }
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return { ok: false, error: 'scheme' };
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      return { ok: false, error: 'scheme' };
+    }
     host = url.hostname;
   } else {
     if (/[/?#]/.test(text)) return { ok: false, error: 'path' };
