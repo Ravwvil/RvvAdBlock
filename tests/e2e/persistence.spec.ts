@@ -4,6 +4,8 @@ import {
   expect,
   launchExtension,
   openTestPage,
+  removeProfileDir,
+  tempProfileDir,
   test,
 } from './helpers/extension.ts';
 
@@ -46,8 +48,8 @@ test.describe('сохранение состояния', () => {
     expect(state.dynamic).toHaveLength(1);
   });
 
-  test('настройки переживают перезапуск браузера', async ({ server }, testInfo) => {
-    const profile = testInfo.outputPath('restart-profile');
+  test('настройки переживают перезапуск браузера', async ({ server }) => {
+    const profile = tempProfileDir();
     const first = await launchExtension(DIST_E2E, profile);
     await first.rpc({ type: 'setEnabled', enabled: false });
     await first.rpc({ type: 'allowSite', host: 'shop.localhost' });
@@ -69,6 +71,7 @@ test.describe('сохранение состояния', () => {
       expect(await displayOf(page, '#generic-ad')).toBe('block');
     } finally {
       await second.context.close();
+      removeProfileDir(profile);
     }
   });
 });

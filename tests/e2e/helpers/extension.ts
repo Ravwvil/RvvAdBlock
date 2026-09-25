@@ -1,5 +1,7 @@
 // Фикстуры Playwright: браузер с загруженным распакованным расширением и локальный сервер.
 import { test as base, chromium, expect, type BrowserContext, type Page } from '@playwright/test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { UiRequest, UiResponse } from '../../../src/shared/messages.ts';
 import { startServer, type TestServer } from './server.ts';
@@ -7,6 +9,18 @@ import { startServer, type TestServer } from './server.ts';
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 export const DIST_E2E = join(ROOT, 'dist-e2e');
 export const DIST_PROD = join(ROOT, 'dist');
+
+/**
+ * Профиль браузера — в коротком временном каталоге, а не в test-results/: в Windows длинный путь
+ * (глубокий каталог проекта + имя теста) превышает 260 символов, и LevelDB хранилища не открывается.
+ */
+export function tempProfileDir(): string {
+  return mkdtempSync(join(tmpdir(), 'rvv-e2e-'));
+}
+
+export function removeProfileDir(dir: string): void {
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
 
 export interface ExtensionHandle {
   readonly context: BrowserContext;
@@ -114,11 +128,16 @@ export const test = base.extend<{ extension: ExtensionHandle }, { server: TestSe
     },
     { scope: 'worker' },
   ],
-  extension: async ({ server }, use, testInfo) => {
+  extension: async ({ server }, use) => {
     server.reset();
-    const extension = await launchExtension(DIST_E2E, testInfo.outputPath('profile'));
-    await use(extension);
-    await extension.context.close();
+    const profile = tempProfileDir();
+    try {
+      const extension = await launchExtension(DIST_E2E, profile);
+      await use(extension);
+      await extension.context.close();
+    } finally {
+      removeProfileDir(profile);
+    }
   },
 });
 

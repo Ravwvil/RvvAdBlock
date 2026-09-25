@@ -8,6 +8,8 @@ import {
   DIST_PROD,
   expect,
   launchExtension,
+  removeProfileDir,
+  tempProfileDir,
   test,
   type ExtensionHandle,
 } from './helpers/extension.ts';
@@ -21,26 +23,33 @@ type DeveloperPrivate = { getExtensionInfo(id: string): Promise<ExtensionInfo> }
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T;
 
-let ext: ExtensionHandle;
+let ext: ExtensionHandle | undefined;
+let profile: string;
 
 test.describe('продакшен-сборка', () => {
-  // eslint-disable-next-line no-empty-pattern -- Playwright требует деструктуризацию фикстур
-  test.beforeAll(async ({}, testInfo) => {
-    ext = await launchExtension(DIST_PROD, testInfo.outputPath('prod-profile'));
+  test.beforeAll(async () => {
+    profile = tempProfileDir();
+    ext = await launchExtension(DIST_PROD, profile);
   });
   test.afterAll(async () => {
-    await ext.context.close();
+    await ext?.context.close();
+    removeProfileDir(profile);
   });
 
+  const extension = (): ExtensionHandle => {
+    if (!ext) throw new Error('Расширение не запущено (ошибка в beforeAll)');
+    return ext;
+  };
+
   test('загружается без ошибок и предупреждений, все списки включены', async () => {
-    const page = await ext.context.newPage();
+    const page = await extension().context.newPage();
     await page.goto('chrome://extensions');
     const info = await page.evaluate(
       (id) =>
         (
           chrome as unknown as { developerPrivate: DeveloperPrivate }
         ).developerPrivate.getExtensionInfo(id),
-      ext.extensionId,
+      extension().extensionId,
     );
     expect(info.installWarnings).toEqual([]);
     expect(info.manifestErrors).toEqual([]);
@@ -54,7 +63,9 @@ test.describe('продакшен-сборка', () => {
     );
     expect(manifest.host_permissions).toEqual(['http://*/*', 'https://*/*']);
     expect(
-      (await ext.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0)).sort(),
+      (
+        await extension().evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0)
+      ).sort(),
     ).toEqual(['easylist', 'easyprivacy', 'ruadlist']);
   });
 
@@ -68,7 +79,7 @@ test.describe('продакшен-сборка', () => {
       }
     }
     expect(checks.length).toBeGreaterThan(0);
-    const unsupported = await ext.evaluate(
+    const unsupported = await extension().evaluate(
       async (items) =>
         (
           await Promise.all(
@@ -103,7 +114,7 @@ test.describe('продакшен-сборка', () => {
     }
 
     // Каждое правило общего CSS-файла должно разобраться: один неверный селектор отменил бы группу.
-    const parsed = await ext.evaluate(
+    const parsed = await extension().evaluate(
       (files) =>
         files.map(({ css }) => {
           const sheet = new CSSStyleSheet();
@@ -115,7 +126,7 @@ test.describe('продакшен-сборка', () => {
     expect(parsed).toEqual(genericFiles.map((f) => f.rules));
 
     // Каждый селектор (в том числе список через запятую) должен дать ровно одно CSS-правило.
-    const invalid = await ext.evaluate(
+    const invalid = await extension().evaluate(
       (list) =>
         list.filter((s) => {
           const sheet = new CSSStyleSheet();
