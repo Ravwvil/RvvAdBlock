@@ -1,0 +1,145 @@
+// Фикстуры Playwright: браузер с загруженным распакованным расширением и локальный сервер.
+import { test as base, chromium, expect, type BrowserContext, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import type { UiRequest, UiResponse } from '../../../src/shared/messages.ts';
+import { startServer, type TestServer } from './server.ts';
+
+const ROOT = join(import.meta.dirname, '..', '..', '..');
+export const DIST_E2E = join(ROOT, 'dist-e2e');
+export const DIST_PROD = join(ROOT, 'dist');
+
+export interface ExtensionHandle {
+  readonly context: BrowserContext;
+  readonly extensionId: string;
+  readonly userDataDir: string;
+  /** Страница расширения для вызовов chrome.* и RPC (открывается лениво). */
+  extensionPage(): Promise<Page>;
+  rpc(request: UiRequest): Promise<UiResponse>;
+  /** Выполнить функцию в контексте страницы расширения (доступ к chrome.*). */
+  evaluate<R, A>(fn: (arg: A) => R | Promise<R>, arg: A): Promise<R>;
+  /** id вкладки, в которой открыта страница page. */
+  tabIdOf(page: Page): Promise<number>;
+  /** Остановить service worker расширения (как это делает Chrome при простое). */
+  stopServiceWorker(): Promise<void>;
+  /** Есть ли сейчас запущенный service worker расширения. */
+  serviceWorkerRunning(): Promise<boolean>;
+}
+
+export async function launchExtension(
+  extensionPath: string,
+  userDataDir: string,
+): Promise<ExtensionHandle> {
+  const context = await chromium.launchPersistentContext(userDataDir, {
+    channel: 'chromium',
+    headless: true,
+    args: [
+      `--disable-extensions-except=${extensionPath}`,
+      `--load-extension=${extensionPath}`,
+      // Все хосты — на локальный сервер, без системного прокси: тесты не ходят в интернет.
+      '--host-resolver-rules=MAP * 127.0.0.1',
+      '--no-proxy-server',
+    ],
+  });
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  const extensionId = new URL(worker.url()).host;
+  let extPage: Page | null = null;
+
+  const handle: ExtensionHandle = {
+    context,
+    extensionId,
+    userDataDir,
+    async extensionPage() {
+      if (!extPage || extPage.isClosed()) {
+        extPage = await context.newPage();
+        await extPage.goto(`chrome-extension://${extensionId}/options/options.html`);
+      }
+      return extPage;
+    },
+    async evaluate<R, A>(fn: (arg: A) => R | Promise<R>, arg: A): Promise<R> {
+      const page = await handle.extensionPage();
+      // Аргумент сериализуется Playwright как есть; приведение только для перегрузок evaluate.
+      return page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg as unknown);
+    },
+    rpc(request) {
+      return handle.evaluate((r) => chrome.runtime.sendMessage<UiRequest, UiResponse>(r), request);
+    },
+    async tabIdOf(page) {
+      const url = page.url();
+      const id = await handle.evaluate(
+        async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id,
+        url,
+      );
+      if (id === undefined) throw new Error(`Не найдена вкладка ${url}`);
+      return id;
+    },
+    async serviceWorkerRunning() {
+      const cdp = await context.newCDPSession(await handle.extensionPage());
+      const { targetInfos } = await cdp.send('Target.getTargets');
+      await cdp.detach();
+      return targetInfos.some(
+        (t) =>
+          t.type === 'service_worker' && t.url.startsWith(`chrome-extension://${extensionId}/`),
+      );
+    },
+    async stopServiceWorker() {
+      const cdp = await context.newCDPSession(await handle.extensionPage());
+      const { targetInfos } = await cdp.send('Target.getTargets');
+      for (const target of targetInfos) {
+        if (
+          target.type === 'service_worker' &&
+          target.url.startsWith(`chrome-extension://${extensionId}/`)
+        ) {
+          await cdp.send('Target.closeTarget', { targetId: target.targetId });
+        }
+      }
+      await cdp.detach();
+      await expect.poll(() => handle.serviceWorkerRunning()).toBe(false);
+    },
+  };
+
+  // Дожидаемся, пока onInstalled запишет настройки и применит их к DNR.
+  await expect
+    .poll(() => handle.evaluate(() => chrome.storage.local.get('settings'), undefined))
+    .toHaveProperty('settings');
+  return handle;
+}
+
+export const test = base.extend<{ extension: ExtensionHandle }, { server: TestServer }>({
+  server: [
+    // eslint-disable-next-line no-empty-pattern -- Playwright требует деструктуризацию фикстур
+    async ({}, use) => {
+      const server = await startServer();
+      await use(server);
+      await server.close();
+    },
+    { scope: 'worker' },
+  ],
+  extension: async ({ server }, use, testInfo) => {
+    server.reset();
+    const extension = await launchExtension(DIST_E2E, testInfo.outputPath('profile'));
+    await use(extension);
+    await extension.context.close();
+  },
+});
+
+export { expect };
+
+/** Значение CSS display элемента на странице или во фрейме. */
+export function displayOf(
+  target: Page | ReturnType<Page['frame']>,
+  selector: string,
+): Promise<string> {
+  if (!target) throw new Error('Фрейм не найден');
+  return target.$eval(selector, (el) => getComputedStyle(el).display);
+}
+
+/** Страница test-сервера на заданном хосте. */
+export async function openTestPage(
+  context: BrowserContext,
+  server: TestServer,
+  host = 'site.localhost',
+): Promise<Page> {
+  const page = await context.newPage();
+  await page.goto(`${server.origin(host)}/page.html`);
+  return page;
+}

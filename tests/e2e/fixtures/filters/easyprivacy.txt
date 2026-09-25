@@ -1,0 +1,6 @@
+[Adblock Plus 1.1]
+! Title: E2E EasyPrivacy fixture
+! Version: e2e-1
+! Last modified: 01 Jan 2026 00:00 UTC
+||tracker.localhost^
+/pixel/track.gif$image

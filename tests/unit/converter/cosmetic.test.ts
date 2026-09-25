@@ -102,6 +102,8 @@ describe('пропуск неподдерживаемого', () => {
     ['example.com##div:matches-css(display: block)', 'procedural'],
     ['example.com##div:foo-bar', 'unsupported-pseudo'],
     ['example.com##div::-webkit-scrollbar', 'unsupported-pseudo'],
+    ['example.com##article:has(header:has(.sponsored))', 'unsupported-pseudo'],
+    ['example.com##div:has(::before)', 'unsupported-pseudo'],
     ['example.com##div[', 'invalid-selector'],
     ['example.com##.nav {top: 0 !important}', 'css-injection'],
     ['example.com##.a /* comment */', 'unsafe-selector'],

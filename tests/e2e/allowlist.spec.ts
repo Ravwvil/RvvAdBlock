@@ -1,0 +1,90 @@
+import { displayOf, expect, openTestPage, test } from './helpers/extension.ts';
+
+test.describe('белый список', () => {
+  test('добавление и удаление сайта через страницу настроек', async ({ extension, server }) => {
+    const site = await openTestPage(extension.context, server);
+    await expect.poll(() => displayOf(site, '#generic-ad')).toBe('none');
+    expect(server.requested('ads.localhost', '/ad.js')).toBe(false);
+
+    const options = await extension.context.newPage();
+    await options.goto(`chrome-extension://${extension.extensionId}/options/options.html`);
+    await options.locator('#allowlist-input').fill('https://site.localhost/any/page');
+    await options.locator('#allowlist-input').press('Enter');
+    await expect(options.locator('#allowlist-items li')).toHaveCount(1);
+    await expect(options.locator('#allowlist-items li')).toContainText('site.localhost');
+
+    // На сайте из белого списка не блокируется ничего — и во фреймах тоже.
+    server.reset();
+    await site.reload();
+    expect(server.requested('ads.localhost', '/ad.js')).toBe(true);
+    expect(server.requested('ads.localhost', '/frame-ad.js')).toBe(true);
+    expect(server.requested('tracker.localhost', '/pixel/track.gif')).toBe(true);
+    await site.waitForTimeout(700);
+    expect(await displayOf(site, '#generic-ad')).toBe('block');
+    expect(await displayOf(site.frame({ url: /frame\.html$/ }), '#frame-ad')).toBe('block');
+
+    // Другие сайты по-прежнему защищены.
+    const other = await openTestPage(extension.context, server, 'other.localhost');
+    expect(server.requested('ads.localhost', '/ad.js')).toBe(true); // запрос с site.localhost
+    await expect.poll(() => displayOf(other, '#generic-ad')).toBe('none');
+
+    // Удаление записи возвращает защиту.
+    await options.locator('#allowlist-items button').click();
+    await expect(options.locator('#allowlist-items li')).toHaveCount(0);
+    server.reset();
+    await site.reload();
+    expect(server.requested('ads.localhost', '/ad.js')).toBe(false);
+    await expect.poll(() => displayOf(site, '#generic-ad')).toBe('none');
+  });
+
+  test('страница настроек проверяет введённый домен', async ({ extension }) => {
+    const options = await extension.context.newPage();
+    await options.goto(`chrome-extension://${extension.extensionId}/options/options.html`);
+    const input = options.locator('#allowlist-input');
+    for (const value of [
+      'example.com:8080',
+      '*.example.com',
+      'not a domain',
+      'ftp://example.com/',
+    ]) {
+      await input.fill(value);
+      await input.press('Enter');
+      await expect(options.locator('#allowlist-error')).toBeVisible();
+      await expect(input).toHaveAttribute('aria-invalid', 'true');
+    }
+    await expect(options.locator('#allowlist-items li')).toHaveCount(0);
+    expect(
+      await extension.evaluate(() => chrome.declarativeNetRequest.getDynamicRules(), 0),
+    ).toEqual([]);
+  });
+
+  test('переключатель «Защита на этом сайте» в popup', async ({ extension, server }) => {
+    const site = await openTestPage(extension.context, server);
+    const tabId = await extension.tabIdOf(site);
+    const popup = await extension.context.newPage();
+    await popup.goto(`chrome-extension://${extension.extensionId}/popup/popup.html?tabId=${tabId}`);
+
+    await expect(popup.locator('#site-host')).toHaveText('site.localhost');
+    const toggle = popup.locator('#site-toggle');
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(popup.locator('#site-status')).toHaveAttribute('data-state', 'off');
+    await expect(popup.locator('#reload-banner')).toBeVisible();
+
+    const rules = await extension.evaluate(() => chrome.declarativeNetRequest.getDynamicRules(), 0);
+    expect(rules).toEqual([
+      expect.objectContaining({
+        priority: 100,
+        action: { type: 'allowAllRequests' },
+        condition: expect.objectContaining({ requestDomains: ['site.localhost'] }),
+      }),
+    ]);
+
+    server.reset();
+    const reloaded = site.waitForEvent('load');
+    await popup.locator('#reload').click();
+    await reloaded;
+    expect(server.requested('ads.localhost', '/ad.js')).toBe(true);
+  });
+});

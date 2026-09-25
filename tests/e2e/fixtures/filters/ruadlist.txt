@@ -1,0 +1,7 @@
+[Adblock Plus 2.0]
+! Title: E2E RU AdList fixture
+! Version: e2e-1
+! Last modified: 01 Jan 2026 00:00 UTC
+||реклама.localhost^
+/regex-ad-\d+\.js/$script
+##.ru-test-ad

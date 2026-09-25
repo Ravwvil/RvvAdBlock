@@ -1,0 +1,129 @@
+// Проверки продакшен-сборки dist/ с настоящими списками фильтров.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { DnrRule } from '../../src/converter/dnr-types.ts';
+import type { CosmeticMeta, Shard } from '../../src/shared/cosmetic-format.ts';
+import { HIDE_DECLARATION } from '../../src/shared/cosmetic-format.ts';
+import {
+  DIST_PROD,
+  expect,
+  launchExtension,
+  test,
+  type ExtensionHandle,
+} from './helpers/extension.ts';
+
+interface ExtensionInfo {
+  installWarnings: unknown[];
+  manifestErrors: unknown[];
+  runtimeErrors: unknown[];
+}
+type DeveloperPrivate = { getExtensionInfo(id: string): Promise<ExtensionInfo> };
+
+const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T;
+
+let ext: ExtensionHandle;
+
+test.describe('продакшен-сборка', () => {
+  // eslint-disable-next-line no-empty-pattern -- Playwright требует деструктуризацию фикстур
+  test.beforeAll(async ({}, testInfo) => {
+    ext = await launchExtension(DIST_PROD, testInfo.outputPath('prod-profile'));
+  });
+  test.afterAll(async () => {
+    await ext.context.close();
+  });
+
+  test('загружается без ошибок и предупреждений, все списки включены', async () => {
+    const page = await ext.context.newPage();
+    await page.goto('chrome://extensions');
+    const info = await page.evaluate(
+      (id) =>
+        (
+          chrome as unknown as { developerPrivate: DeveloperPrivate }
+        ).developerPrivate.getExtensionInfo(id),
+      ext.extensionId,
+    );
+    expect(info.installWarnings).toEqual([]);
+    expect(info.manifestErrors).toEqual([]);
+    expect(info.runtimeErrors).toEqual([]);
+
+    const manifest = readJson<{ permissions: string[]; host_permissions: string[] }>(
+      join(DIST_PROD, 'manifest.json'),
+    );
+    expect(manifest.permissions.sort()).toEqual(
+      ['activeTab', 'declarativeNetRequest', 'scripting', 'storage'].sort(),
+    );
+    expect(manifest.host_permissions).toEqual(['http://*/*', 'https://*/*']);
+    expect(
+      (await ext.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0)).sort(),
+    ).toEqual(['easylist', 'easyprivacy', 'ruadlist']);
+  });
+
+  test('все regex-правила проходят isRegexSupported', async () => {
+    const checks: { regex: string; isCaseSensitive: boolean }[] = [];
+    for (const file of readdirSync(join(DIST_PROD, 'rulesets'))) {
+      for (const rule of readJson<DnrRule[]>(join(DIST_PROD, 'rulesets', file))) {
+        const regex = rule.condition.regexFilter;
+        if (regex)
+          checks.push({ regex, isCaseSensitive: !!rule.condition.isUrlFilterCaseSensitive });
+      }
+    }
+    expect(checks.length).toBeGreaterThan(0);
+    const unsupported = await ext.evaluate(
+      async (items) =>
+        (
+          await Promise.all(
+            items.map(async (item) => ({
+              ...item,
+              result: await chrome.declarativeNetRequest.isRegexSupported(item),
+            })),
+          )
+        ).filter((r) => !r.result.isSupported),
+      checks,
+    );
+    expect(unsupported).toEqual([]);
+  });
+
+  test('все CSS-селекторы корректны в Chromium', async () => {
+    const meta = readJson<CosmeticMeta>(join(DIST_PROD, 'cosmetic', 'meta.json'));
+    const selectors = new Set<string>();
+    const genericFiles: { css: string; rules: number }[] = [];
+    for (const [id, list] of Object.entries(meta.lists)) {
+      list.conditional.forEach((s) => selectors.add(s));
+      if (list.genericFile) {
+        const css = readFileSync(join(DIST_PROD, list.genericFile), 'utf8');
+        genericFiles.push({ css, rules: css.split(HIDE_DECLARATION).length - 1 });
+      }
+      for (let i = 0; i < meta.shardCount; i++) {
+        const path = join(DIST_PROD, 'cosmetic', id, `s${String(i).padStart(2, '0')}.json`);
+        for (const entry of Object.values(readJson<Shard>(path))) {
+          entry.h?.forEach((s) => selectors.add(s));
+          entry.x?.forEach((s) => selectors.add(s));
+        }
+      }
+    }
+
+    // Каждое правило общего CSS-файла должно разобраться: один неверный селектор отменил бы группу.
+    const parsed = await ext.evaluate(
+      (files) =>
+        files.map(({ css }) => {
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync(css);
+          return sheet.cssRules.length;
+        }),
+      genericFiles,
+    );
+    expect(parsed).toEqual(genericFiles.map((f) => f.rules));
+
+    // Каждый селектор (в том числе список через запятую) должен дать ровно одно CSS-правило.
+    const invalid = await ext.evaluate(
+      (list) =>
+        list.filter((s) => {
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync(`${s}{display:none}`);
+          return sheet.cssRules.length !== 1;
+        }),
+      [...selectors],
+    );
+    expect(invalid).toEqual([]);
+  });
+});

@@ -1,0 +1,12 @@
+[Adblock Plus 2.0]
+! Title: E2E EasyList fixture
+! Version: e2e-1
+! Last modified: 01 Jan 2026 00:00 UTC
+! Тестовый список для e2e: только локальные домены *.localhost.
+||ads.localhost^$third-party
+@@||ads.localhost^*/allowed-by-list.js
+/banner-ad.
+##.test-ad
+##.excepted-ad
+site.localhost#@#.excepted-ad
+site.localhost##.site-only-ad

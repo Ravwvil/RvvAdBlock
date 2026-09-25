@@ -1,0 +1,11 @@
+{
+  "id": "easyprivacy",
+  "title": "EasyPrivacy (e2e)",
+  "sourceUrl": "http://fixtures.localhost/easyprivacy.txt",
+  "downloadedAt": "2026-01-01T00:00:00.000Z",
+  "version": "e2e-1",
+  "lastModified": "01 Jan 2026 00:00 UTC",
+  "sha256": "fc16b3d1bb48f1c50ea9fb6bea3df6ac845e6765b11046db63c213aa8d7c51be",
+  "bytes": 152,
+  "license": "GPL-3.0-or-later"
+}

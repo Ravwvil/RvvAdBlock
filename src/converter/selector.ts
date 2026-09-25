@@ -1,7 +1,7 @@
 // Проверка CSS-селекторов косметических фильтров на этапе сборки (css-tree — только devDependency).
 // Цель: в итоговый CSS попадают только стандартные селекторы, которые понимает Chrome,
 // и ничего, что могло бы «вырваться» из правила (фигурные скобки, комментарии).
-import { parse, walk } from 'css-tree';
+import { parse, walk, type CssNode } from 'css-tree';
 import { skip, type Skip } from './reasons.ts';
 
 /** Стандартные псевдоклассы, поддерживаемые Chrome 120+. */
@@ -130,18 +130,30 @@ export function checkSelector(selector: string): Skip | null {
 
   let problem: Skip | null = null;
   let hasRaw = false;
-  walk(ast, (node) => {
-    if (problem) return;
-    if (node.type === 'PseudoClassSelector') {
-      const name = node.name.toLowerCase();
-      if (PROCEDURAL_PSEUDO_CLASSES.has(name)) problem = skip('procedural', name);
-      else if (!ALLOWED_PSEUDO_CLASSES.has(name)) problem = skip('unsupported-pseudo', name);
-    } else if (node.type === 'PseudoElementSelector') {
-      const name = node.name.toLowerCase();
-      if (!ALLOWED_PSEUDO_ELEMENTS.has(name)) problem = skip('unsupported-pseudo', '::' + name);
-    } else if (node.type === 'Raw') {
-      hasRaw = true;
-    }
+  // Chrome не принимает :has() внутри :has() и псевдоэлементы внутри :has().
+  let hasDepth = 0;
+  walk(ast, {
+    enter(node: CssNode) {
+      if (problem) return;
+      if (node.type === 'PseudoClassSelector') {
+        const name = node.name.toLowerCase();
+        if (PROCEDURAL_PSEUDO_CLASSES.has(name)) problem = skip('procedural', name);
+        else if (!ALLOWED_PSEUDO_CLASSES.has(name)) problem = skip('unsupported-pseudo', name);
+        else if (name === 'has') {
+          if (hasDepth > 0) problem = skip('unsupported-pseudo', 'nested-has');
+          hasDepth++;
+        }
+      } else if (node.type === 'PseudoElementSelector') {
+        const name = node.name.toLowerCase();
+        if (!ALLOWED_PSEUDO_ELEMENTS.has(name)) problem = skip('unsupported-pseudo', '::' + name);
+        else if (hasDepth > 0) problem = skip('unsupported-pseudo', 'pseudo-element-in-has');
+      } else if (node.type === 'Raw') {
+        hasRaw = true;
+      }
+    },
+    leave(node: CssNode) {
+      if (node.type === 'PseudoClassSelector' && node.name.toLowerCase() === 'has') hasDepth--;
+    },
   });
   if (problem) return problem;
   // Raw-узлы — фрагменты, которые css-tree не смог разобрать структурно.

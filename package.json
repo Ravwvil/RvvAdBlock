@@ -15,7 +15,9 @@
     "icons": "node scripts/gen-icons.ts",
     "lint": "tsc -p tsconfig.json && tsc -p src/tsconfig.json && eslint . && prettier --check .",
     "format": "prettier --write .",
-    "test": "vitest run"
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -1,0 +1,42 @@
+import { expect, openTestPage, test } from './helpers/extension.ts';
+
+test.describe('сетевая блокировка', () => {
+  test('блокирует рекламные и трекинговые запросы, пропускает остальные', async ({
+    extension,
+    server,
+  }) => {
+    const page = await openTestPage(extension.context, server);
+
+    // Блокируются: $third-party, путь, EasyPrivacy, regex, IDN-домен, реклама во фрейме.
+    const blocked: [string, string][] = [
+      ['ads.localhost', '/ad.js'],
+      ['cdn.localhost', '/img/banner-ad.png'],
+      ['tracker.localhost', '/pixel/track.gif'],
+      ['cdn.localhost', '/regex-ad-123.js'],
+      ['xn--80aanufhx.localhost', '/idn.js'],
+      ['ads.localhost', '/frame-ad.js'],
+    ];
+    // Проходят: сама страница, фрейм, обычный скрипт и исключение @@ из списка.
+    const allowed: [string, string][] = [
+      ['site.localhost', '/page.html'],
+      ['frame.localhost', '/frame.html'],
+      ['cdn.localhost', '/ok.js'],
+      ['ads.localhost', '/allowed-by-list.js'],
+    ];
+    for (const [host, path] of blocked) {
+      expect(server.requested(host, path), `${host}${path} должен быть заблокирован`).toBe(false);
+    }
+    for (const [host, path] of allowed) {
+      expect(server.requested(host, path), `${host}${path} не должен блокироваться`).toBe(true);
+    }
+    const loaded = await page.evaluate(() => (self as { __loaded?: string[] }).__loaded ?? []);
+    expect(loaded.sort()).toEqual(['ads.localhost/allowed-by-list.js', 'cdn.localhost/ok.js']);
+  });
+
+  test('$third-party не блокирует тот же домен как first-party', async ({ extension, server }) => {
+    await openTestPage(extension.context, server, 'ads.localhost');
+    expect(server.requested('ads.localhost', '/ad.js')).toBe(true);
+    // Правило без $third-party блокирует и first-party.
+    expect(server.requested('cdn.localhost', '/img/banner-ad.png')).toBe(false);
+  });
+});
