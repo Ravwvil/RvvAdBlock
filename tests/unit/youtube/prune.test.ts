@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pruneAds } from '../../../src/youtube/prune.ts';
+import { pruneAds, pruneShorts, RESPONSE_AD_KEYS } from '../../../src/youtube/prune.ts';
 
 const playerResponse = () => ({
   videoDetails: { videoId: 'abc' },
@@ -42,6 +42,20 @@ describe('pruneAds', () => {
     expect(pruneAds(response)).toBe(true);
     expect(response.entries).toBe(entries);
     expect(entries.map((e) => e.id)).toEqual(['v1', 'v2', 'v3']);
+  });
+
+  it('для ответов по сети оставляет playerAds (как правила uBO)', () => {
+    const response = playerResponse();
+    expect(pruneAds(response, RESPONSE_AD_KEYS)).toBe(true);
+    expect(Object.keys(response).sort()).toEqual(['playerAds', 'streamingData', 'videoDetails']);
+  });
+
+  it('pruneShorts: лента в обёртке reelWatchSequenceResponse, ответ плеера не трогает', () => {
+    const ad = { command: { reelWatchEndpoint: { adClientParams: { isAd: true } } } };
+    const wrapped = { reelWatchSequenceResponse: { entries: [{ id: 'v1' }, ad] } };
+    expect(pruneShorts(wrapped)).toBe(true);
+    expect(wrapped.reelWatchSequenceResponse.entries).toEqual([{ id: 'v1' }]);
+    expect(pruneShorts(playerResponse())).toBe(false);
   });
 
   it.each([null, undefined, 42, 'adPlacements', [], {}, { videoDetails: {} }, { entries: [1] }])(

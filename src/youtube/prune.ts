@@ -6,16 +6,23 @@
 
 type JsonObject = Record<string, unknown>;
 
-/** Поля ответа плеера, в которых приходит реклама. */
-export const AD_KEYS = ['adPlacements', 'adSlots', 'playerAds'] as const;
+/** Рекламные поля ответа плеера при первой загрузке страницы (ytInitialPlayerResponse). */
+export const INITIAL_AD_KEYS = ['adPlacements', 'adSlots', 'playerAds'] as const;
+/**
+ * Рекламные поля, которые убираются из ответов плеера по сети. playerAds там не трогаем:
+ * так сейчас делают правила uBO, удаление этого поля YouTube использует для обнаружения.
+ */
+export const RESPONSE_AD_KEYS = ['adPlacements', 'adSlots'] as const;
+
+export type AdKey = (typeof INITIAL_AD_KEYS)[number];
 
 function isObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null;
 }
 
-function stripAdKeys(response: JsonObject): boolean {
+function stripKeys(response: JsonObject, keys: readonly AdKey[]): boolean {
   let changed = false;
-  for (const key of AD_KEYS) {
+  for (const key of keys) {
     if (key in response) {
       delete response[key];
       changed = true;
@@ -32,8 +39,9 @@ function isAdReel(entry: unknown): boolean {
   return Boolean(endpoint.adClientParams.isAd);
 }
 
-function pruneReelEntries(response: JsonObject): boolean {
-  const entries = response.entries;
+function pruneReelEntries(container: unknown): boolean {
+  if (!isObject(container)) return false;
+  const entries = container.entries;
   if (!Array.isArray(entries) || !entries.some(isAdReel)) return false;
   // Меняем массив на месте: на него уже могут ссылаться.
   const kept: unknown[] = entries.filter((entry) => !isAdReel(entry));
@@ -41,23 +49,30 @@ function pruneReelEntries(response: JsonObject): boolean {
   return true;
 }
 
-function pruneObject(value: JsonObject): boolean {
-  let changed = stripAdKeys(value);
+/** Убирает рекламные ролики из ленты Shorts (ответ reel_watch_sequence или его обёртка). */
+export function pruneShorts(value: unknown): boolean {
+  if (!isObject(value)) return false;
+  const direct = pruneReelEntries(value);
+  return pruneReelEntries(value.reelWatchSequenceResponse) || direct;
+}
+
+function pruneObject(value: JsonObject, keys: readonly AdKey[]): boolean {
+  let changed = stripKeys(value, keys);
   // Обёртки ответа (/next, /get_watch) кладут ответ плеера в поле playerResponse.
-  if (isObject(value.playerResponse)) changed = stripAdKeys(value.playerResponse) || changed;
-  return pruneReelEntries(value) || changed;
+  if (isObject(value.playerResponse)) changed = stripKeys(value.playerResponse, keys) || changed;
+  return pruneShorts(value) || changed;
 }
 
 /**
  * Убирает рекламу из разобранного JSON: ответа плеера, его обёрток или ленты Shorts.
  * Меняет значение на месте и возвращает true, если что-то удалено. Прочие данные не трогает.
  */
-export function pruneAds(value: unknown): boolean {
+export function pruneAds(value: unknown, keys: readonly AdKey[] = INITIAL_AD_KEYS): boolean {
   if (Array.isArray(value)) {
     // /get_watch отдаёт массив частей: [{ playerResponse }, { response }].
     let changed = false;
-    for (const item of value) if (isObject(item)) changed = pruneObject(item) || changed;
+    for (const item of value) if (isObject(item)) changed = pruneObject(item, keys) || changed;
     return changed;
   }
-  return isObject(value) && pruneObject(value);
+  return isObject(value) && pruneObject(value, keys);
 }

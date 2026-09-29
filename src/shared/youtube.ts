@@ -22,6 +22,16 @@ export const YOUTUBE_DOMAINS: readonly string[] = [
   ...TEST_DOMAINS,
 ];
 
+/**
+ * Хосты основного сайта: только там YouTube борется с блокировщиками, и только там работают
+ * приёмы против этого (как в правилах uBO для www.youtube.com). На m., music. и встроенном
+ * плеере youtube-nocookie.com рекламу убирает разбор JSON.
+ */
+export const YOUTUBE_WWW_HOSTS: readonly string[] = [
+  'www.youtube.com',
+  ...TEST_DOMAINS.map((domain) => `www.${domain}`),
+];
+
 /** Шаблоны отсортированы: в таком порядке их возвращает getRegisteredContentScripts. */
 const patterns = (hosts: readonly string[]): string[] => hosts.map((h) => `*://*.${h}/*`).sort();
 

@@ -1,0 +1,225 @@
+import { describe, expect, it } from 'vitest';
+import {
+  decide,
+  editPlayerRequest,
+  INITIAL_STATE,
+  isAdblockWall,
+  isStuckSignal,
+  markStuck,
+  STRATEGIES,
+  userAgentWithStrategy,
+  type PlayerSnapshot,
+  type RecoveryState,
+} from '../../../src/youtube/recovery.ts';
+
+const UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36,gzip(gfe)';
+const clone = (value: unknown): unknown => structuredClone(value);
+
+describe('userAgentWithStrategy', () => {
+  it('добавляет метку стратегии в скобки с платформой', () => {
+    expect(userAgentWithStrategy(UA, 'channel')).toBe(UA.replace('x64)', 'x64; channel)'));
+  });
+
+  it('без стратегии — исходный userAgent', () => {
+    expect(userAgentWithStrategy(UA, null)).toBe(UA);
+    expect(userAgentWithStrategy('нестандартный', 'yahi')).toBe('нестандартный');
+  });
+});
+
+describe('editPlayerRequest', () => {
+  const request = (strategy: (typeof STRATEGIES)[number] | null) => ({
+    attestationRequest: { omitBotguardData: true },
+    context: { client: { clientName: 'WEB', userAgent: userAgentWithStrategy(UA, strategy) } },
+    playbackContext: {
+      contentPlaybackContext: {
+        referer: 'https://www.youtube.com/watch?v=abc',
+        lactMilliseconds: '-1',
+      },
+    },
+    videoId: 'abc',
+  });
+
+  it('без метки стратегии и не для запроса плеера — ничего не меняет', () => {
+    expect(editPlayerRequest(request(null), 1, clone)).toBeNull();
+    const { attestationRequest, ...notPlayer } = request('channel');
+    expect(editPlayerRequest(notPlayer, 1, clone)).toBeNull();
+    expect(editPlayerRequest('строка', 1, clone)).toBeNull();
+  });
+
+  it('channel: запрос как со страницы канала, исходный объект не меняется', () => {
+    const original = request('channel');
+    const edited = editPlayerRequest(original, 1790000000000, clone);
+    expect(edited).toMatchObject({
+      context: { client: { clientScreen: 'CHANNEL' } },
+      playbackContext: {
+        contentPlaybackContext: {
+          lactMilliseconds: '1790000000000',
+          referer: 'https://www.youtube.com/watch?v=abc#reloadxhr',
+        },
+      },
+    });
+    expect(original.context.client).not.toHaveProperty('clientScreen');
+  });
+
+  it.each([
+    ['lactmilli', { params: '8AUB' }],
+    ['yahi', { params: 'YAHI' }],
+    ['instream', { playbackContext: { adPlaybackContext: { adType: 'AD_TYPE_INSTREAM' } } }],
+  ] as const)('%s', (strategy, expected) => {
+    expect(editPlayerRequest(request(strategy), 1, clone)).toMatchObject(expected);
+  });
+
+  it('метка #reloadxhr не дублируется', () => {
+    const body = request('yahi');
+    body.playbackContext.contentPlaybackContext.referer += '#reloadxhr';
+    expect(editPlayerRequest(body, 1, clone)).toMatchObject({
+      playbackContext: {
+        contentPlaybackContext: { referer: 'https://www.youtube.com/watch?v=abc#reloadxhr' },
+      },
+    });
+  });
+});
+
+/** Ответ плеера с экраном «блокировщики рекламы запрещены». */
+const ADBLOCK_WALL = {
+  videoDetails: { videoId: 'abc' },
+  playerConfig: { playbackStartConfig: { startSeconds: 12 } },
+  playabilityStatus: {
+    status: 'UNPLAYABLE',
+    errorScreen: {
+      playerErrorMessageRenderer: {
+        subreason: {
+          runs: [
+            {
+              text: 'Подробнее',
+              navigationEndpoint: {
+                commandMetadata: { webCommandMetadata: { webPageType: 'WEB_PAGE_TYPE_UNKNOWN' } },
+                urlEndpoint: { url: 'https://support.google.com/youtube/answer/3037019' },
+              },
+            },
+          ],
+        },
+      },
+    },
+  },
+};
+
+const snapshot = (patch: Partial<PlayerSnapshot> = {}): PlayerSnapshot => ({
+  hasPlayer: true,
+  onWatchPage: true,
+  inPlaylistUrl: false,
+  response: { videoDetails: { videoId: 'abc' } },
+  stats: { debug_info: '', buffer_health_seconds: '10.00 s', resolution: '1920x1080' },
+  playlistId: 'PL',
+  progress: { current: 30, duration: 200, loaded: 60 },
+  buffering: false,
+  ...patch,
+});
+
+const STUCK: Partial<PlayerSnapshot> = {
+  buffering: true,
+  stats: { buffer_health_seconds: '0.00 s', resolution: '0x0' },
+};
+
+describe('isAdblockWall', () => {
+  it('узнаёт экран «блокировщики рекламы запрещены»', () => {
+    expect(isAdblockWall(ADBLOCK_WALL)).toBe(true);
+  });
+
+  it('капча и прочие ошибки — не он', () => {
+    const captcha = structuredClone(ADBLOCK_WALL);
+    Object.assign(captcha.playabilityStatus.errorScreen.playerErrorMessageRenderer, {
+      playerCaptchaViewModel: {},
+    });
+    expect(isAdblockWall(captcha)).toBe(false);
+    expect(isAdblockWall({ playabilityStatus: { status: 'UNPLAYABLE' } })).toBe(false);
+    expect(isAdblockWall({ playabilityStatus: { status: 'OK' } })).toBe(false);
+  });
+});
+
+describe('decide', () => {
+  it('экран блокировки: следующая стратегия и перезапрос ролика с той же позиции', () => {
+    const { state, action } = decide(snapshot({ response: ADBLOCK_WALL }), INITIAL_STATE);
+    expect(action).toEqual({
+      type: 'strategy',
+      strategy: 'lactmilli',
+      reload: { videoId: 'abc', start: 12 },
+    });
+    expect(state.remaining).toEqual(['lactmilli', 'instream', 'yahi']);
+  });
+
+  it('стратегии кончились — исходный userAgent без перезапроса', () => {
+    const last: RecoveryState = { remaining: ['yahi'], stuck: false };
+    const wall = decide(snapshot({ response: ADBLOCK_WALL }), last);
+    expect(wall.action).toMatchObject({ type: 'strategy', strategy: null });
+    expect(decide(snapshot(), wall.state).action).toEqual({
+      type: 'strategy',
+      strategy: null,
+      reload: null,
+    });
+  });
+
+  it('вшитая реклама (SSAP): перемотка к концу фрагмента', () => {
+    const ssap = snapshot({
+      stats: { debug_info: 'SSAP, AD 1/2' },
+      progress: { current: 3, duration: 15, loaded: 15 },
+    });
+    expect(decide(ssap, INITIAL_STATE).action).toEqual({ type: 'seek', to: 15 });
+  });
+
+  it('зависание: сначала отметка, при следующей проверке — стратегия и перезапрос', () => {
+    const stuck = snapshot(STUCK);
+    const marked = markStuck(stuck, INITIAL_STATE);
+    expect(marked).toEqual({ remaining: STRATEGIES, stuck: true });
+    const { state, action } = decide(stuck, marked);
+    expect(action).toEqual({
+      type: 'strategy',
+      strategy: 'channel',
+      reload: { videoId: 'abc', start: 0 },
+    });
+    expect(state.stuck).toBe(false);
+  });
+
+  it('зависание после уже применённой стратегии (#reloadxhr) — она пропускается', () => {
+    const stuck = snapshot({
+      ...STUCK,
+      response: {
+        playbackTracking: { videostatsPlaybackUrl: { baseUrl: 'https://s/?r=#reloadxhr' } },
+      },
+    });
+    expect(markStuck(stuck, INITIAL_STATE).remaining).toEqual(['lactmilli', 'instream', 'yahi']);
+  });
+
+  it('обычное воспроизведение и досмотренное видео — ничего не делаем', () => {
+    expect(decide(snapshot(), INITIAL_STATE).action).toEqual({ type: 'none' });
+    const ended = snapshot({ progress: { current: 200, duration: 200, loaded: 200 } });
+    expect(decide(ended, INITIAL_STATE).action).toEqual({ type: 'none' });
+    expect(markStuck(snapshot(), INITIAL_STATE)).toBe(INITIAL_STATE);
+  });
+
+  it('после перезапроса в плейлисте восстанавливает панель плейлиста', () => {
+    const lost = snapshot({
+      inPlaylistUrl: true,
+      playlistId: null,
+      progress: { current: 1, duration: 200, loaded: 30 },
+    });
+    expect(decide(lost, INITIAL_STATE).action).toEqual({ type: 'restore-playlist' });
+  });
+
+  it('уход со страницы ролика сбрасывает перебор стратегий', () => {
+    const state: RecoveryState = { remaining: ['yahi'], stuck: false };
+    expect(decide(snapshot({ onWatchPage: false }), state).state.remaining).toEqual(STRATEGIES);
+  });
+});
+
+describe('isStuckSignal', () => {
+  it('служебный пакет 104/105 байт', () => {
+    expect(isStuckSignal(new Uint8Array(104))).toBe(true);
+    expect(isStuckSignal(new Uint8Array(105))).toBe(true);
+    expect(isStuckSignal(new Uint8Array(new ArrayBuffer(200), 0, 104))).toBe(false);
+    expect(isStuckSignal(new Uint8Array(10))).toBe(false);
+    expect(isStuckSignal([1, 2])).toBe(false);
+    expect(isStuckSignal(null)).toBe(false);
+  });
+});

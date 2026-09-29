@@ -61,3 +61,14 @@ RvvAdBlock включает правила, полученные из переч
 
 - Авторы и лицензия — как у uBlock filters.
 - Источник: <https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt>
+
+## Скрипт для YouTube
+
+Логика встроенного скрипта для YouTube (`src/youtube/`, в пакете — `youtube.js`) перенесена в
+TypeScript из правил uBlock Origin для YouTube в списках uBlock filters и uBlock filters – Quick fixes
+(сентябрь 2026): `set`, `json-prune`, `trusted-replace-fetch-response`,
+`trusted-replace-xhr-response`, `json-prune-xhr-response`, `nano-stb`, `rmnt`,
+`trusted-prevent-dom-bypass`, `trusted-edit-inbound-object` и `rpnt` для скрипта `serverContract`.
+Авторы правил — Raymond Hill и участники проекта uAssets, лицензия — GNU GPL v3
+(<https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE>). Эти файлы распространяются по
+GPL v3.

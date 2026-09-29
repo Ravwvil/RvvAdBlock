@@ -31,7 +31,7 @@
   },
   "optionsYoutubeToggle": { "message": "Remove ads from YouTube videos" },
   "optionsYoutubeHelp": {
-    "message": "A built-in script removes ad breaks from the player data on youtube.com and in YouTube videos embedded on other sites. It only works while protection is on; to turn it off on YouTube, add youtube.com to the allowlist."
+    "message": "A built-in script removes ads from videos on youtube.com and in YouTube videos embedded on other sites, and gets around the player block for ad blocker users. It only works while protection is on; to turn it off on YouTube, add youtube.com to the allowlist."
   },
 
   "allowlistTitle": { "message": "Allowlist" },

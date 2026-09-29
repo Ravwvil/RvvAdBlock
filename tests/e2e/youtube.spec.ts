@@ -1,60 +1,73 @@
-// Скрипт для рекламы в плеере YouTube — на локальной имитации страницы ролика.
-// Сборка e2e добавляет youtube.localhost к доменам YouTube (см. scripts/build.ts).
+// Скрипт для YouTube — на локальной имитации страниц ролика.
+// Сборка e2e добавляет youtube.localhost к доменам YouTube, а www.youtube.localhost — к хостам
+// основного сайта, где работают приёмы против блокировки плеера (см. scripts/build.ts).
 import type { Frame, Page } from '@playwright/test';
 import type { TestServer } from './helpers/server.ts';
 import { expect, test, type ExtensionHandle } from './helpers/extension.ts';
 
-interface YtResult {
+interface PlayerDataResult {
   initial: string[];
   initialVideo: string;
   jsonParse: string[];
   fetchJson: string[];
   fetchText: string[];
   xhrJson: string[];
+  xhrText: string[];
   reels: string[];
 }
 
 const ALL_ADS = ['adPlacements', 'adSlots', 'playerAds'];
 
-const PRUNED: YtResult = {
+/**
+ * m., music., встроенный плеер: рекламные поля убирает разбор JSON. В ответах по сети playerAds
+ * остаётся (как в правилах uBO), а если ответ потом проходит JSON.parse — убирается и оно.
+ */
+const PRUNED: PlayerDataResult = {
   initial: [],
   initialVideo: 'test-video',
   jsonParse: [],
-  fetchJson: [],
+  fetchJson: ['playerAds'],
   fetchText: [],
-  xhrJson: [],
+  xhrJson: ['playerAds'],
+  xhrText: [],
   reels: ['v1', 'v2'],
 };
 
-const UNTOUCHED: YtResult = {
+/** www: ответы плеера правятся только на уровне сети, JSON.parse их не трогает. */
+const PRUNED_WWW: PlayerDataResult = {
+  ...PRUNED,
+  jsonParse: ALL_ADS,
+  fetchText: ['playerAds'],
+  xhrText: ['playerAds'],
+};
+
+const UNTOUCHED: PlayerDataResult = {
   initial: ALL_ADS,
   initialVideo: 'test-video',
   jsonParse: ALL_ADS,
   fetchJson: ALL_ADS,
   fetchText: ALL_ADS,
   xhrJson: ALL_ADS,
+  xhrText: ALL_ADS,
   reels: ['v1', 'ad', 'v2'],
 };
 
-/** Что увидела страница /watch (в документе страницы или фрейма). */
-async function resultOf(target: Page | Frame): Promise<YtResult> {
-  await target.waitForFunction(() => '__ytResult' in window);
-  return target.evaluate(() => (window as unknown as { __ytResult: YtResult }).__ytResult);
+/** Что записала страница /watch в window.__ytResult (в документе страницы или фрейма). */
+async function resultOf<T>(target: Page | Frame): Promise<T> {
+  await target.waitForFunction(() => '__ytResult' in window, undefined, { timeout: 10_000 });
+  return target.evaluate(() => (window as unknown as { __ytResult: T }).__ytResult);
 }
 
-async function watch(page: Page, server: TestServer, host: string): Promise<YtResult> {
-  await page.goto(`${server.origin(host)}/watch`);
-  return resultOf(page);
-}
-
-async function openWatch(
+async function openWatch<T = PlayerDataResult>(
   extension: ExtensionHandle,
   server: TestServer,
   host = 'youtube.localhost',
-): Promise<YtResult> {
+  query = '',
+): Promise<T> {
   const page = await extension.context.newPage();
   try {
-    return await watch(page, server, host);
+    await page.goto(`${server.origin(host)}/watch?v=test-video${query}`);
+    return await resultOf<T>(page);
   } finally {
     await page.close();
   }
@@ -66,8 +79,8 @@ test.describe('реклама в плеере YouTube', () => {
     server,
   }) => {
     expect(await openWatch(extension, server)).toEqual(PRUNED);
-    // На поддоменах (www, m, music) — тоже.
-    expect(await openWatch(extension, server, 'www.youtube.localhost')).toEqual(PRUNED);
+    expect(await openWatch(extension, server, 'music.youtube.localhost')).toEqual(PRUNED);
+    expect(await openWatch(extension, server, 'www.youtube.localhost')).toEqual(PRUNED_WWW);
   });
 
   test('на других сайтах скрипт не работает', async ({ extension, server }) => {
@@ -80,7 +93,7 @@ test.describe('реклама в плеере YouTube', () => {
   }) => {
     const page = await extension.context.newPage();
     await page.goto(`${server.origin('site.localhost')}/page.html`);
-    const embedUrl = `${server.origin('youtube.localhost')}/watch`;
+    const embedUrl = `${server.origin('youtube.localhost')}/watch?v=test-video`;
     const loaded = page.waitForEvent('framenavigated', (f) => f.url() === embedUrl);
     await page.evaluate((src) => {
       const frame = document.createElement('iframe');
@@ -127,5 +140,101 @@ test.describe('реклама в плеере YouTube', () => {
   test('регистрация скрипта переживает остановку service worker', async ({ extension, server }) => {
     await extension.stopServiceWorker();
     expect(await openWatch(extension, server)).toEqual(PRUNED);
+  });
+});
+
+interface GuardsResult {
+  bypassScriptRan: boolean;
+  penalty: 'fired' | 'timeout';
+  penaltyFast: boolean;
+  frameShared: boolean;
+  abnormalityCalled: boolean;
+  toStrings: string[];
+}
+
+interface PlayerResult {
+  calls: unknown[][];
+  body: {
+    params?: string;
+    playbackContext: { contentPlaybackContext: { referer: string; lactMilliseconds: string } };
+  };
+}
+
+const NATIVE_TO_STRINGS = [
+  'function parse() { [native code] }',
+  'function fetch() { [native code] }',
+  'function then() { [native code] }',
+];
+
+test.describe('блокировка плеера YouTube за блокировщик (www)', () => {
+  test('перехваты не обходятся, штрафная задержка ускорена, «аномалии» не срабатывают', async ({
+    extension,
+    server,
+  }) => {
+    expect(
+      await openWatch<GuardsResult>(extension, server, 'www.youtube.localhost', '&scenario=guards'),
+    ).toEqual({
+      bypassScriptRan: false,
+      penalty: 'fired',
+      penaltyFast: true,
+      frameShared: true,
+      abnormalityCalled: false,
+      toStrings: NATIVE_TO_STRINGS,
+    });
+    // Вне www эти приёмы не применяются (как в правилах uBO).
+    expect(
+      await openWatch<GuardsResult>(extension, server, 'youtube.localhost', '&scenario=guards'),
+    ).toEqual({
+      bypassScriptRan: true,
+      penalty: 'timeout',
+      penaltyFast: false,
+      frameShared: false,
+      abnormalityCalled: true,
+      toStrings: NATIVE_TO_STRINGS,
+    });
+  });
+
+  test('экран «блокировщики запрещены»: ролик перезапрашивается с другой стратегией', async ({
+    extension,
+    server,
+  }) => {
+    const result = await openWatch<PlayerResult>(
+      extension,
+      server,
+      'www.youtube.localhost',
+      '&scenario=wall',
+    );
+    expect(result.calls).toEqual([
+      [
+        'load',
+        'wall-video',
+        12,
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64; lactmilli) AppleWebKit/537.36',
+      ],
+    ]);
+    // Запрос плеера изменён по стратегии lactmilli.
+    expect(result.body.params).toBe('8AUB');
+    expect(result.body.playbackContext.contentPlaybackContext.referer).toMatch(/#reloadxhr$/);
+    expect(result.body.playbackContext.contentPlaybackContext.lactMilliseconds).toMatch(/^\d{13}$/);
+
+    // Вне www перезапроса нет.
+    const other = await openWatch<PlayerResult>(
+      extension,
+      server,
+      'youtube.localhost',
+      '&scenario=wall',
+    );
+    expect(other.calls).toEqual([]);
+    expect(other.body.params).toBeUndefined();
+  });
+
+  test('вшитая в поток реклама (SSAP) перематывается', async ({ extension, server }) => {
+    const result = await openWatch<PlayerResult>(
+      extension,
+      server,
+      'www.youtube.localhost',
+      '&scenario=ssap',
+    );
+    expect(result.calls).toEqual([['seek', 15]]);
   });
 });

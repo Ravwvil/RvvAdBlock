@@ -80,23 +80,36 @@ const REEL_SEQUENCE = {
   })),
 };
 
-/**
- * Имитация страницы ролика YouTube: данные плеера приходят всеми путями, которые перехватывает
- * скрипт расширения. Страница записывает в window.__ytResult, какие рекламные поля она увидела.
- */
-function watchPage(): string {
-  return `<!doctype html>
+const html = (head: string, body: string): string => `<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <title>YouTube e2e</title>
-<script>var ytInitialPlayerResponse = ${JSON.stringify(PLAYER_RESPONSE)};</script>
+${head}
 </head>
 <body>
-<script>
+${body}
+</body>
+</html>`;
+
+/**
+ * Имитация страницы ролика YouTube: данные плеера приходят всеми путями, которые перехватывает
+ * скрипт расширения. Страница записывает в window.__ytResult, какие рекламные поля она увидела.
+ */
+function playerDataPage(): string {
+  return html(
+    `<script>var ytInitialPlayerResponse = ${JSON.stringify(PLAYER_RESPONSE)};</script>`,
+    `<script>
 (async () => {
   const AD_KEYS = ['adPlacements', 'adSlots', 'playerAds'];
   const ads = (o) => AD_KEYS.filter((k) => o && typeof o === 'object' && k in o);
+  const xhr = (responseType) => new Promise((resolve) => {
+    const request = new XMLHttpRequest();
+    request.open('GET', '/youtubei/v1/player');
+    request.responseType = responseType;
+    request.onload = () => resolve(responseType === 'json' ? request.response : JSON.parse(request.responseText));
+    request.send();
+  });
   const result = {};
   result.initial = ads(window.ytInitialPlayerResponse);
   result.initialVideo = window.ytInitialPlayerResponse.videoDetails.videoId;
@@ -104,20 +117,120 @@ function watchPage(): string {
   result.jsonParse = ads(wrapper.playerResponse);
   result.fetchJson = ads(await (await fetch('/youtubei/v1/player')).json());
   result.fetchText = ads(JSON.parse(await (await fetch('/youtubei/v1/player')).text()));
-  result.xhrJson = await new Promise((resolve) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('GET', '/youtubei/v1/player');
-    xhr.responseType = 'json';
-    xhr.onload = () => resolve(ads(xhr.response));
-    xhr.send();
-  });
+  result.xhrJson = ads(await xhr('json'));
+  result.xhrText = ads(await xhr(''));
   const reels = await (await fetch('/youtubei/v1/reel/reel_watch_sequence')).json();
   result.reels = reels.entries.map((e) => e.id);
   window.__ytResult = result;
 })();
-</script>
-</body>
-</html>`;
+</script>`,
+  );
+}
+
+/**
+ * Приёмы YouTube против блокировщиков: встроенный скрипт, берущий «чистый» fetch, штрафной
+ * таймер на 17 с, пустой iframe с неперехваченными функциями, обработчик onAbnormalityDetected.
+ */
+function guardsPage(): string {
+  return html(
+    `<script>window.__bypassScriptRan = false;</script>
+<script>/* window,"fetch" */ window.__bypassScriptRan = true;</script>`,
+    `<script>
+(async () => {
+  const result = { bypassScriptRan: window.__bypassScriptRan };
+  const started = performance.now();
+  result.penalty = await Promise.race([
+    new Promise((resolve) => setTimeout((() => resolve('fired')).bind(null), 17000)),
+    new Promise((resolve) => setTimeout(() => resolve('timeout'), 3000)),
+  ]);
+  result.penaltyFast = performance.now() - started < 1000;
+  const frame = document.createElement('iframe');
+  document.body.appendChild(frame);
+  const w = frame.contentWindow;
+  result.frameShared = w.fetch === window.fetch && w.Request === window.Request && w.JSON.parse === window.JSON.parse;
+  result.abnormalityCalled = await new Promise((resolve) => {
+    let called = false;
+    Promise.resolve().then(function onAbnormalityDetected() { called = true; });
+    setTimeout(() => resolve(called), 100);
+  });
+  result.toStrings = [JSON.parse.toString(), window.fetch.toString(), Promise.prototype.then.toString()];
+  window.__ytResult = result;
+})();
+</script>`,
+  );
+}
+
+/** Экран «блокировщики рекламы запрещены» в ответе плеера (как у YouTube). */
+const ADBLOCK_WALL_RESPONSE = {
+  videoDetails: { videoId: 'wall-video' },
+  playerConfig: { playbackStartConfig: { startSeconds: 12 } },
+  playabilityStatus: {
+    status: 'UNPLAYABLE',
+    errorScreen: {
+      playerErrorMessageRenderer: {
+        subreason: {
+          runs: [
+            {
+              navigationEndpoint: {
+                commandMetadata: { webCommandMetadata: { webPageType: 'WEB_PAGE_TYPE_UNKNOWN' } },
+                urlEndpoint: { url: 'https://support.google.com/youtube/answer/3037019' },
+              },
+            },
+          ],
+        },
+      },
+    },
+  },
+};
+
+/**
+ * Имитация плеера #movie_player с API YouTube. Сценарий wall: плеер показывает экран блокировки;
+ * ssap: играет реклама, вшитая в поток. Вызовы API записываются в window.__calls.
+ */
+function playerPage(scenario: 'wall' | 'ssap'): string {
+  return html(
+    '',
+    `<div id="movie_player"></div>
+<script>
+window.ytcfg = { data_: { INNERTUBE_CONTEXT: { client: {
+  clientName: 'WEB', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+} } } };
+const calls = [];
+window.__calls = calls;
+const player = document.getElementById('movie_player');
+let response = ${JSON.stringify(ADBLOCK_WALL_RESPONSE)};
+let stats = { debug_info: ${JSON.stringify(scenario === 'ssap' ? 'SSAP, AD 1/1' : '')}, buffer_health_seconds: '5.00 s', resolution: '1280x720' };
+if (${JSON.stringify(scenario)} === 'ssap') response = { videoDetails: { videoId: 'ssap-video' } };
+player.getPlayerResponse = () => response;
+player.getStatsForNerds = () => stats;
+player.getProgressState = () => ({ current: 2, duration: 15, loaded: 15 });
+player.getPlayerStateObject = () => ({ isBuffering: false });
+player.getPlaylistId = () => 'PL';
+player.loadVideoById = (id, start) => {
+  calls.push(['load', id, start, window.ytcfg.data_.INNERTUBE_CONTEXT.client.userAgent]);
+  response = { videoDetails: { videoId: id } };
+};
+player.seekTo = (to) => {
+  calls.push(['seek', to]);
+  stats = { debug_info: '', buffer_health_seconds: '5.00 s', resolution: '1280x720' };
+};
+window.addEventListener('load', () => setTimeout(() => {
+  // Запрос плеера, как его отправляет YouTube: userAgent берётся из ytcfg.
+  const body = JSON.parse(JSON.stringify({
+    attestationRequest: { omitBotguardData: true },
+    context: { client: window.ytcfg.data_.INNERTUBE_CONTEXT.client },
+    playbackContext: { contentPlaybackContext: { referer: location.href, lactMilliseconds: '-1' } },
+  }));
+  window.__ytResult = { calls, body };
+}, 200));
+</script>`,
+  );
+}
+
+function watchPage(scenario: string | null): string {
+  if (scenario === 'guards') return guardsPage();
+  if (scenario === 'wall' || scenario === 'ssap') return playerPage(scenario);
+  return playerDataPage();
 }
 
 export async function startServer(): Promise<TestServer> {
@@ -127,7 +240,8 @@ export async function startServer(): Promise<TestServer> {
 
   const handler = (req: IncomingMessage, res: ServerResponse): void => {
     const host = (req.headers.host ?? '').replace(/:\d+$/, '');
-    const path = new URL(req.url ?? '/', 'http://x').pathname;
+    const url = new URL(req.url ?? '/', 'http://x');
+    const path = url.pathname;
     requests.push({ host, path });
     res.setHeader('cache-control', 'no-store');
     if (path === '/page.html') {
@@ -138,7 +252,7 @@ export async function startServer(): Promise<TestServer> {
       res.end(frame(origin));
     } else if (path === '/watch') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
-      res.end(watchPage());
+      res.end(watchPage(url.searchParams.get('scenario')));
     } else if (path === '/youtubei/v1/player') {
       res.setHeader('content-type', 'application/json');
       res.end(JSON.stringify(PLAYER_RESPONSE));

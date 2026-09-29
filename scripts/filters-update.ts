@@ -13,6 +13,7 @@ import { expandIncludes, type TextFetcher } from './lib/includes.ts';
 import { ROOT } from './lib/paths.ts';
 import { listTextProblem, parseListHeader, type RawListMeta } from './lib/raw-lists.ts';
 import { verifyRegexesInChromium, writeRegexSupport } from './lib/regex-support.ts';
+import { updateYoutubeRules, YOUTUBE_RULES_FILE } from './lib/youtube-rules.ts';
 
 const RAW_DIR = join(ROOT, 'filters', 'raw');
 const BOM = String.fromCharCode(0xfeff);
@@ -80,3 +81,12 @@ if (verified) {
 
 // Сразу конвертируем, чтобы увидеть отчёт и проверить лимиты DNR.
 runConversion({ profile: 'prod', outDir: join(ROOT, 'build', 'generated') });
+
+// Приёмы uBO для YouTube (+js) расширение повторяет вручную в src/youtube/ — сообщаем, если они изменились.
+const youtube = updateYoutubeRules(RAW_DIR);
+if (youtube.added > 0 || youtube.removed > 0) {
+  console.warn(
+    `\nВнимание: uBlock Origin изменил правила для YouTube (+${youtube.added} / −${youtube.removed}).\n` +
+      `Сверьте src/youtube/ с новыми правилами: git diff filters/raw/${YOUTUBE_RULES_FILE}`,
+  );
+}

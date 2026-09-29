@@ -1,25 +1,33 @@
-// Встроенный скрипт для страниц YouTube: убирает рекламу из данных плеера.
-// Регистрируется service worker'ом (chrome.scripting.registerContentScripts) в мире MAIN
-// на document_start — раньше любых скриптов страницы. Работает только на youtube.com и
-// youtube-nocookie.com, в том числе во встроенных плеерах на других сайтах.
+// Встроенный скрипт для страниц YouTube: убирает рекламу из данных плеера и обходит блокировку
+// плеера за блокировщик рекламы. Регистрируется service worker'ом
+// (chrome.scripting.registerContentScripts) в мире MAIN на document_start — раньше любых скриптов
+// страницы. Работает только на youtube.com и youtube-nocookie.com, в том числе во встроенных
+// плеерах на других сайтах.
 //
 // Скрипт выполняется в контексте страницы: у него нет доступа к chrome.* и никакой связи
-// с расширением. Он ничего не загружает и не отправляет, а только перехватывает три пути,
-// которыми данные плеера попадают на страницу, и удаляет из них рекламные поля (см. prune.ts):
-//   1. глобальная переменная ytInitialPlayerResponse (первая загрузка страницы);
-//   2. JSON.parse и Response.prototype.json (переходы внутри сайта: fetch /youtubei/v1/player);
-//   3. XMLHttpRequest с responseType = 'json'.
-// Перехватчики — Proxy вокруг исходных функций: поведение и результат для страницы те же,
-// только без рекламных полей.
-import { pruneAds } from './prune.ts';
-
-/** Переменные, в которые YouTube кладёт ответ плеера при первой загрузке страницы. */
-const INITIAL_GLOBALS = ['ytInitialPlayerResponse', 'playerResponse'] as const;
+// с расширением. Он ничего не загружает и не отправляет. Что он делает:
+//   1. ytInitialPlayerResponse (первая загрузка) — без рекламных полей (prune.ts);
+//   2. ответы плеера по сети (fetch и XHR) — рекламные поля переименованы (network.ts);
+//   3. JSON.parse — лента Shorts без рекламы, а вне www — и ответы плеера без рекламных полей;
+//   4. на www.youtube.com — защита перехватов от обхода, ускорение штрафной задержки
+//      (guards.ts) и обход экрана «блокировщики рекламы запрещены» и вшитой рекламы (recovery.ts).
+// Выбор приёмов для каждого хоста повторяет правила uBlock Origin для YouTube (сентябрь 2026).
+import { YOUTUBE_WWW_HOSTS } from '../shared/youtube.ts';
+import {
+  hookAbnormalityHandlers,
+  hookPenaltyTimer,
+  neuterBypassScripts,
+  preventDomBypass,
+} from './guards.ts';
+import { hookFetch, hookXhr } from './network.ts';
+import { INITIAL_AD_KEYS, pruneAds, pruneShorts, type AdKey } from './prune.ts';
+import { callOriginal, hookMethod } from './proxy.ts';
+import { startRecovery } from './recovery.ts';
 
 /** Перехват присваивания глобальной переменной: `var ytInitialPlayerResponse = {…}`. */
-function trapGlobal(name: string): void {
+function trapGlobal(name: string, keys: readonly AdKey[]): void {
   let stored: unknown = Reflect.get(window, name);
-  pruneAds(stored);
+  pruneAds(stored, keys);
   try {
     // Для уже существующего свойства окна `var` в скрипте страницы не создаёт новое,
     // а вызывает сеттер.
@@ -28,59 +36,40 @@ function trapGlobal(name: string): void {
       enumerable: true,
       get: () => stored,
       set: (value: unknown) => {
-        pruneAds(value);
+        pruneAds(value, keys);
         stored = value;
       },
     });
   } catch {
-    // Свойство уже неконфигурируемое — остаются перехваты JSON.parse и сети.
+    // Свойство уже неконфигурируемое — остаются перехваты сети.
   }
 }
 
-function hookJsonParse(): void {
-  JSON.parse = new Proxy(JSON.parse, {
-    apply(target, thisArg: unknown, args: unknown[]): unknown {
-      const result: unknown = Reflect.apply(target, thisArg, args);
-      pruneAds(result);
-      return result;
-    },
+function hookJsonParse(prune: (value: unknown) => boolean): void {
+  hookMethod(JSON, 'parse', (target, thisArg, args) => {
+    const result = callOriginal(target, thisArg, args);
+    prune(result);
+    return result;
   });
 }
 
-function hookResponseJson(): void {
-  const proto = Response.prototype;
-  // eslint-disable-next-line @typescript-eslint/unbound-method -- Proxy вызывает метод через Reflect.apply с исходным this
-  proto.json = new Proxy(proto.json, {
-    apply(target, thisArg: unknown, args: unknown[]): Promise<unknown> {
-      const result = Reflect.apply(target, thisArg, args) as Promise<unknown>;
-      return result.then((data) => {
-        pruneAds(data);
-        return data;
-      });
-    },
-  });
-}
+const www = YOUTUBE_WWW_HOSTS.includes(location.hostname);
+// Встроенный плеер и YouTube TV: перезапрашивать ролик там нельзя (как и в правилах uBO).
+const recoverable = www && !location.pathname.startsWith('/embed/') && location.pathname !== '/tv';
 
-function hookXhrResponse(): void {
-  const proto = XMLHttpRequest.prototype;
-  const descriptor = Object.getOwnPropertyDescriptor(proto, 'response');
-  // eslint-disable-next-line @typescript-eslint/unbound-method -- геттер вызывается через Reflect.apply с исходным this
-  const getter = descriptor?.get;
-  if (!descriptor || !getter) return;
-  Object.defineProperty(proto, 'response', {
-    ...descriptor,
-    get: new Proxy(getter, {
-      apply(target, thisArg: XMLHttpRequest, args: unknown[]): unknown {
-        const value: unknown = Reflect.apply(target, thisArg, args);
-        // Для 'json' браузер сам разбирает ответ и возвращает один и тот же объект.
-        if (thisArg.responseType === 'json') pruneAds(value);
-        return value;
-      },
-    }),
-  });
+trapGlobal('ytInitialPlayerResponse', INITIAL_AD_KEYS);
+trapGlobal('playerResponse', ['adPlacements']);
+// На www разбор JSON трогает только Shorts, а ответы плеера правятся на уровне сети —
+// так сейчас устроены правила uBO для www.youtube.com.
+hookJsonParse(www ? pruneShorts : (value) => pruneAds(value));
+hookFetch();
+hookXhr();
+if (www) {
+  hookPenaltyTimer();
+  preventDomBypass();
+  neuterBypassScripts();
+  if (recoverable) {
+    hookAbnormalityHandlers();
+    startRecovery();
+  }
 }
-
-for (const name of INITIAL_GLOBALS) trapGlobal(name);
-hookJsonParse();
-hookResponseJson();
-hookXhrResponse();
