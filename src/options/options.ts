@@ -25,6 +25,7 @@ const EXTENSION_LICENSE_FILES = ['GPL-3.0.txt'];
 const ATTRIBUTION_FILE = 'ATTRIBUTION.md';
 
 const globalToggle = byId<HTMLButtonElement>('global-toggle');
+const protectionStatus = byId('protection-status');
 const form = byId<HTMLFormElement>('allowlist-form');
 const input = byId<HTMLInputElement>('allowlist-input');
 const inputError = byId('allowlist-error');
@@ -36,6 +37,8 @@ const listsStatus = byId('lists-status');
 
 let settings: Settings;
 let filtersMeta: FiltersMeta = { lists: [] };
+/** Что сейчас отрисовано в белом списке — чтобы не перестраивать его без нужды и не терять фокус. */
+let renderedAllowlist: string | null = null;
 
 function showInputError(key: string | null): void {
   inputError.textContent = key ? t(key) : '';
@@ -54,6 +57,9 @@ function hostLabel(host: string): HTMLElement {
 }
 
 function renderAllowlist(): void {
+  const key = settings.allowlist.join('\n');
+  if (key === renderedAllowlist) return;
+  renderedAllowlist = key;
   allowlistItems.replaceChildren(
     ...settings.allowlist.map((host) => {
       const remove = h(
@@ -168,20 +174,27 @@ function renderAbout(): void {
   );
 }
 
+/** Сообщение в области статуса: успех — зелёным, ошибка — красным. */
+function showStatus(status: HTMLElement, text: string, kind: 'ok' | 'error' = 'ok'): void {
+  status.dataset.kind = kind;
+  status.textContent = text;
+}
+
 async function apply(request: Parameters<typeof call>[0], status: HTMLElement): Promise<boolean> {
   try {
     settings = await call(request);
     render();
     return true;
   } catch (error) {
-    status.textContent = t(errorCode(error));
+    showStatus(status, t(errorCode(error)), 'error');
     render();
     return false;
   }
 }
 
 globalToggle.addEventListener('click', () => {
-  void apply({ type: 'setEnabled', enabled: !isSwitchOn(globalToggle) }, allowlistStatus);
+  protectionStatus.textContent = '';
+  void apply({ type: 'setEnabled', enabled: !isSwitchOn(globalToggle) }, protectionStatus);
 });
 
 input.addEventListener('input', () => showInputError(null));
@@ -198,12 +211,12 @@ form.addEventListener('submit', (event) => {
   showInputError(null);
   const label = toUnicodeHostname(parsed.host);
   if (findAllowlistEntry(parsed.host, settings.allowlist) === parsed.host) {
-    allowlistStatus.textContent = t('allowlistDuplicate', label);
+    showStatus(allowlistStatus, t('allowlistDuplicate', label));
     return;
   }
   void apply({ type: 'allowSite', host: parsed.host }, allowlistStatus).then((ok) => {
     if (!ok) return;
-    allowlistStatus.textContent = t('allowlistAdded', label);
+    showStatus(allowlistStatus, t('allowlistAdded', label));
     input.value = '';
     input.focus();
   });
@@ -217,7 +230,7 @@ allowlistItems.addEventListener('click', (event) => {
   const index = settings.allowlist.indexOf(host);
   void apply({ type: 'removeAllowlistEntry', host }, allowlistStatus).then((ok) => {
     if (!ok) return;
-    allowlistStatus.textContent = t('allowlistRemoved', toUnicodeHostname(host));
+    showStatus(allowlistStatus, t('allowlistRemoved', toUnicodeHostname(host)));
     const buttons = allowlistItems.querySelectorAll<HTMLButtonElement>('button[data-host]');
     (buttons[Math.min(index, buttons.length - 1)] ?? input).focus();
   });
@@ -230,7 +243,7 @@ listsItems.addEventListener('change', (event) => {
   listsStatus.textContent = '';
   void apply({ type: 'setRulesetEnabled', id, enabled: checkbox.checked }, listsStatus).then(
     (ok) => {
-      if (ok) listsStatus.textContent = t('listsSaved');
+      if (ok) showStatus(listsStatus, t('listsSaved'));
     },
   );
 });
@@ -252,5 +265,5 @@ async function init(): Promise<void> {
 }
 
 init().catch((error: unknown) => {
-  allowlistStatus.textContent = t(errorCode(error));
+  showStatus(allowlistStatus, t(errorCode(error)), 'error');
 });

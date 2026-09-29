@@ -61,6 +61,12 @@ export function formatReport(lists: readonly ListReport[], limits: LimitsResult)
               `исключений ${list.cosmetic.exceptionEntries}`,
           ]
         : []),
+      ...(list.stats.conditionalExcluded > 0
+        ? [
+            `  ${'Условия !#if:'.padEnd(18)} ${String(list.stats.conditionalExcluded).padStart(6)} ` +
+              `строк для других платформ пропущено`,
+          ]
+        : []),
       ...skippedLines('сетевые', list.stats.network),
       ...skippedLines('косметика', list.stats.cosmetic),
     );

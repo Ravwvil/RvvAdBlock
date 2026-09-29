@@ -6,6 +6,7 @@ import {
   type HostException,
   type NetworkConversionOptions,
 } from './network.ts';
+import { preprocessLines } from './preprocess.ts';
 import { isSkip, skipKey, type Skip } from './reasons.ts';
 
 export interface CategoryStats {
@@ -19,8 +20,10 @@ export interface CategoryStats {
 
 export interface ListStats {
   lines: number;
-  /** Пустые строки, комментарии, заголовок. */
+  /** Пустые строки, комментарии, заголовок, директивы препроцессора. */
   ignored: number;
+  /** Строки из ветвей !#if, условие которых ложно для Chromium MV3. */
+  conditionalExcluded: number;
   network: CategoryStats;
   cosmetic: CategoryStats;
 }
@@ -46,12 +49,19 @@ export function compileList(text: string, options: NetworkConversionOptions = {}
   const stats: ListStats = {
     lines: 0,
     ignored: 0,
+    conditionalExcluded: 0,
     network: emptyCategory(),
     cosmetic: emptyCategory(),
   };
 
-  for (const rawLine of text.split(/\r?\n/)) {
-    stats.lines++;
+  const allLines = text.split(/\r?\n/);
+  const { lines, excluded } = preprocessLines(allLines);
+  stats.lines = allLines.length;
+  stats.conditionalExcluded = excluded;
+  // Сами директивы !#if / !#else / !#endif считаются служебными строками.
+  stats.ignored = allLines.length - lines.length - excluded;
+
+  for (const rawLine of lines) {
     const line = rawLine.trim();
     // Комментарии «!», заголовок «[Adblock Plus 2.0]». Строки «[$…]» — модификаторы AdGuard, их разбирает косметика.
     if (line === '' || line.startsWith('!') || (line.startsWith('[') && !line.startsWith('[$'))) {

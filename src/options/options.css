@@ -116,6 +116,10 @@
   color: var(--ok);
 }
 
+.status-message[data-kind='error'] {
+  color: var(--danger);
+}
+
 .allowlist {
   margin: 0;
   padding: 0;
