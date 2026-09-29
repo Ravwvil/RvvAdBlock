@@ -79,33 +79,42 @@ export interface PreprocessResult {
   readonly excluded: number;
 }
 
+/** Строка — директива !#if/!#else/!#endif, строка активной ветви или строка ложной ветви. */
+export type LineKind = 'directive' | 'active' | 'excluded';
+
+/** Размечает каждую строку списка по условиям !#if для env. */
+export function classifyLines(
+  lines: readonly string[],
+  env: ReadonlySet<string> = RVV_ENV,
+): LineKind[] {
+  // Стек уровней вложенности: активна ли текущая ветвь на каждом уровне.
+  const stack: boolean[] = [];
+  return lines.map((raw): LineKind => {
+    const line = raw.trim();
+    if (line.startsWith('!#if')) {
+      stack.push(evaluateCondition(line.slice(4), env));
+      return 'directive';
+    }
+    if (line.startsWith('!#else')) {
+      if (stack.length > 0) stack[stack.length - 1] = !stack[stack.length - 1];
+      return 'directive';
+    }
+    if (line.startsWith('!#endif')) {
+      stack.pop();
+      return 'directive';
+    }
+    return stack.every(Boolean) ? 'active' : 'excluded';
+  });
+}
+
 /** Оставляет только строки из ветвей, условия которых истинны для env. */
 export function preprocessLines(
   lines: readonly string[],
   env: ReadonlySet<string> = RVV_ENV,
 ): PreprocessResult {
-  // Стек уровней вложенности: активна ли текущая ветвь на каждом уровне.
-  const stack: boolean[] = [];
-  const out: string[] = [];
-  let excluded = 0;
-  const isActive = (): boolean => stack.every(Boolean);
-
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (line.startsWith('!#if')) {
-      stack.push(evaluateCondition(line.slice(4), env));
-      continue;
-    }
-    if (line.startsWith('!#else')) {
-      if (stack.length > 0) stack[stack.length - 1] = !stack[stack.length - 1];
-      continue;
-    }
-    if (line.startsWith('!#endif')) {
-      stack.pop();
-      continue;
-    }
-    if (isActive()) out.push(raw);
-    else excluded++;
-  }
-  return { lines: out, excluded };
+  const kinds = classifyLines(lines, env);
+  return {
+    lines: lines.filter((_, index) => kinds[index] === 'active'),
+    excluded: kinds.filter((kind) => kind === 'excluded').length,
+  };
 }

@@ -4,8 +4,9 @@ RvvAdBlock включает правила, полученные из переч
 Списки скачиваются на этапе сборки (`npm run filters:update`) и **изменяются**: их фильтры
 конвертируются в формат правил `chrome.declarativeNetRequest` и в CSS для скрытия элементов,
 а фильтры, которые не поддерживаются (scriptlets, процедурные фильтры, `$popup`, `$csp`,
-`$redirect` и т. п.), удаляются. Производные правила распространяются на условиях лицензий
-исходных списков.
+`$redirect` и т. п.), удаляются. Директивы `!#include` заменяются содержимым включаемых файлов,
+из ветвей `!#if` остаются только правила для Chromium MV3. Производные правила распространяются
+на условиях лицензий исходных списков.
 
 ## EasyList
 
@@ -37,3 +38,26 @@ RvvAdBlock включает правила, полученные из переч
   > Reek's Anti-Adblock Killer (https://github.com/reek/anti-adblock-killer).
   > В разное время над списком фильтров работали: denis-ovs, Akuma, Radik245.
   > На данный момент над списком работают Lain_13 и dimisa.
+
+## AdGuard Russian filter
+
+- Авторы: AdGuard Team и участники проекта AdguardFilters — <https://github.com/AdguardTeam/AdguardFilters>
+- Источник: <https://filters.adtidy.org/extension/chromium-mv3/filters/1.txt> (сборка списка для
+  Chromium MV3)
+- Лицензия: GNU GPL v3 — <https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE>.
+  Текст: [GPL-3.0.txt](GPL-3.0.txt).
+
+## uBlock filters
+
+- Авторы: Raymond Hill (gorhill) и участники проекта uAssets — <https://github.com/uBlockOrigin/uAssets>
+- Источник: <https://ublockorigin.github.io/uAssets/filters/filters.txt> вместе с включаемыми через
+  `!#include` файлами из того же каталога (`filters-general.txt`, `filters-2020.txt` …
+  `filters-2026.txt`, `ubo-link-shorteners.txt`); их полный перечень — в
+  `filters/raw/ublock.meta.json`.
+- Лицензия: GNU GPL v3 — <https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE>.
+  Текст: [GPL-3.0.txt](GPL-3.0.txt).
+
+## uBlock filters – Quick fixes
+
+- Авторы и лицензия — как у uBlock filters.
+- Источник: <https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt>

@@ -120,6 +120,11 @@ describe('пропуск неподдерживаемого', () => {
   it('сетевые фильтры — не косметика', () => {
     expect(parseCosmeticFilter('||example.com^')).toBeNull();
     expect(parseCosmeticFilter('||example.com/#anchor')).toBeNull();
-    expect(parseCosmeticFilter('/ads/#foo##bar')).toBeNull();
+  });
+
+  it('косметика uBO с regex-доменом или путём пропускается, а не уходит в сетевые правила', () => {
+    expect(reason('/^www\\.example[a-z]+\\.xyz$/##.banner')).toBe('cosmetic-domain-syntax');
+    expect(reason('example.de/community/#@#img')).toBe('cosmetic-domain-syntax');
+    expect(reason('/ads/#foo##bar')).toBe('cosmetic-domain-syntax');
   });
 });

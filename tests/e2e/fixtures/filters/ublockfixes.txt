@@ -1,0 +1,10 @@
+[Adblock Plus 2.0]
+! Title: E2E uBlock Quick fixes fixture
+! Version: e2e-1
+! Last modified: 01 Jan 2026 00:00 UTC
+! Ветвь для Chromium MV3 применяется, ветвь для других платформ — нет.
+!#if env_chromium && env_mv3
+||fixes.localhost^
+!#else
+||other-platform.localhost^
+!#endif

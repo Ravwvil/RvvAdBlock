@@ -46,6 +46,10 @@ function page(o: (host: string) => string): string {
 <script src="${o('cdn.localhost')}/regex-ad-123.js"></script>
 <script src="${o('xn--80aanufhx.localhost')}/idn.js"></script>
 <script src="${o('cdn.localhost')}/ok.js"></script>
+<script src="${o('adguard.localhost')}/ad.js"></script>
+<script src="${o('ublock.localhost')}/ad.js"></script>
+<script src="${o('fixes.localhost')}/ad.js"></script>
+<script src="${o('other-platform.localhost')}/ok.js"></script>
 <iframe id="frame" src="${o('frame.localhost')}/frame.html"></iframe>
 </body>
 </html>`;
@@ -58,6 +62,62 @@ function frame(o: (host: string) => string): string {
 <div id="frame-content">frame content</div>
 <script src="${o('ads.localhost')}/frame-ad.js"></script>
 </body></html>`;
+}
+
+/** Ответ плеера с рекламными полями, как у /youtubei/v1/player. */
+const PLAYER_RESPONSE = {
+  videoDetails: { videoId: 'test-video' },
+  adPlacements: [{ adPlacementRenderer: {} }],
+  adSlots: [{ adSlotRenderer: {} }],
+  playerAds: [{ playerLegacyDesktopWatchAdsRenderer: {} }],
+};
+
+/** Лента Shorts с одним рекламным роликом. */
+const REEL_SEQUENCE = {
+  entries: ['v1', 'ad', 'v2'].map((id) => ({
+    id,
+    command: { reelWatchEndpoint: id === 'ad' ? { adClientParams: { isAd: true } } : {} },
+  })),
+};
+
+/**
+ * Имитация страницы ролика YouTube: данные плеера приходят всеми путями, которые перехватывает
+ * скрипт расширения. Страница записывает в window.__ytResult, какие рекламные поля она увидела.
+ */
+function watchPage(): string {
+  return `<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>YouTube e2e</title>
+<script>var ytInitialPlayerResponse = ${JSON.stringify(PLAYER_RESPONSE)};</script>
+</head>
+<body>
+<script>
+(async () => {
+  const AD_KEYS = ['adPlacements', 'adSlots', 'playerAds'];
+  const ads = (o) => AD_KEYS.filter((k) => o && typeof o === 'object' && k in o);
+  const result = {};
+  result.initial = ads(window.ytInitialPlayerResponse);
+  result.initialVideo = window.ytInitialPlayerResponse.videoDetails.videoId;
+  const wrapper = JSON.parse(${JSON.stringify(JSON.stringify({ playerResponse: PLAYER_RESPONSE }))});
+  result.jsonParse = ads(wrapper.playerResponse);
+  result.fetchJson = ads(await (await fetch('/youtubei/v1/player')).json());
+  result.fetchText = ads(JSON.parse(await (await fetch('/youtubei/v1/player')).text()));
+  result.xhrJson = await new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', '/youtubei/v1/player');
+    xhr.responseType = 'json';
+    xhr.onload = () => resolve(ads(xhr.response));
+    xhr.send();
+  });
+  const reels = await (await fetch('/youtubei/v1/reel/reel_watch_sequence')).json();
+  result.reels = reels.entries.map((e) => e.id);
+  window.__ytResult = result;
+})();
+</script>
+</body>
+</html>`;
 }
 
 export async function startServer(): Promise<TestServer> {
@@ -76,6 +136,15 @@ export async function startServer(): Promise<TestServer> {
     } else if (path === '/frame.html') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(frame(origin));
+    } else if (path === '/watch') {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end(watchPage());
+    } else if (path === '/youtubei/v1/player') {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(PLAYER_RESPONSE));
+    } else if (path === '/youtubei/v1/reel/reel_watch_sequence') {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(REEL_SEQUENCE));
     } else if (path.endsWith('.js')) {
       res.setHeader('content-type', 'text/javascript');
       res.end(`(self.__loaded ??= []).push(${JSON.stringify(host + path)});`);

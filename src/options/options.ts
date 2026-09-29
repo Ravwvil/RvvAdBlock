@@ -25,6 +25,7 @@ const EXTENSION_LICENSE_FILES = ['GPL-3.0.txt'];
 const ATTRIBUTION_FILE = 'ATTRIBUTION.md';
 
 const globalToggle = byId<HTMLButtonElement>('global-toggle');
+const youtubeToggle = byId<HTMLButtonElement>('youtube-toggle');
 const protectionStatus = byId('protection-status');
 const form = byId<HTMLFormElement>('allowlist-form');
 const input = byId<HTMLInputElement>('allowlist-input');
@@ -123,6 +124,7 @@ function renderLists(): void {
 
 function render(): void {
   setSwitch(globalToggle, settings.enabled);
+  setSwitch(youtubeToggle, settings.youtubeAds);
   renderAllowlist();
   // Чекбоксы списков обновляем на месте, чтобы не терять фокус.
   for (const list of filtersMeta.lists) {
@@ -195,6 +197,11 @@ async function apply(request: Parameters<typeof call>[0], status: HTMLElement): 
 globalToggle.addEventListener('click', () => {
   protectionStatus.textContent = '';
   void apply({ type: 'setEnabled', enabled: !isSwitchOn(globalToggle) }, protectionStatus);
+});
+
+youtubeToggle.addEventListener('click', () => {
+  protectionStatus.textContent = '';
+  void apply({ type: 'setYoutubeAds', enabled: !isSwitchOn(youtubeToggle) }, protectionStatus);
 });
 
 input.addEventListener('input', () => showInputError(null));

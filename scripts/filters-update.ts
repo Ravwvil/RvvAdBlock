@@ -1,6 +1,6 @@
 // Скачивает встроенные списки фильтров в filters/raw/ и запускает конвертацию.
 // Сеть используется ТОЛЬКО здесь, на этапе сборки; расширение ничего не скачивает в рантайме.
-// Учитывает HTTPS_PROXY / NO_PROXY.
+// Директивы !#include разворачиваются сразу (см. lib/includes.ts). Учитывает HTTPS_PROXY / NO_PROXY.
 //   node scripts/filters-update.ts [--only=<id>]
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -9,12 +9,12 @@ import { parseArgs } from 'node:util';
 import { FILTER_LISTS } from '../src/shared/filter-lists.ts';
 import { collectRegexCandidates, runConversion } from './lib/convert-lists.ts';
 import { download } from './lib/download.ts';
+import { expandIncludes, type TextFetcher } from './lib/includes.ts';
 import { ROOT } from './lib/paths.ts';
-import { parseListHeader, type RawListMeta } from './lib/raw-lists.ts';
+import { listTextProblem, parseListHeader, type RawListMeta } from './lib/raw-lists.ts';
 import { verifyRegexesInChromium, writeRegexSupport } from './lib/regex-support.ts';
 
 const RAW_DIR = join(ROOT, 'filters', 'raw');
-const MIN_LINES = 1000;
 const BOM = String.fromCharCode(0xfeff);
 
 const { values } = parseArgs({ options: { only: { type: 'string' } } });
@@ -23,23 +23,21 @@ if (lists.length === 0) throw new Error(`Неизвестный список: ${
 
 mkdirSync(RAW_DIR, { recursive: true });
 
+const fetchText: TextFetcher = async (url) => {
+  const { bytes, finalUrl } = await download(url);
+  const decoded = bytes.toString('utf8');
+  return { text: decoded.startsWith(BOM) ? decoded.slice(1) : decoded, finalUrl };
+};
+
 for (const list of lists) {
   process.stdout.write(`Скачиваю ${list.title}: ${list.sourceUrl} … `);
-  const { bytes, finalUrl } = await download(list.sourceUrl);
-  const decoded = bytes.toString('utf8');
-  const text = decoded.startsWith(BOM) ? decoded.slice(1) : decoded;
+  const { text, finalUrl } = await fetchText(list.sourceUrl);
+  const problem = listTextProblem(text);
+  if (problem) throw new Error(`${finalUrl}: ответ не похож на список фильтров (${problem})`);
 
-  // Защита от сохранения HTML-страницы ошибки или обрезанного файла вместо списка.
-  if (!text.startsWith('[Adblock Plus')) {
-    throw new Error(
-      `${finalUrl}: ответ не похож на список фильтров (нет заголовка [Adblock Plus])`,
-    );
-  }
-  const lineCount = text.split('\n').length;
-  if (lineCount < MIN_LINES) {
-    throw new Error(`${finalUrl}: подозрительно мало строк (${lineCount})`);
-  }
-
+  const expanded = await expandIncludes(text, finalUrl, fetchText);
+  const bytes = Buffer.from(expanded.text, 'utf8');
+  // Заголовок — только из самого списка, не из включаемых файлов.
   const header = parseListHeader(text);
   const meta: RawListMeta = {
     id: list.id,
@@ -47,14 +45,18 @@ for (const list of lists) {
     sourceUrl: finalUrl,
     downloadedAt: new Date().toISOString(),
     version: header.get('version') ?? null,
-    lastModified: header.get('last modified') ?? null,
+    lastModified: header.get('last modified') ?? header.get('timeupdated') ?? null,
     sha256: createHash('sha256').update(bytes).digest('hex'),
     bytes: bytes.length,
     license: list.license,
+    ...(expanded.includes.length > 0 ? { includes: expanded.includes } : {}),
   };
   writeFileSync(join(RAW_DIR, `${list.id}.txt`), bytes);
   writeFileSync(join(RAW_DIR, `${list.id}.meta.json`), JSON.stringify(meta, null, 2) + '\n');
-  console.log(`${lineCount} строк, версия ${meta.version ?? '—'}`);
+  const lineCount = expanded.text.split('\n').length;
+  const included =
+    expanded.includes.length > 0 ? `, включено файлов: ${expanded.includes.length}` : '';
+  console.log(`${lineCount} строк, версия ${meta.version ?? '—'}${included}`);
 }
 
 // Проверяем regex-правила в настоящем Chromium: лимит памяти RE2 статически не предсказать.

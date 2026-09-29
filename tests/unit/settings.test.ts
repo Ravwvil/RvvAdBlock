@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import { FILTER_LIST_IDS } from '../../src/shared/filter-lists.ts';
 import {
   canonicalAllowlistHost,
   defaultSettings,
   normalizeSettings,
 } from '../../src/shared/settings.ts';
 
+const allLists = (value: boolean) => Object.fromEntries(FILTER_LIST_IDS.map((id) => [id, value]));
+
 describe('defaultSettings', () => {
-  it('защита включена, белый список пуст, все встроенные списки включены', () => {
+  it('защита включена, белый список пуст, все встроенные списки и скрипт YouTube включены', () => {
     expect(defaultSettings()).toEqual({
       schemaVersion: 1,
       enabled: true,
       allowlist: [],
-      rulesets: { easylist: true, easyprivacy: true, ruadlist: true },
+      rulesets: allLists(true),
+      youtubeAds: true,
     });
   });
 });
@@ -25,18 +29,32 @@ describe('normalizeSettings', () => {
   );
 
   it('сохраняет корректные значения', () => {
+    const rulesets = { ...allLists(false), easyprivacy: true };
     expect(
       normalizeSettings({
         enabled: false,
         allowlist: ['b.com', 'a.com'],
-        rulesets: { easylist: false, easyprivacy: true, ruadlist: false },
+        rulesets,
+        youtubeAds: false,
       }),
     ).toEqual({
       schemaVersion: 1,
       enabled: false,
       allowlist: ['a.com', 'b.com'],
-      rulesets: { easylist: false, easyprivacy: true, ruadlist: false },
+      rulesets,
+      youtubeAds: false,
     });
+  });
+
+  it('настройки старой версии: новые списки и скрипт YouTube включаются по умолчанию', () => {
+    const settings = normalizeSettings({
+      schemaVersion: 1,
+      enabled: true,
+      allowlist: [],
+      rulesets: { easylist: true, easyprivacy: false, ruadlist: true },
+    });
+    expect(settings.rulesets).toEqual({ ...allLists(true), easyprivacy: false });
+    expect(settings.youtubeAds).toBe(true);
   });
 
   it('нормализует белый список: регистр, www., IDN, повторы, мусор', () => {
@@ -49,7 +67,11 @@ describe('normalizeSettings', () => {
 
   it('игнорирует неизвестные списки и нелогические значения', () => {
     expect(
-      normalizeSettings({ enabled: 'yes', rulesets: { easylist: 'no', unknown: false } }),
+      normalizeSettings({
+        enabled: 'yes',
+        rulesets: { easylist: 'no', unknown: false },
+        youtubeAds: 'no',
+      }),
     ).toEqual(defaultSettings());
   });
 });

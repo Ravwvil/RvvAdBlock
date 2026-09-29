@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { SerialQueue } from '../../../src/background/queue.ts';
+import { FILTER_LIST_IDS, type FilterListId } from '../../../src/shared/filter-lists.ts';
 import type { UiResponse } from '../../../src/shared/messages.ts';
 import { SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
+import { YOUTUBE_SCRIPT_ID } from '../../../src/shared/youtube.ts';
 import { installChromeMock, type ChromeMock } from '../helpers/chrome-mock.ts';
+
+const allExcept = (...off: FilterListId[]): string[] =>
+  FILTER_LIST_IDS.filter((id) => !off.includes(id)).sort();
 
 let mock: ChromeMock;
 let handle: (message: unknown, sender?: chrome.runtime.MessageSender) => Promise<UiResponse>;
@@ -18,7 +23,7 @@ const CONTENT_SCRIPT: chrome.runtime.MessageSender = {
 };
 
 beforeEach(async () => {
-  mock = await installChromeMock({ enabledRulesets: ['easylist', 'easyprivacy', 'ruadlist'] });
+  mock = await installChromeMock({ enabledRulesets: [...FILTER_LIST_IDS] });
   const { handleUiRequest } = await import('../../../src/background/rpc.ts');
   const { createSerialQueue } = await import('../../../src/background/queue.ts');
   const queue: SerialQueue = createSerialQueue();
@@ -53,6 +58,7 @@ describe('проверка отправителя и запроса', () => {
     { type: 'setEnabled', enabled: 'yes' },
     { type: 'allowSite' },
     { type: 'setRulesetEnabled', id: 'unknown', enabled: true },
+    { type: 'setYoutubeAds' },
     null,
     'getSettings',
   ])('некорректный запрос %j отклоняется', async (message) => {
@@ -74,7 +80,7 @@ describe('глобальный выключатель', () => {
     await handle({ type: 'setRulesetEnabled', id: 'ruadlist', enabled: false });
     await handle({ type: 'setEnabled', enabled: false });
     await handle({ type: 'setEnabled', enabled: true });
-    expect(mock.state.enabledRulesets.sort()).toEqual(['easylist', 'easyprivacy']);
+    expect(mock.state.enabledRulesets.sort()).toEqual(allExcept('ruadlist'));
     expect(JSON.stringify(mock.state.icon)).toContain('/icons/icon-16.png');
   });
 });
@@ -137,6 +143,27 @@ describe('встроенные списки', () => {
       handle({ type: 'setRulesetEnabled', id: 'easyprivacy', enabled: false }),
     );
     expect(settings.rulesets.easyprivacy).toBe(false);
-    expect(mock.state.enabledRulesets.sort()).toEqual(['easylist', 'ruadlist']);
+    expect(mock.state.enabledRulesets.sort()).toEqual(allExcept('easyprivacy'));
+  });
+});
+
+describe('скрипт для рекламы в плеере YouTube', () => {
+  const registered = (): boolean =>
+    mock.state.contentScripts.some((s) => s.id === YOUTUBE_SCRIPT_ID);
+
+  it('выключение и включение снимают и возвращают регистрацию скрипта', async () => {
+    await handle({ type: 'setEnabled', enabled: true });
+    expect(registered()).toBe(true);
+    const settings = await settingsOf(handle({ type: 'setYoutubeAds', enabled: false }));
+    expect(settings.youtubeAds).toBe(false);
+    expect(stored().youtubeAds).toBe(false);
+    expect(registered()).toBe(false);
+    await handle({ type: 'setYoutubeAds', enabled: true });
+    expect(registered()).toBe(true);
+  });
+
+  it('youtube.com в белом списке — скрипт на youtube.com не регистрируется', async () => {
+    await handle({ type: 'allowSite', host: 'https://www.youtube.com/watch?v=x' });
+    expect(mock.state.contentScripts[0]?.matches).toEqual(['*://*.youtube-nocookie.com/*']);
   });
 });

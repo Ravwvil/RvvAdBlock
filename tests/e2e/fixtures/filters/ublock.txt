@@ -1,0 +1,9 @@
+[Adblock Plus 2.0]
+! Title: E2E uBlock filters fixture
+! Version: e2e-1
+! Last modified: 01 Jan 2026 00:00 UTC
+! Так filters:update записывает развёрнутый !#include.
+! >>> !#include filters-general.txt (http://fixtures.localhost/filters-general.txt)
+||ublock.localhost^
+! <<< !#include filters-general.txt
+! !#include filters-mobile.txt — не скачан: условие !#if ложно для RvvAdBlock

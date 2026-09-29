@@ -1,0 +1,58 @@
+// Где и когда работает встроенный скрипт для рекламы в плеере YouTube (src/youtube/).
+import { isSameOrSubdomain } from './domain.ts';
+import type { Settings } from './settings.ts';
+
+/** id динамического content script (не должен начинаться с «_»). */
+export const YOUTUBE_SCRIPT_ID = 'youtube-player-ads';
+/** Файл скрипта в сборке. */
+export const YOUTUBE_SCRIPT_FILE = 'youtube.js';
+
+/**
+ * Хосты тестовой страницы: их подставляет только сборка профиля e2e (esbuild define).
+ * В продакшен-сборке и в unit-тестах идентификатор не определён.
+ */
+declare const RVV_E2E_YOUTUBE_DOMAINS: readonly string[] | undefined;
+const TEST_DOMAINS: readonly string[] =
+  typeof RVV_E2E_YOUTUBE_DOMAINS === 'undefined' ? [] : RVV_E2E_YOUTUBE_DOMAINS;
+
+/** Домены плеера YouTube (включая поддомены: www, m, music; встроенный плеер /embed/). */
+export const YOUTUBE_DOMAINS: readonly string[] = [
+  'youtube.com',
+  'youtube-nocookie.com',
+  ...TEST_DOMAINS,
+];
+
+/** Шаблоны отсортированы: в таком порядке их возвращает getRegisteredContentScripts. */
+const patterns = (hosts: readonly string[]): string[] => hosts.map((h) => `*://*.${h}/*`).sort();
+
+/**
+ * Регистрация скрипта для текущих настроек или null, если скрипт не нужен: защита выключена,
+ * выключена настройка или весь YouTube в белом списке. Записи белого списка для поддоменов
+ * (например, music.youtube.com) исключаются через excludeMatches.
+ *
+ * Белый список проверяется по адресу самого плеера: во встроенном плеере на сайте из белого
+ * списка скрипт работает, пока в белом списке нет youtube.com.
+ */
+export function youtubeScript(
+  settings: Settings,
+  domains: readonly string[] = YOUTUBE_DOMAINS,
+): chrome.scripting.RegisteredContentScript | null {
+  if (!settings.enabled || !settings.youtubeAds) return null;
+  const active = domains.filter(
+    (domain) => !settings.allowlist.some((entry) => isSameOrSubdomain(domain, entry)),
+  );
+  if (active.length === 0) return null;
+  const excluded = settings.allowlist.filter((entry) =>
+    active.some((domain) => isSameOrSubdomain(entry, domain)),
+  );
+  return {
+    id: YOUTUBE_SCRIPT_ID,
+    js: [YOUTUBE_SCRIPT_FILE],
+    matches: patterns(active),
+    excludeMatches: patterns(excluded),
+    runAt: 'document_start',
+    allFrames: true,
+    world: 'MAIN',
+    persistAcrossSessions: true,
+  };
+}

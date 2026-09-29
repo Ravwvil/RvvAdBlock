@@ -1,3 +1,4 @@
+import { FILTER_LIST_IDS } from '../../src/shared/filter-lists.ts';
 import { displayOf, expect, openTestPage, test } from './helpers/extension.ts';
 
 test.describe('переключатели', () => {
@@ -42,7 +43,7 @@ test.describe('переключатели', () => {
     await extension.rpc({ type: 'setRulesetEnabled', id: 'ruadlist', enabled: false });
     expect(
       (await extension.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0)).sort(),
-    ).toEqual(['easylist']);
+    ).toEqual(FILTER_LIST_IDS.filter((id) => id !== 'easyprivacy' && id !== 'ruadlist').sort());
 
     const page = await openTestPage(extension.context, server);
     expect(server.requested('tracker.localhost', '/pixel/track.gif')).toBe(true); // EasyPrivacy

@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import type { DnrRule } from '../../src/converter/dnr-types.ts';
 import type { CosmeticMeta, Shard } from '../../src/shared/cosmetic-format.ts';
 import { HIDE_DECLARATION } from '../../src/shared/cosmetic-format.ts';
+import { FILTER_LISTS } from '../../src/shared/filter-lists.ts';
+import { YOUTUBE_SCRIPT_ID } from '../../src/shared/youtube.ts';
 import {
   DIST_PROD,
   expect,
@@ -66,7 +68,27 @@ test.describe('продакшен-сборка', () => {
       (
         await extension().evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0)
       ).sort(),
-    ).toEqual(['easylist', 'easyprivacy', 'ruadlist']);
+    ).toEqual(
+      FILTER_LISTS.filter((l) => l.enabledByDefault)
+        .map((l) => l.id)
+        .sort(),
+    );
+
+    // Скрипт для рекламы в плеере YouTube зарегистрирован только для доменов YouTube.
+    const scripts = await extension().evaluate(
+      () => chrome.scripting.getRegisteredContentScripts(),
+      0,
+    );
+    expect(scripts).toMatchObject([
+      {
+        id: YOUTUBE_SCRIPT_ID,
+        js: ['youtube.js'],
+        matches: ['*://*.youtube-nocookie.com/*', '*://*.youtube.com/*'],
+        world: 'MAIN',
+        runAt: 'document_start',
+        allFrames: true,
+      },
+    ]);
   });
 
   test('все regex-правила проходят isRegexSupported', async () => {

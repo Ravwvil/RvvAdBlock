@@ -32,6 +32,10 @@
   "optionsGlobalHelp": {
     "message": "Если выключить, расширение ничего не блокирует и не скрывает ни на одном сайте."
   },
+  "optionsYoutubeToggle": { "message": "Убирать рекламу из видео YouTube" },
+  "optionsYoutubeHelp": {
+    "message": "Встроенный скрипт удаляет рекламные вставки из данных плеера на youtube.com и во встроенных роликах YouTube на других сайтах. Работает, только когда включена защита; чтобы отключить на YouTube, добавьте youtube.com в белый список."
+  },
 
   "allowlistTitle": { "message": "Белый список" },
   "allowlistHelp": {

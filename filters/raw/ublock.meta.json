@@ -1,0 +1,22 @@
+{
+  "id": "ublock",
+  "title": "uBlock filters",
+  "sourceUrl": "https://ublockorigin.github.io/uAssets/filters/filters.txt",
+  "downloadedAt": "2026-09-29T18:34:32.177Z",
+  "version": null,
+  "lastModified": "Sat, 26 Sep 2026 14:43:33 +0000",
+  "sha256": "204ca350e9b51e848dfa2a210b8ca55dbff1388f3d55218904badace1074611b",
+  "bytes": 2437136,
+  "license": "GPL-3.0-only",
+  "includes": [
+    "https://ublockorigin.github.io/uAssets/filters/filters-general.txt",
+    "https://ublockorigin.github.io/uAssets/filters/filters-2020.txt",
+    "https://ublockorigin.github.io/uAssets/filters/filters-2021.txt",
+    "https://ublockorigin.github.io/uAssets/filters/filters-2022.txt",
+    "https://ublockorigin.github.io/uAssets/filters/filters-2023.txt",
+    "https://ublockorigin.github.io/uAssets/filters/filters-2024.txt",
+    "https://ublockorigin.github.io/uAssets/filters/filters-2025.txt",
+    "https://ublockorigin.github.io/uAssets/filters/filters-2026.txt",
+    "https://ublockorigin.github.io/uAssets/filters/ubo-link-shorteners.txt"
+  ]
+}

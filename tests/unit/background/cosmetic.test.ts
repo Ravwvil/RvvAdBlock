@@ -3,7 +3,7 @@ import type * as CosmeticModule from '../../../src/background/cosmetic.ts';
 import { compileList } from '../../../src/converter/compile.ts';
 import { buildCosmetic } from '../../../src/converter/cosmetic-build.ts';
 import { COSMETIC_META_PATH, shardPath } from '../../../src/shared/cosmetic-format.ts';
-import type { FilterListId } from '../../../src/shared/filter-lists.ts';
+import { FILTER_LIST_IDS, type FilterListId } from '../../../src/shared/filter-lists.ts';
 import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
 import { installChromeMock, type ChromeMock } from '../helpers/chrome-mock.ts';
 
@@ -21,6 +21,9 @@ const LISTS: Record<FilterListId, string> = {
   ].join('\n'),
   easyprivacy: '',
   ruadlist: '##.ad-ru\nexample.com##.ad-ru-specific',
+  adguardru: '',
+  ublock: '',
+  ublockfixes: '',
 };
 
 let mock: ChromeMock;
@@ -57,7 +60,7 @@ beforeEach(async () => {
   cosmetic.resetCosmeticCache();
 });
 
-const ALL: FilterListId[] = ['easylist', 'easyprivacy', 'ruadlist'];
+const ALL: FilterListId[] = [...FILTER_LIST_IDS];
 
 describe('planCosmetics', () => {
   it('общие файлы списков и доменные селекторы', async () => {

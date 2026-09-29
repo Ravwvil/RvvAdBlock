@@ -259,6 +259,7 @@ describe('регулярные выражения', () => {
 describe('пропуск неподдерживаемого', () => {
   it.each([
     ['||a.com^$popup', 'popup'],
+    ['*$popunder,domain=a.com', 'popup'],
     ['||a.com^$badfilter', 'badfilter'],
     ['||a.com^$csp=script-src none', 'unsupported-option'],
     ['||a.com/ad.js$redirect=noop.js', 'unsupported-option'],
@@ -277,5 +278,11 @@ describe('пропуск неподдерживаемого', () => {
 
   it('деталь причины содержит имя модификатора', () => {
     expect(skipped('||a.com^$csp=x')).toEqual({ skip: 'unsupported-option', detail: 'csp' });
+  });
+
+  it('пустой модификатор «$_» (AdGuard, uBO) ничего не меняет', () => {
+    expect(convertNetworkFilter('||a.com/ad.js$script,_____,third-party')).toEqual(
+      convertNetworkFilter('||a.com/ad.js$script,third-party'),
+    );
   });
 });

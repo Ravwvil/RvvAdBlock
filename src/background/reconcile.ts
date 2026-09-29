@@ -1,9 +1,10 @@
-// Приведение состояния declarativeNetRequest и значка в соответствие с настройками.
+// Приведение состояния declarativeNetRequest, скрипта YouTube и значка в соответствие с настройками.
 // Идемпотентно: можно вызывать сколько угодно раз, лишних вызовов API не делается.
 // Вызывается при установке/обновлении (набор включённых rulesets не переживает обновление
 // расширения), при старте браузера и после каждого изменения настроек.
 import { FILTER_LIST_IDS } from '../shared/filter-lists.ts';
 import type { Settings } from '../shared/settings.ts';
+import { YOUTUBE_SCRIPT_ID, youtubeScript } from '../shared/youtube.ts';
 
 const BADGE_BACKGROUND = '#b71c1c';
 const BADGE_TEXT = '#ffffff';
@@ -95,8 +96,42 @@ async function reconcileAction(settings: Settings): Promise<void> {
   await chrome.action.setIcon({ path: iconPaths(settings.enabled ? 'icon' : 'icon-off') });
 }
 
+function sameScript(
+  a: chrome.scripting.RegisteredContentScript,
+  b: chrome.scripting.RegisteredContentScript,
+): boolean {
+  // Порядок шаблонов не важен: Chrome возвращает их отсортированными.
+  const set = (value: readonly string[] | undefined): string =>
+    JSON.stringify([...(value ?? [])].sort());
+  const list = (value: readonly string[] | undefined): string => JSON.stringify(value ?? []);
+  return (
+    list(a.js) === list(b.js) &&
+    set(a.matches) === set(b.matches) &&
+    set(a.excludeMatches) === set(b.excludeMatches) &&
+    a.runAt === b.runAt &&
+    !!a.allFrames === !!b.allFrames &&
+    (a.world ?? 'ISOLATED') === (b.world ?? 'ISOLATED')
+  );
+}
+
+/** Скрипт для рекламы в плеере YouTube: зарегистрирован, только когда он нужен. */
+async function reconcileYoutube(settings: Settings): Promise<void> {
+  const desired = youtubeScript(settings);
+  const [current] = await chrome.scripting.getRegisteredContentScripts({
+    ids: [YOUTUBE_SCRIPT_ID],
+  });
+  if (!desired) {
+    if (current) await chrome.scripting.unregisterContentScripts({ ids: [YOUTUBE_SCRIPT_ID] });
+  } else if (!current) {
+    await chrome.scripting.registerContentScripts([desired]);
+  } else if (!sameScript(current, desired)) {
+    await chrome.scripting.updateContentScripts([desired]);
+  }
+}
+
 export async function reconcile(settings: Settings): Promise<void> {
   await reconcileRulesets(settings);
   await reconcileAllowlist(settings);
+  await reconcileYoutube(settings);
   await reconcileAction(settings);
 }

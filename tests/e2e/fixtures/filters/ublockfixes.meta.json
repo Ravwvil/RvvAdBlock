@@ -1,0 +1,11 @@
+{
+  "id": "ublockfixes",
+  "title": "uBlock filters – Quick fixes (e2e)",
+  "sourceUrl": "http://fixtures.localhost/ublockfixes.txt",
+  "downloadedAt": "2026-01-01T00:00:00.000Z",
+  "version": "e2e-1",
+  "lastModified": "01 Jan 2026 00:00 UTC",
+  "sha256": "686a91e830dbe5659ae769f1d959f9e9da0e52217681551cc24297b78dd8f7c7",
+  "bytes": 323,
+  "license": "GPL-3.0-only"
+}

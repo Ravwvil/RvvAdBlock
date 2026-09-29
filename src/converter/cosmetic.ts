@@ -17,12 +17,16 @@ export interface CosmeticFilter {
 // Левая часть — список доменов (без символов, характерных для сетевых фильтров),
 // затем один из разделителей: ##, #@#, #?#, #@?#, #$#, #@$#, #$?#, #@$?#, #%#, #@%#, $$, $@$.
 const COSMETIC_RE = /^([^\s/|^$@"!]*?)(#@?(?:\$\?|\?|\$|%)?#|\$@?\$)(.*)$/;
+/** Разделитель косметики где угодно в строке: в сетевых фильтрах его не бывает. */
+const COSMETIC_SEPARATOR_RE = /#@?(?:\$\?|\?|\$|%)?#/;
 
 /** Возвращает null, если строка не является косметическим фильтром. */
 export function parseCosmeticFilter(line: string): CosmeticFilter | Skip | null {
   if (line.startsWith('[$')) return skip('adguard-modifier');
   const m = COSMETIC_RE.exec(line);
-  if (!m) return null;
+  // Косметика uBO с regex-доменом (/^www\.site/##…) или с путём (site.de/page/#@#…) —
+  // не сетевой фильтр, хотя слева от разделителя есть «/».
+  if (!m) return COSMETIC_SEPARATOR_RE.test(line) ? skip('cosmetic-domain-syntax') : null;
   const domainsPart = m[1] ?? '';
   const separator = m[2] ?? '';
   const selector = (m[3] ?? '').trim();

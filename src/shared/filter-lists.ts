@@ -1,6 +1,7 @@
 // Встроенные списки фильтров. Один список — один статический ruleset.
 
-export type FilterListId = 'easylist' | 'easyprivacy' | 'ruadlist';
+export type FilterListId =
+  'easylist' | 'easyprivacy' | 'ruadlist' | 'adguardru' | 'ublock' | 'ublockfixes';
 
 export interface FilterListDefinition {
   readonly id: FilterListId;
@@ -46,6 +47,39 @@ export const FILTER_LISTS: readonly FilterListDefinition[] = [
     authors: 'denis-ovs, Akuma (DemonSat), Radik245, Lain_13, dimisa',
     license: 'CC-BY-3.0',
     licenseFiles: ['CC-BY-3.0.txt'],
+    enabledByDefault: true,
+  },
+  {
+    id: 'adguardru',
+    title: 'AdGuard Russian',
+    // Сборка списка для Chromium MV3: директивы !#if для платформ AdGuard уже вычислены,
+    // правила, невозможные в MV3 ($redirect и т. п.), убраны самим AdGuard.
+    sourceUrl: 'https://filters.adtidy.org/extension/chromium-mv3/filters/1.txt',
+    homepage: 'https://github.com/AdguardTeam/AdguardFilters',
+    authors: 'AdGuard Team, AdguardFilters contributors',
+    license: 'GPL-3.0-only',
+    licenseFiles: ['GPL-3.0.txt'],
+    enabledByDefault: true,
+  },
+  {
+    id: 'ublock',
+    title: 'uBlock filters',
+    // Файл содержит !#include (filters-general.txt и др.) — filters:update их разворачивает.
+    sourceUrl: 'https://ublockorigin.github.io/uAssets/filters/filters.txt',
+    homepage: 'https://github.com/uBlockOrigin/uAssets',
+    authors: 'Raymond Hill, uBlock Origin (uAssets) contributors',
+    license: 'GPL-3.0-only',
+    licenseFiles: ['GPL-3.0.txt'],
+    enabledByDefault: true,
+  },
+  {
+    id: 'ublockfixes',
+    title: 'uBlock filters – Quick fixes',
+    sourceUrl: 'https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt',
+    homepage: 'https://github.com/uBlockOrigin/uAssets',
+    authors: 'Raymond Hill, uBlock Origin (uAssets) contributors',
+    license: 'GPL-3.0-only',
+    licenseFiles: ['GPL-3.0.txt'],
     enabledByDefault: true,
   },
 ];

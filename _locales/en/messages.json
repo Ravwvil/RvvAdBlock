@@ -29,6 +29,10 @@
   "optionsGlobalHelp": {
     "message": "When turned off, the extension doesn't block or hide anything on any site."
   },
+  "optionsYoutubeToggle": { "message": "Remove ads from YouTube videos" },
+  "optionsYoutubeHelp": {
+    "message": "A built-in script removes ad breaks from the player data on youtube.com and in YouTube videos embedded on other sites. It only works while protection is on; to turn it off on YouTube, add youtube.com to the allowlist."
+  },
 
   "allowlistTitle": { "message": "Allowlist" },
   "allowlistHelp": {

@@ -21,6 +21,8 @@ export interface MockState {
   dynamicRules: chrome.declarativeNetRequest.Rule[];
   actionOptions: chrome.declarativeNetRequest.ExtensionActionOptions | null;
   icon: unknown;
+  /** Динамически зарегистрированные content scripts (chrome.scripting.registerContentScripts). */
+  contentScripts: chrome.scripting.RegisteredContentScript[];
 }
 
 export interface ChromeMockOptions {
@@ -35,8 +37,10 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
     dynamicRules: [],
     actionOptions: null,
     icon: null,
+    contentScripts: [],
   };
   const storageChanged = event();
+  const scriptIndex = (id: string): number => state.contentScripts.findIndex((s) => s.id === id);
 
   const chromeMock = {
     runtime: {
@@ -106,6 +110,40 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
     },
     scripting: {
       insertCSS: vi.fn((_injection: chrome.scripting.CSSInjection) => Promise.resolve()),
+      // Как в Chrome: повторный id при регистрации и неизвестный id при обновлении/удалении — ошибка.
+      getRegisteredContentScripts: vi.fn((filter?: chrome.scripting.ContentScriptFilter) =>
+        Promise.resolve(
+          structuredClone(
+            state.contentScripts.filter((s) => !filter?.ids || filter.ids.includes(s.id)),
+          ),
+        ),
+      ),
+      registerContentScripts: vi.fn((scripts: chrome.scripting.RegisteredContentScript[]) => {
+        if (scripts.some((s) => scriptIndex(s.id) >= 0)) {
+          return Promise.reject(new Error('Duplicate script ID'));
+        }
+        state.contentScripts.push(...structuredClone(scripts));
+        return Promise.resolve();
+      }),
+      updateContentScripts: vi.fn((scripts: chrome.scripting.RegisteredContentScript[]) => {
+        if (scripts.some((s) => scriptIndex(s.id) < 0)) {
+          return Promise.reject(new Error('Nonexistent script ID'));
+        }
+        for (const script of scripts) {
+          const index = scriptIndex(script.id);
+          state.contentScripts[index] = { ...state.contentScripts[index]!, ...script };
+        }
+        return Promise.resolve();
+      }),
+      unregisterContentScripts: vi.fn((filter?: chrome.scripting.ContentScriptFilter) => {
+        if (filter?.ids?.some((id) => scriptIndex(id) < 0)) {
+          return Promise.reject(new Error('Nonexistent script ID'));
+        }
+        state.contentScripts = state.contentScripts.filter(
+          (s) => filter?.ids && !filter.ids.includes(s.id),
+        );
+        return Promise.resolve();
+      }),
     },
     action: {
       setBadgeBackgroundColor: vi.fn(() => Promise.resolve()),

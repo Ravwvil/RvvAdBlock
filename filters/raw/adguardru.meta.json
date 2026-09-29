@@ -1,0 +1,11 @@
+{
+  "id": "adguardru",
+  "title": "AdGuard Russian",
+  "sourceUrl": "https://filters.adtidy.org/extension/chromium-mv3/filters/1.txt",
+  "downloadedAt": "2026-09-29T18:35:33.154Z",
+  "version": "2.1.8.84",
+  "lastModified": "2026-09-29T15:05:48+00:00",
+  "sha256": "5719a0b13b56b29e36f79cb27821c59a2ebc660fb706f1e1ebe974c536ffa973",
+  "bytes": 929202,
+  "license": "GPL-3.0-only"
+}

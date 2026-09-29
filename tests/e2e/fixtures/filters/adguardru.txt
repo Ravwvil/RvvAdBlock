@@ -1,0 +1,6 @@
+! Checksum: e2e
+! Title: E2E AdGuard Russian fixture
+! Version: e2e-1
+! TimeUpdated: 2026-01-01T00:00:00+00:00
+! Заголовок как у AdGuard: без [Adblock Plus 2.0], начинается с «! Checksum».
+||adguard.localhost^$script

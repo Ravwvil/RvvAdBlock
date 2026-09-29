@@ -170,6 +170,8 @@ function parseOptions(text: string): ParsedOptions | Skip {
       (negated ? options.notTypes : options.types).add(type);
       continue;
     }
+    // «$_», «$___» — пустой модификатор AdGuard/uBO для читаемости, ничего не значит.
+    if (/^_+$/.test(name)) continue;
     switch (name) {
       case 'document':
       case 'doc':
@@ -208,6 +210,7 @@ function parseOptions(text: string): ParsedOptions | Skip {
         options.generichide = true;
         break;
       case 'popup':
+      case 'popunder':
         return skip('popup');
       case 'badfilter':
         return skip('badfilter');

@@ -1,0 +1,11 @@
+{
+  "id": "ublockfixes",
+  "title": "uBlock filters – Quick fixes",
+  "sourceUrl": "https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt",
+  "downloadedAt": "2026-09-29T18:34:25.429Z",
+  "version": null,
+  "lastModified": "Tue, 29 Sep 2026 15:40:47 +0000",
+  "sha256": "06ba2f341c24e43aad10e6064958f9bb9f8d950ab5934b1ab4e479c96e19722d",
+  "bytes": 80319,
+  "license": "GPL-3.0-only"
+}

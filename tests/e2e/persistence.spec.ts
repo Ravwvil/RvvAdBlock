@@ -1,3 +1,4 @@
+import { FILTER_LIST_IDS } from '../../src/shared/filter-lists.ts';
 import {
   DIST_E2E,
   displayOf,
@@ -44,7 +45,7 @@ test.describe('сохранение состояния', () => {
       allowlist: ['site.localhost'],
       rulesets: { easylist: true, easyprivacy: false, ruadlist: true },
     });
-    expect(state.rulesets).toEqual(['easylist', 'ruadlist']);
+    expect(state.rulesets).toEqual(FILTER_LIST_IDS.filter((id) => id !== 'easyprivacy').sort());
     expect(state.dynamic).toHaveLength(1);
   });
 

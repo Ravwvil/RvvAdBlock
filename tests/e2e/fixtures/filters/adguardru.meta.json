@@ -1,0 +1,11 @@
+{
+  "id": "adguardru",
+  "title": "AdGuard Russian (e2e)",
+  "sourceUrl": "http://fixtures.localhost/adguardru.txt",
+  "downloadedAt": "2026-01-01T00:00:00.000Z",
+  "version": "e2e-1",
+  "lastModified": "2026-01-01T00:00:00+00:00",
+  "sha256": "e2faec4c231b4aa97835acd938b39294bbb64d1532ef3234b370a52cd335723d",
+  "bytes": 246,
+  "license": "GPL-3.0-only"
+}

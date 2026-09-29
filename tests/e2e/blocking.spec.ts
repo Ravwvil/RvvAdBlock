@@ -7,7 +7,8 @@ test.describe('сетевая блокировка', () => {
   }) => {
     const page = await openTestPage(extension.context, server);
 
-    // Блокируются: $third-party, путь, EasyPrivacy, regex, IDN-домен, реклама во фрейме.
+    // Блокируются: $third-party, путь, EasyPrivacy, regex, IDN-домен, реклама во фрейме,
+    // правила AdGuard Russian, uBlock filters (из развёрнутого !#include) и Quick fixes (из !#if).
     const blocked: [string, string][] = [
       ['ads.localhost', '/ad.js'],
       ['cdn.localhost', '/img/banner-ad.png'],
@@ -15,13 +16,18 @@ test.describe('сетевая блокировка', () => {
       ['cdn.localhost', '/regex-ad-123.js'],
       ['xn--80aanufhx.localhost', '/idn.js'],
       ['ads.localhost', '/frame-ad.js'],
+      ['adguard.localhost', '/ad.js'],
+      ['ublock.localhost', '/ad.js'],
+      ['fixes.localhost', '/ad.js'],
     ];
-    // Проходят: сама страница, фрейм, обычный скрипт и исключение @@ из списка.
+    // Проходят: сама страница, фрейм, обычный скрипт, исключение @@ из списка и правило
+    // из ветви !#else (для других платформ).
     const allowed: [string, string][] = [
       ['site.localhost', '/page.html'],
       ['frame.localhost', '/frame.html'],
       ['cdn.localhost', '/ok.js'],
       ['ads.localhost', '/allowed-by-list.js'],
+      ['other-platform.localhost', '/ok.js'],
     ];
     for (const [host, path] of blocked) {
       expect(server.requested(host, path), `${host}${path} должен быть заблокирован`).toBe(false);
@@ -30,7 +36,11 @@ test.describe('сетевая блокировка', () => {
       expect(server.requested(host, path), `${host}${path} не должен блокироваться`).toBe(true);
     }
     const loaded = await page.evaluate(() => (self as { __loaded?: string[] }).__loaded ?? []);
-    expect(loaded.sort()).toEqual(['ads.localhost/allowed-by-list.js', 'cdn.localhost/ok.js']);
+    expect(loaded.sort()).toEqual([
+      'ads.localhost/allowed-by-list.js',
+      'cdn.localhost/ok.js',
+      'other-platform.localhost/ok.js',
+    ]);
   });
 
   test('$third-party не блокирует тот же домен как first-party', async ({ extension, server }) => {

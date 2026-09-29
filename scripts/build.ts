@@ -20,6 +20,7 @@ import {
   type RulesetResource,
 } from './lib/manifest.ts';
 import { ROOT, SRC_DIR } from './lib/paths.ts';
+import { YOUTUBE_SCRIPT_FILE } from '../src/shared/youtube.ts';
 
 const { values } = parseArgs({
   options: {
@@ -37,9 +38,19 @@ const outDir = join(ROOT, values.out ?? (profile === 'e2e' ? 'dist-e2e' : 'dist'
 const ENTRIES: readonly { src: string; out: string; format: 'esm' | 'iife' }[] = [
   { src: 'background/index.ts', out: 'background.js', format: 'esm' },
   { src: 'content/content.ts', out: 'content.js', format: 'iife' },
+  // Имя файла совпадает с YOUTUBE_SCRIPT_FILE (src/shared/youtube.ts).
+  { src: 'youtube/main.ts', out: 'youtube.js', format: 'iife' },
   { src: 'popup/popup.ts', out: 'popup/popup.js', format: 'esm' },
   { src: 'options/options.ts', out: 'options/options.js', format: 'esm' },
 ];
+
+/**
+ * Константы, известные на этапе сборки. Профиль e2e добавляет хост локальной тестовой страницы
+ * к доменам YouTube, чтобы проверять скрипт без реального сайта.
+ */
+const DEFINE: Record<string, string> = {
+  RVV_E2E_YOUTUBE_DOMAINS: profile === 'e2e' ? JSON.stringify(['youtube.localhost']) : 'undefined',
+};
 
 /** Расширения статических файлов из src/, которые копируются как есть. */
 const STATIC_EXT = new Set(['.html', '.css', '.png']);
@@ -61,6 +72,7 @@ async function bundle(): Promise<void> {
       platform: 'browser',
       target: 'chrome120',
       charset: 'utf8',
+      define: DEFINE,
       // Без минификации: код в Chrome Web Store должен быть читаемым для проверки.
       minify: false,
       sourcemap: false,
@@ -91,7 +103,9 @@ function writeManifest(rulesets: readonly RulesetResource[]): Manifest {
 }
 
 function verify(manifest: Manifest): void {
-  const missing = referencedFiles(manifest).filter((f) => !existsSync(join(outDir, f)));
+  // Скрипт YouTube регистрируется из кода, а не манифестом, поэтому проверяем его отдельно.
+  const files = [...referencedFiles(manifest), YOUTUBE_SCRIPT_FILE];
+  const missing = files.filter((f) => !existsSync(join(outDir, f)));
   if (missing.length > 0) {
     throw new Error(`В сборке нет файлов, на которые ссылается манифест: ${missing.join(', ')}`);
   }

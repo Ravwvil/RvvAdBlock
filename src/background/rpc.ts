@@ -37,6 +37,7 @@ function isUiRequest(message: unknown): message is UiRequest {
     case 'getSettings':
       return true;
     case 'setEnabled':
+    case 'setYoutubeAds':
       return typeof m.enabled === 'boolean';
     case 'allowSite':
     case 'disallowSite':
@@ -79,6 +80,8 @@ function applyRequest(settings: Settings, request: UiRequest): Settings {
       };
     case 'setRulesetEnabled':
       return { ...settings, rulesets: { ...settings.rulesets, [request.id]: request.enabled } };
+    case 'setYoutubeAds':
+      return { ...settings, youtubeAds: request.enabled };
   }
 }
 

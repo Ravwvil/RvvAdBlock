@@ -67,7 +67,13 @@ async function getOnce(url: URL): Promise<{ status: number; location?: string; b
   const proxy = proxyFor(url);
   const options: RequestOptions = {
     method: 'GET',
-    headers: { 'user-agent': 'rvv-adblock-build (filters:update)', accept: 'text/plain,*/*' },
+    headers: {
+      // Явно: с собственным createConnection Node пишет в Host порт 80 («filters.adtidy.org:80»),
+      // а CDN AdGuard на такой запрос отвечает 404.
+      host: url.host,
+      'user-agent': 'rvv-adblock-build (filters:update)',
+      accept: 'text/plain,*/*',
+    },
     timeout: TIMEOUT_MS,
   };
   if (proxy) {

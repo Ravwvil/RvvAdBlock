@@ -2,7 +2,7 @@
 
 export const SKIP_REASONS = {
   // Сетевые фильтры
-  popup: '$popup: блокировка всплывающих окон невозможна в DNR',
+  popup: '$popup / $popunder: блокировка всплывающих окон невозможна в DNR',
   'unsupported-option': 'модификатор не поддерживается DNR или вне рамок проекта',
   'unknown-option': 'неизвестный модификатор',
   badfilter: '$badfilter не поддерживается',
@@ -23,6 +23,7 @@ export const SKIP_REASONS = {
   procedural: 'процедурный косметический фильтр (вне рамок проекта)',
   'html-filter': 'HTML-фильтрация ($$, ##^) не поддерживается',
   'adguard-modifier': 'модификаторы AdGuard [$…] не поддерживаются',
+  'cosmetic-domain-syntax': 'косметика с regex- или путём вместо домена (синтаксис uBO)',
   'invalid-selector': 'некорректный CSS-селектор',
   'unsupported-pseudo': 'нестандартный псевдокласс или псевдоэлемент',
   'css-injection': 'внедрение стилей «selector { … }», а не скрытие (вне рамок проекта)',
