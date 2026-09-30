@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FILTER_LIST_IDS, type FilterListId } from '../../../src/shared/filter-lists.ts';
+import { NO_ROOM_KEY } from '../../../src/shared/rulesets-status.ts';
 import { defaultSettings, type Settings } from '../../../src/shared/settings.ts';
 import { YOUTUBE_SCRIPT_ID } from '../../../src/shared/youtube.ts';
 import { installChromeMock, type ChromeMock } from '../helpers/chrome-mock.ts';
@@ -54,6 +55,41 @@ describe('reconcile: rulesets', () => {
   it('включает счётчик на значке, когда защита включена', async () => {
     await reconcile(settings());
     expect(mock.state.actionOptions).toEqual({ displayActionCountAsBadgeText: true });
+  });
+});
+
+describe('reconcile: общий лимит правил Chrome', () => {
+  // Места на 10 правил: easylist (4) + easyprivacy (4) + ruadlist (1) + adguardru (1) = 10,
+  // а для ublock (3) уже нет — он пропускается, следующие помещаются.
+  const counts = Object.fromEntries(FILTER_LIST_IDS.map((id) => [id, 0]));
+  Object.assign(counts, { easylist: 4, easyprivacy: 4, ruadlist: 1, adguardru: 1, ublock: 3 });
+
+  beforeEach(async () => {
+    mock = await installChromeMock({
+      enabledRulesets: ['easylist'],
+      staticRules: { counts, limit: 10 },
+    });
+    ({ reconcile } = await import('../../../src/background/reconcile.ts'));
+  });
+
+  it('включает списки по порядку приоритета, не поместившиеся запоминает', async () => {
+    await reconcile(settings());
+    expect(mock.state.enabledRulesets.sort()).toEqual(allExcept('ublock'));
+    expect(mock.state.storage[NO_ROOM_KEY]).toEqual(['ublock']);
+  });
+
+  it('статус снимается, когда место появилось (список выключен в настройках)', async () => {
+    await reconcile(settings());
+    await reconcile(settings({ rulesets: rulesetsWithout('easyprivacy') }));
+    expect(mock.state.enabledRulesets.sort()).toEqual(allExcept('easyprivacy'));
+    expect(mock.state.storage[NO_ROOM_KEY]).toEqual([]);
+  });
+
+  it('при глобальном выключении статус пуст', async () => {
+    await reconcile(settings());
+    await reconcile(settings({ enabled: false }));
+    expect(mock.state.enabledRulesets).toEqual([]);
+    expect(mock.state.storage[NO_ROOM_KEY]).toEqual([]);
   });
 });
 

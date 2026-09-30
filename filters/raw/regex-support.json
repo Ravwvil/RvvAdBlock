@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-09-30T16:07:07.280Z",
+  "checkedAt": "2026-09-30T20:46:31.883Z",
   "browser": "Chromium 153.0.0.0",
   "results": {
     "ci:(?:com|net)\\/[0-9a-f]{12}\\.js$": {
@@ -58,10 +58,25 @@
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
+    "ci:.*": {
+      "supported": true
+    },
+    "ci:/aka-cdn-ns.adtechus.com/images": {
+      "supported": true
+    },
+    "ci:1688porn.tv\\/.*[-\\/]\\d+x\\d+.*\\.gif": {
+      "supported": true
+    },
     "ci::\\/\\/20\\d\\d\\d\\d\\d\\d\\..*\\.html": {
       "supported": true
     },
+    "ci::\\/\\/[A-Za-z0-9]+.ru\\/[A-Za-z0-9]{20,25}.js": {
+      "supported": true
+    },
     "ci::\\/\\/[^\\s]+(.club|.com|.online|.ru)\\/": {
+      "supported": true
+    },
+    "ci::\\/\\/fmovies.[a-z]+\\/[A-Za-z0-9]+$": {
       "supported": true
     },
     "ci::\\/\\/maxpark.com\\/.+\\/\\d+\\/": {
@@ -70,10 +85,35 @@
     "ci::\\/\\/newsland.com\\/.+\\/\\d+\\/": {
       "supported": true
     },
+    "ci::\\/\\/rkn.gov.ru\\/[a-g0-9]{30,}.gif": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:[0-9][0-9][0-9][0-9][0-9]": {
+      "supported": true
+    },
+    "ci:[_-].*\\.(jpg|jpeg|png|webp)": {
+      "supported": true
+    },
+    "ci:[a-z0-9]{32,}.js": {
+      "supported": true
+    },
+    "ci:[a-z0-9]{8,}.[a-z]{3,}": {
+      "supported": true
+    },
     "ci:[a-zA-Z0-9]{35,}": {
       "supported": true
     },
     "ci:[a-z]*.world\\/\\d+\\.js": {
+      "supported": true
+    },
+    "ci:[a-z]{12,}\\.com\\/": {
+      "supported": true
+    },
+    "ci:\\.[a-z][a-z][a-z]\\/$": {
+      "supported": true
+    },
+    "ci:\\.[a-z]{2,6}\\/[0-9A-Za-z]{5,8}\\.js$": {
       "supported": true
     },
     "ci:\\.[a-z]{3,5}\\/[0-9a-z]{8,12}\\/[0-9a-z]{8,12}\\.js$": {
@@ -82,13 +122,23 @@
     "ci:\\.com\\/(full)?ad[0-9a-z]+\\.(?:gif|jpg)$": {
       "supported": true
     },
+    "ci:\\.com\\/[-_0-9a-zA-Z]{4,}\\/[-\\/_0-9a-zA-Z]{25,}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
     "ci:\\.com\\/[0-9a-z]{12,}\\/[0-9a-z]{12,}\\.js$": {
+      "supported": true
+    },
+    "ci:\\.com\\/[A-Za-z]{3}\\.png$": {
       "supported": true
     },
     "ci:\\.com\\/[A-Za-z]{9,}\\/[A-Za-z]{9,}\\.js$": {
       "supported": true
     },
     "ci:\\.com\\/[_0-9a-zA-Z]+\\.jpg$": {
+      "supported": true
+    },
+    "ci:\\.com\\/[a-zA-Z]{10}\\.js$": {
       "supported": true
     },
     "ci:\\.com\\/\\d+/[0-9a-z]+\\.js$": {
@@ -120,14 +170,23 @@
     "ci:\\.s\\/src\\/[a-z0-9]*.js": {
       "supported": true
     },
+    "ci:\\.tv\\/[0-9a-z]{12}\\.js$": {
+      "supported": true
+    },
     "ci:\\/((referral-|adimage-temp-)[0-9]{19}\\.(gif|png))|(\\/imageproxy\\.php\\?.*\\/[a-z0-9]{8,12}\\.(gif|jpg))": {
       "supported": false,
       "reason": "memoryLimitExceeded"
+    },
+    "ci:\\/(Zen-Technologies|solar-group)\\.gif": {
+      "supported": true
     },
     "ci:\\/(Zodiak_horiz|banner_SV-okna|pravo_by)\\.(jpg|gif)": {
       "supported": true
     },
     "ci:\\/(banner.*|d[0-9]-[0-9]|perepis-czvetnaya)\\.jpg": {
+      "supported": true
+    },
+    "ci:\\/(banner_|prodamy|negotiaition).*\\.(jpg|png|gif)": {
       "supported": true
     },
     "ci:\\/(fribet-winline-banner|akcia-winline)\\.(gif|jpg)": {
@@ -136,16 +195,29 @@
     "ci:\\/(pioneer_branding_|Raundap_).*\\.(jpg|gif)": {
       "supported": true
     },
+    "ci:\\/(public|resources|static|assets)\\/([a-f0-9]){28,31}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
     "ci:\\/728(|mkd)\\.gif": {
       "supported": true
     },
     "ci:\\/?h=[a-f0-9]{32}&z=\\d+$": {
       "supported": true
     },
+    "ci:\\/[0-9][0-9][0-9][0-9][0-9]$": {
+      "supported": true
+    },
+    "ci:\\/[0-9][0-9][0-9][0-9][0-9][0-9]$": {
+      "supported": true
+    },
     "ci:\\/[0-9a-f]{32}\\.js": {
       "supported": true
     },
     "ci:\\/[0-9a-f]{32}\\/invoke\\.js": {
+      "supported": true
+    },
+    "ci:\\/[0-9a-z]{5,9}\\.js(\\?[a-z]{3})?$": {
       "supported": true
     },
     "ci:\\/[0-9a-z]{8,10}\\?shu=[0-9a-z]{150,}": {
@@ -155,8 +227,15 @@
     "ci:\\/[A-Za-z0-9-.]+\\/[A-Za-z0-9_-]{2,4}.js$": {
       "supported": true
     },
+    "ci:\\/[a-f0-9]{32}\\.js(?:$|\\?)": {
+      "supported": true
+    },
     "ci:\\/[a-z0-9]{28,32}\\/.*\\w$": {
       "supported": true
+    },
+    "ci:\\/[a-zA-Z0-9-]{0,9}(?:clobew|-host-|alex|privalps|wcor|waitj|host3|avahosting|servhost|azlogo|luxhst)[a-zA-Z0-9-]{0,9}\\.[a-z]{3}": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
     },
     "ci:\\/[a-z]{1,3}\\?zoneId\\=\\d{7}\\-\\d{7}$": {
       "supported": true
@@ -171,6 +250,9 @@
       "supported": true
     },
     "ci:\\/\\d{3}$": {
+      "supported": true
+    },
+    "ci:\\/\\d{5}$": {
       "supported": true
     },
     "ci:\\/_static\\/[a-z0-9]{12}\\.js\\?nonce=\\d+$/$script,1p,match-case,ipaddress=/^1(72\\.104|39\\.162)\\.\\d{3}\\.\\d{2,3}$": {
@@ -195,6 +277,12 @@
     "ci:\\/js\\/[a-z]j\\.js$": {
       "supported": true
     },
+    "ci:\\/js\\/[a-z]{3}\\d\\.js$": {
+      "supported": true
+    },
+    "ci:\\/js\\/[djpf]{2}(ad)?.*a\\d{2}\\.js": {
+      "supported": true
+    },
     "ci:\\/js\\/\\d+\\/\\d+\\?r=": {
       "supported": true
     },
@@ -204,6 +292,15 @@
     "ci:\\/js\\/\\d{2,3}eka\\d{2,3}\\.js$": {
       "supported": true
     },
+    "ci:\\/js\\/_[a-zA-Z]{17}\\.js$": {
+      "supported": true
+    },
+    "ci:\\/scripts\\/[a-z][a-z]\\.js$": {
+      "supported": true
+    },
+    "ci:\\/slade[0-9]?\\.js": {
+      "supported": true
+    },
     "ci:\\/static\\/[0-9a-z]+/[0-9a-z]+\\.js$": {
       "supported": true
     },
@@ -211,6 +308,9 @@
       "supported": true
     },
     "ci:\\/uploads\\/.*\\/(bananza|playcash|adcombo|igaming)": {
+      "supported": true
+    },
+    "ci:\\/wp-content\\/uploads\\/.*(trustbadge[0-9]?writingtool|animatedpoof).*\\.(png|gif)": {
       "supported": true
     },
     "ci:\\/z-[a-z0-9]{7,10}(\\.js)?$": {
@@ -223,10 +323,38 @@
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
+    "ci:^(a|c)\\.[0-9a-f]{56}\\.com$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
     "ci:^(http|https):\\/\\/(bigfangroup.org)\\/js\\/[a-z0-9_]*\\.js$": {
       "supported": true
     },
+    "ci:^139\\.45\\.197\\.2(4[0-9]|5[0-4])": {
+      "supported": true
+    },
+    "ci:^139\\.45\\.19[5-7]\\.\\d{1,3}": {
+      "supported": true
+    },
+    "ci:^188\\.42\\.84\\.\\d{1,3}": {
+      "supported": true
+    },
     "ci:^2.59.219.121": {
+      "supported": true
+    },
+    "ci:^23\\.109\\.170\\.(18[7-9]|19[0-2])$": {
+      "supported": true
+    },
+    "ci:^23\\.109\\.73\\.\\d{3}": {
+      "supported": true
+    },
+    "ci:^88\\.208\\.22\\.[1234]$": {
+      "supported": true
+    },
+    "ci:^94\\.242\\.247\\.(2[0-9]|3[0-2])": {
+      "supported": true
+    },
+    "ci:^anon1.gt\\d{6}.com$": {
       "supported": true
     },
     "ci:^http(s?):\\/\\/([A-Za-z0-9-.]+\\/){5,}[A-Za-z0-9_-]+$": {
@@ -261,10 +389,31 @@
     "ci:^https:\\/\\/([a-z]+\\.)?sythe\\.org\\/[\\w\\W]{30,}": {
       "supported": true
     },
+    "ci:^https:\\/\\/(a|c)\\.[0-9a-f]{56}\\.com$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:^https:\\/\\/3dzip\\.[a-z]+\\/wp-content\\/uploads\\/[a-f][a-f][a-f][a-f][a-f][a-f]\\/[a-f][a-f][a-f][a-f][a-f][a-f]\\.js\\?ver=": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/[0-9a-f]{10}\\.[0-9a-f]{10}\\.com\\/[0-9a-f]{32}\\.js$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:^https:\\/\\/[0-9a-f]{10}\\.[0-9a-f]{10}\\.com\\/[a-f0-9]+\\/\\d+\\?version_name=\\w&domain=": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/[0-9a-z-]{5,15}\\.(?:com|net|tv|xyz)\\/(?:40[01]|50?0?)\\/\\d{6,8}\\??\\S*$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
     "ci:^https:\\/\\/[0-9a-z]*\\.?[0-9a-z]+\\.cfd\\/[a-z][0-9A-Za-z]{10,22}\\/(\\d{6}|[A-Za-z]{5})$": {
       "supported": true
     },
     "ci:^https:\\/\\/[0-9a-z]*\\.?[0-9a-z]+\\.rest\\/[a-z][0-9A-Za-z]{10,22}\\/(\\d{6}|[A-Za-z]{5})$": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/[0-9a-z]{5,}\\.[a-z]{2,3}\\/z-[5-9]\\d{6}$": {
       "supported": true
     },
     "ci:^https:\\/\\/[a-z-]+\\.cdn-[a-z]\\.net\\/$": {
@@ -274,6 +423,9 @@
       "supported": true
     },
     "ci:^https:\\/\\/[a-z]+\\.[a-z]+\\.com\\/api-integration\\/[a-z]+\\?[a-z]+=[a-z-0-9][a-z-0-9][a-z-0-9][a-z-0-9][a-z-0-9][a-z-0-9][a-z-0-9][a-z-0-9]-": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/[a-z][a-z][a-z]+\\.[a-z][a-z]+\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]$": {
       "supported": true
     },
     "ci:^https:\\/\\/[a-z]\\.pussyspace\\.(com|net)\\/(yip?|xvs)\\/videos\\/20\\d{4}\\/\\d{2}\\/\\d+\\/(original|thumbs_\\d{2})\\/\\d{0,2}(\\(m=e[0-9A-Za-z]+(aaaa)?\\)\\(mh=[-_0-9A-Za-z]+\\))?\\d{0,2}\\.jpg$": {
@@ -294,8 +446,22 @@
     "ci:^https:\\/\\/[a-z]\\.pussyspace\\.(com|net)\\/xv7\\/[0-9a-f]+-([0-9a-f]+-){3}[0-9a-f]{12}\\/\\d\\/xv_\\d{1,2}_t\\.jpg$": {
       "supported": true
     },
+    "ci:^https:\\/\\/[a-z]{10}\\.com": {
+      "supported": true
+    },
     "ci:^https:\\/\\/[a-z]{32,}\\.pages\\.dev\\/[a-z]{32,}\\.js\\b": {
       "supported": true
+    },
+    "ci:^https:\\/\\/[a-z]{6,13}\\.(cloud|xyz)\\/[A-Za-z0-9_-]{48}[A-Z]{3}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:^https:\\/\\/[a-z]{8,15}\\.(?:(com|net)\\/(?:\\d{1,3}\\/)?tag\\.min\\.js$)": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/[a-z]{8,16}\\.(?:club|fun|hair|info|work|xyz)\\/[0-9a-zA-Z%]{170,400}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
     },
     "ci:^https:\\/\\/[a-z]{8}\\.xyz\\/main\\.js$": {
       "supported": true
@@ -303,12 +469,25 @@
     "ci:^https:\\/\\/ads\\.host-cdn\\.net\\/\\w+\\.js\\?\\w+$": {
       "supported": true
     },
+    "ci:^https:\\/\\/anon1.gt\\d{6}.com": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/audiocircuit\\.dk\\/wp-content\\/plugins\\/[a-z][a-z][a-z][a-z][a-z][a-z][a-z]([a-z][a-z])?\\/[a-z][a-z][a-z][a-z][a-z][a-z][a-z]([a-z][a-z])?\\.js\\?ver=": {
+      "supported": true
+    },
     "ci:^https:\\/\\/bbs\\.[a-z0-9-]+\\.[cd][eo][ms]i?\\/[a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9]$": {
       "supported": true
+    },
+    "ci:^https:\\/\\/cdn\\.jsdelivr\\.net\\/npm\\/([a-z]|-|_){4,22}@latest\\/dist\\/script\\.min\\.js$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
     },
     "ci:^https:\\/\\/cdn\\.jsdelivr\\.net\\/npm\\/[-a-z_]{4,22}@latest\\/dist\\/script\\.min\\.js$": {
       "supported": false,
       "reason": "memoryLimitExceeded"
+    },
+    "ci:^https:\\/\\/devuploads\\.com\\/[a-z]+\\/[a-z0-9]{24}\\/[^\\/]+\\.(js|gif)$": {
+      "supported": true
     },
     "ci:^https:\\/\\/distrowatch\\.com\\/images\\/[a-z]+\\/[a-z]+$": {
       "supported": true
@@ -316,10 +495,25 @@
     "ci:^https:\\/\\/engine\\.[a-z]+\\.[a-z]+\\/\\?[0-9]+$": {
       "supported": true
     },
+    "ci:^https:\\/\\/engine\\.[a-z]+\\.com\\/\\?[0-9]+$": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/engine\\.[a-z]+\\.live\\/\\?[0-9]+$": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/grabify\\.org\\/[A-Z0-9]+$": {
+      "supported": true
+    },
     "ci:^https:\\/\\/hunterscomics\\.com\\/wp-content\\/themes(\\/[a-f]{6}){2}\\.js\\?ver=": {
       "supported": true
     },
+    "ci:^https:\\/\\/korea\\.epsilonsoft\\.to/[a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9].js$": {
+      "supported": true
+    },
     "ci:^https:\\/\\/mewcdn\\.online\\/[a-f0-9]{32}\\.js\\?": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/mudah\\.my\\/[a-zA-Z0-9]{16}\\/[a-zA-Z0-9]{16}\\?apiKey=": {
       "supported": true
     },
     "ci:^https:\\/\\/nekostream\\.site\\/[a-f0-9]{32}\\.js(?:$|\\?)": {
@@ -328,10 +522,19 @@
     "ci:^https:\\/\\/netembed\\.xyz\\/[a-f0-9]{32}\\.js\\b": {
       "supported": true
     },
+    "ci:^https:\\/\\/rayinfosports\\.com\\/wp-content\\/uploads\\/[a-z]{8}\\.js\\?ver=": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/robota\\.ua\\/[a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9]\\/$": {
+      "supported": true
+    },
     "ci:^https:\\/\\/smallencode\\.me\\/[a-zA-Z0-9]+\\/[0-9]+\\.js$": {
       "supported": true
     },
     "ci:^https:\\/\\/souq-design\\.com\\/wp-content\\/uploads(?:\\/[a-f]{6}){2}.js\\?ver=": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/strumyk\\.net\\/assets\\/[0-9]+.js$": {
       "supported": true
     },
     "ci:^https:\\/\\/supervideo\\.cc/[0-9]+\\.js\\b": {
@@ -349,7 +552,19 @@
     "ci:^https:\\/\\/vveu.[a-z0-9]+\\.[a-z]+\\/.*\\/[a-z0-9]+\\.[a-z][a-z][a-z][a-z][?&]": {
       "supported": true
     },
+    "ci:^https:\\/\\/www\\.[a-z]{8,9}\\.com\\/[a-z]+\\.js$": {
+      "supported": true
+    },
     "ci:^https:\\/\\/www\\.gayxnow\\.com\\/[a-z][a-z][a-z][a-z][a-z][a-z]?\\.js$": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/www\\.lowes\\.com\\/[a-zA-Z0-9-_]+\\/[a-z]+\\/[a-zA-Z0-9-_]+\\/[a-zA-Z0-9]+\\/[a-zA-Z0-9]+\\/[a-zA-Z0-9]+\\/[a-zA-Z0-9]+$": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/www\\.natomanga\\.com\\/js\\/[a-f0-9]{32}\\.js$": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/www\\.purevpn\\.[a-z]+\\/[a-z0-9]{7}\\/$": {
       "supported": true
     },
     "ci:^https:\\/\\/www\\.pussyspace\\.(com|net)\\/upload\\/cat\\.image\\/[_3a-z]{2,}\\.jpg$": {
@@ -358,8 +573,18 @@
     "ci:^https:\\/\\/www\\.pussyspace\\.(com|net)\\/upload\\/poster_img_url\\/par\\/c3Rhci9[%0-9A-Za-z]+&size_width\\/par\\/160\\/l\\.jpg$": {
       "supported": true
     },
+    "ci:^https:\\/\\/www\\.totaljobs\\.com\\/[a-zA-Z0-9]+\\/[a-zA-Z0-9]+\\/[a-zA-Z0-9]\\/[a-zA-Z0-9]+\\/[a-zA-Z0-9]+\\/[a-zA-Z0-9]+\\/[a-zA-Z0-9]+\\/[a-zA-Z0-9]+": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/x?1337x\\.(?:eu|g3g\\.sbs|gd|to|se|unblockit\\.name|st)\\/(?:css\\/)?(?:images\\/)?[0-9a-z]+\\.(?:gif|jpe?g|png)": {
+      "supported": true
+    },
     "ci:^https:\\/\\/zefoy\\.com\\/[^\\/]+\\?": {
       "supported": true
+    },
+    "ci:^https?.*\\..*\\.ch\\/.*\\/(ad|adtech|pubblicita|adverts|ad-random|adSponsors|banner-ad|banman|native-ad|advertise|advert1|bg_ads|adengine|adspot|baseAd|coread)\\/.*\\/.*=.*&": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
     },
     "ci:^https?://([^.]+\\.)+[a-z]+\\.(?:biz|ru|space)/[a-z][/?][-a-z0-9_?&=]{5,45}$": {
       "supported": false,
@@ -372,6 +597,10 @@
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
+    "ci:^https?://yastatic\\.net\\/www\\/_\\/[^\\s]{150,}": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
     "ci:^https?:\\/\\/(?:[A-Za-z0-9-]+\\.)*[A-Za-z0-9-]+\\.ru\\/(?:[A-Za-z0-9_-]{2,12}\\/){0,5}[A-Za-z0-9_-]{2,12}\\?[A-Za-z0-9!;^%_]{50,}[A-Za-z0-9!;^%_]$": {
       "supported": false,
       "reason": "memoryLimitExceeded"
@@ -379,6 +608,22 @@
     "ci:^https?:\\/\\/(?:www\\.|[0-9a-z]{7,10}\\.)?[-0-9a-z]{5,}\\.(?:com|org)\\/\\/?(?:[0-9a-z]{2}\\/){2,3}[0-9a-f]{32}\\.js": {
       "supported": false,
       "reason": "memoryLimitExceeded"
+    },
+    "ci:^https?:\\/\\/(?:www\\.|[a-z0-9]{7,10}\\.)?[a-z0-9-]{5,}\\.(?:com|org)\\/\\/?(?:[a-z0-9]{2}\\/){2,3}[a-f0-9]{32}\\.js": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:^https?:\\/\\/(android\\.com\\.pl|biznesenter\\.pl|invezz\\.com)\\/[a-z0-9]{1,4}\\/$": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/(www\\.)?bunnylust\\.com\\/[a-z\\d]+\\.js$": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/(www\\.)?lesbianexpert\\.com\\/[a-z\\d]+\\.js$": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/(www\\.)?pornhd\\.com\\/[a-z\\d]+\\.js$": {
+      "supported": true
     },
     "ci:^https?:\\/\\/.*\\.(club|bid|biz|xyz|site|pro|info|online|icu|monster|buzz|website|biz|re|casa|top|one|space|network|live|systems|ml|world|life|co)\\/.*": {
       "supported": false,
@@ -414,6 +659,13 @@
       "supported": true
     },
     "ci:^https?:\\/\\/[0-9a-f]{50,}\\.s3\\.amazonaws\\.com\\/[0-9a-f]{10}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:^https?:\\/\\/[0-9a-z]{13,14}\\.cloudfront\\.net\\/\\?[a-z]{3,5}=\\d{6}$": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/[a-z0-9]+\\.rumormillnews\\.com\\/images\\/(make_my_day.JPG|banner3kevinremade.jpeg|banner3kevinremade.jpeg|africanfamily3.jpg|acm-homeworkshop.jpg)": {
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
@@ -456,13 +708,45 @@
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
+    "ci:^https?:\\/\\/anonymousemail\\.me\\/[\\S]{3,10}\\.js$": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/anysex\\.com\\/[a-zA-Z]{1,4}\\/[a-zA-Z]+\\.php$": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/chatgpt\\.com\\/ces\\/v1\\/[a-z]$": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/chyoa\\.com\\/[a-zA-Z\\d]{1,15}\\/[a-zA-Z\\d]{1,15}\\.js$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
     "ci:^https?:\\/\\/fdts\\.ebay-kleinanzeigen\\.de\\/[a-z0-9]{13,18}\\.js\\?": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/ftopx\\.com\\/[a-z\\d]+\\.js$": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/hentaigo\\.com\\/[a-z\\d]+\\.js$": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/imageboom\\.net\\/[a-z\\d]+\\.js$": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/m\\.anysex\\.com\\/[a-zA-Z]{1,4}\\/[a-zA-Z]+\\.php$": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/picturelol\\.com\\/[a-z\\d]+\\.(js)$": {
       "supported": true
     },
     "ci:^https?:\\/\\/pov\\.spectrum\\.net\\/[a-zA-Z0-9]{14,}\\.js": {
       "supported": true
     },
     "ci:^https?:\\/\\/s3\\.*\\.amazonaws\\.com\\/[a-f0-9]{45,}\\/[a-f,0-9]{8,10}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:^https?:\\/\\/s3\\.us-east-1\\.amazonaws\\.com\\/[0-9a-f]{50,}\\/[0-9a-f]{10}$": {
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
@@ -478,13 +762,40 @@
     "ci:^https?:\\/\\/www\\.[0-9a-z]{8,}\\.com\\/[0-9a-z]{1,4}\\.js$": {
       "supported": true
     },
+    "ci:^https?:\\/\\/www\\.[a-z]{8,14}\\.(bid|club|co|com|me|pro|info)\\/[a-z]{1,12}\\.js$": {
+      "supported": true
+    },
     "ci:^https?:\\/\\/www\\.ebay-kleinanzeigen\\.de\\/[a-z0-9]{8}\\-[0-9a-f]{4}\\-": {
       "supported": true
     },
     "ci:^https?:\\/\\/www\\.kroger\\.com\\/content\\/{20,}": {
       "supported": true
     },
+    "ci:^https?:\\/\\/xgroovy\\.com\\/[A-Za-z0-9]{16}\\/$": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/xxximage\\.org\\/[a-z\\d]+\\.js$": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/zoomgirls\\.net\\/[a-z\\d]+\\.(js)$": {
+      "supported": true
+    },
     "ci:a-detector": {
+      "supported": true
+    },
+    "ci:ancensored.com\\/js\\/[-_a-zA-Z0-9]{12,}.js": {
+      "supported": true
+    },
+    "ci:briefmenow.org\\/img\\/pa[0-9]{1}.jpg": {
+      "supported": true
+    },
+    "ci:camgirlbay.net\\/[a-z]{1,2}[1-9]{1,4}[a-z]{1,2}[1-9]{1,4}[\\s\\S]*.js": {
+      "supported": true
+    },
+    "ci:camwhores.adult\\/[a-z]{1,2}[1-9]{1,4}[a-z]{1,2}[1-9]{1,4}[\\s\\S]*.js": {
+      "supported": true
+    },
+    "ci:camwhoreshd.com\\/[a-z]{1,2}[0-9]{1,2}[a-z]{1,2}[0-9]{1,2}[\\S\\s]*.js": {
       "supported": true
     },
     "ci:clan.su\\/\\?[A-Za-z0-9]+%21.+%5E": {
@@ -496,10 +807,78 @@
     "ci:devfiles.pages.dev\\/img\\/[a-zA-Z0-9]{8,}.jpeg": {
       "supported": true
     },
+    "ci:dodgersexcartoons.com\\/images\\/\\w\\w\\/.*.gif$": {
+      "supported": true
+    },
+    "ci:doseofporn.com\\/[a-z]{0,5}[1-9]{0,5}[a-z]{0,5}[1-9][s\\S]*.js": {
+      "supported": true
+    },
+    "ci:emirates\\.com\\/([A-Za-z0-9]+\\/){4,}[A-Za-z0-9]{4,}$": {
+      "supported": true
+    },
+    "ci:fakethebitch\\.com\\/\\d?\\.php": {
+      "supported": true
+    },
+    "ci:fontyukle.net\\/js\\/\\w+.js": {
+      "supported": true
+    },
+    "ci:gaypornium.com\\/[0-9]{1,2}.gif": {
+      "supported": true
+    },
+    "ci:gaypornium.com\\/bfs[0-9]{1,2}.gif": {
+      "supported": true
+    },
+    "ci:grabify.link\\/[0-9A-Z]{6,8}$": {
+      "supported": true
+    },
+    "ci:gsmarena\\.com\\/\\d+\\.[a-z]+\\?s?Search=": {
+      "supported": true
+    },
+    "ci:hentai2w.com/[0-9a-z]*.php": {
+      "supported": true
+    },
     "ci:http:\\/\\/xhdporno\\.net\\/js\\/[a-z0-9]+\\.js": {
       "supported": true
     },
+    "ci:https?:\\/\\/(www\\.)?gsmarena\\.com\\/\\d+\\.php3$": {
+      "supported": true
+    },
+    "ci:https?:\\/\\/(www\\.)?sonixgvn\\.net\\/.{1,15}\\.js$": {
+      "supported": true
+    },
+    "ci:https?:\\/\\/magesy\\.net\\/[a-z]{1,5}_[a-zA-Z0-9]{15,35}\\.js$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
     "ci:images\\/(lave[0-9]+|ban_stat[0-9]+|mediaget_rbt)\\.(gif|png)": {
+      "supported": true
+    },
+    "ci:jdforum\\.net\\/images\\/.*(_final|green)\\.gif": {
+      "supported": true
+    },
+    "ci:jx.3aym.cn\\/[0-9]{1,6}.gif": {
+      "supported": true
+    },
+    "ci:kikar\\.co\\.il\\/a\\/\\d+\\/\\d+": {
+      "supported": true
+    },
+    "ci:lastpass.com(\\/[\\w\\d-]{2,10}){6,10}\\/[\\w]{3,5}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:m.realgfporn.com\\/[a-z]{1,13}[0-9]{1,13}[a-z]{1,13}.js": {
+      "supported": true
+    },
+    "ci:m\\.3wwd\\.com\\/(public|static)\\/\\d+\\.js": {
+      "supported": true
+    },
+    "ci:mega4upload.com\\/\\w-\\d+$": {
+      "supported": true
+    },
+    "ci:modsfire.com\\/js\\/alt\\w+.js": {
+      "supported": true
+    },
+    "ci:moozpussy.com\\/[a-z]{1,13}[0-9]{1,13}[a-z]{1,13}[\\s\\S]*.js": {
       "supported": true
     },
     "ci:my-torrent.xyz\\/images\\/(\\d|(\\w\\d)).": {
@@ -514,6 +893,12 @@
     "ci:news\\.pn\\/[a-z0-9\\.]+\\/[a-z0-9]+\\.GIF": {
       "supported": true
     },
+    "ci:newser.com\\/[a-zA-Z]{5,}\\/[a-zA-Z]{3,}\\/[a-zA-Z]{5,}.js": {
+      "supported": true
+    },
+    "ci:nilesoft.org\\/assets\\/js\\/lib\\/[a-f0-9]+$": {
+      "supported": true
+    },
     "ci:nyaa\\.land\\/static\\/[a-z0-9]{32}\\.jpg$": {
       "supported": false,
       "reason": "memoryLimitExceeded"
@@ -524,10 +909,25 @@
     "ci:pornoberloga.com\\/js\\/[a-zA-Z0-9]{6,8}.js": {
       "supported": true
     },
+    "ci:pornpictureshq\\.com\\/[A-Za-z]+\\d+\\.html": {
+      "supported": true
+    },
+    "ci:pornrabbit.com\\/[a-z0-9]{1,2}.php": {
+      "supported": true
+    },
     "ci:postsImgs": {
       "supported": true
     },
+    "ci:prixa.*\\.net\\/media\\/(Parvo|Ratop|Riddh)\\/[A-Za-z0-9-_]+.(gif|jpg)": {
+      "supported": true
+    },
+    "ci:prixa.*\\.net\\/media\\/[0-9A-Za-z-_]*.(gif|jpg)": {
+      "supported": true
+    },
     "ci:reshimvse\\.com\\/img\\/\\d+[a-z]?\\.": {
+      "supported": true
+    },
+    "ci:simply-hentai.com\\/javascripts\\/[_-a-zA-Z0-9]{5,}.js": {
       "supported": true
     },
     "ci:smart-facebook-page-like-overlay-pro": {
@@ -558,13 +958,26 @@
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
+    "ci:whisperingauroras\\.com\\/[a-z0-9]{20,32}\\.js": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
     "ci:wind10.ru\\/\\w*\\.js": {
       "supported": true
     },
     "ci:wp-content/plugins/my-popup": {
       "supported": true
     },
+    "ci:wp-content/plugins/nn-snigel-*": {
+      "supported": true
+    },
     "ci:wp-content/plugins/socialer": {
+      "supported": true
+    },
+    "ci:www.eporner.com\\/[^xhr][^comment][1-9]{0,3}[a-z]{0,3}": {
+      "supported": true
+    },
+    "ci:www\\.[a-z]{5,}\\.com\\/[A-Za-z]{2,}\\/[a-z-]{5,}[\\s\\S]*\\.js": {
       "supported": true
     },
     "ci:www\\.oka\\.fm\\/.+\\/(yuzhnyj4.gif|cel.gif|tehnoplyus.jpg|na_chb_foto_250_250.jpg|ugzemli.gif|istorii.gif|advokat.jpg|odejda-shkola.gif|russkij-svet.jpg|dveri.gif|Festival_shlyapok_2.jpg)": {
@@ -572,6 +985,9 @@
       "reason": "memoryLimitExceeded"
     },
     "ci:xxx\\/(?:[a-z]+[_-]){1,2}[a-z]+\\.(?:gif|jpg)$": {
+      "supported": true
+    },
+    "ci:zoompussy.com\\/[a-z]{1,13}[0-9]{1,13}[a-z]{1,13}[\\s\\S]*.js": {
       "supported": true
     },
     "cs:\\.[a-z]{2,6}\\/[0-9a-zA-Z]{5,8}\\.js$": {
@@ -605,7 +1021,20 @@
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
+    "cs:\\/[A-Z]{1,3}\\/[-0-9a-z]{5,}\\.com\\/\\d{1,3}\\/\\d+$": {
+      "supported": true
+    },
     "cs:\\/[a-d][-.\\/A-Z_a-z][DHWXm][-.\\/A-Z_a-z][59FVZ][-.\\/A-Z_a-z][6swyz][-.\\/A-Z_a-z][-\\/0-9A-Z_a-z][-.\\/A-Z_a-z][-\\/0-9A-Z_a-z]+": {
+      "supported": true
+    },
+    "cs:\\/[a-z0-9]{12}\\/[a-zA-Z0-9\\/\\+\\-]{97,106}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:\\/[a-z]{8}\\.js\\?st=[0-9A-Z]{6,8}$": {
+      "supported": true
+    },
+    "cs:\\/\\/([0-9a-z]+\\.){1,}[0-9a-z]+\\.[a-z]{2,}\\/[a-z]{8}\\.js\\?st=[0-9A-Z]{6,8}$": {
       "supported": true
     },
     "cs:\\/js\\/(?:[a-z]+\\/)?[a-z]+_[a-f0-9]{32}\\.js\\b": {
@@ -635,6 +1064,27 @@
     "cs:\\/z-\\d{8}\\.js$": {
       "supported": true
     },
+    "cs:^https:\\/\\/(?:[a-z]{2}\\.)?[a-z]{7,14}\\.[a-z]{3,7}\\/[fgprst][0-9A-Za-z]{10,16}\\/\\d{3,6}$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/(www\\.)?[a-z0-9-]+\\.[a-z]+(\\.[a-z]+)?\\/(?:analyticsdata|gemets|gtm[a-z]+|metrics|securegtm)\\/?$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/(www\\.)?[a-z0-9-]+\\.[a-z]+(\\.[a-z]+)?\\/[a-z0-9]{3,6}\\/\\?id=G(TM)?-[A-Z0-9]+": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/(www\\.)?[a-z0-9-]+\\.[a-z]+(\\.[a-z]+)?\\/[a-z0-9]{4,6}\\/\\?id=AW-\\d+": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/(www\\.)?[a-z0-9-]+\\.[a-z]+(\\.[a-z]+)?\\/[a-z0-9]{4,9}\\/\\?id=$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/(www\\.)?[a-z0-9-]+\\.[a-z]+(\\.[a-z]+)?\\/[a-z0-9]{4}\\/$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/(www|m)\\.coupang\\.com\\/[A-Za-z0-9_]+\\/[A-Za-z0-9_-]+\\/[A-Za-z0-9_-]+\\/[A-Za-z0-9_]+\\/[A-Za-z0-9_]+(\\/[A-Za-z0-9_-]+){0,5}$": {
+      "supported": true
+    },
     "cs:^https:\\/\\/[-0-9a-z]{5,}\\.(com|org)\\/\\d{1,2}\\/[0-9a-f]{23,}$": {
       "supported": true
     },
@@ -656,9 +1106,26 @@
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
+    "cs:^https:\\/\\/[0-9a-z-]{4,7}\\.(?:com|click|icu|net|shop)\\/js\\/responsive\\.js$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/[0-9a-z-]{5,}\\.(?:com|org)\\/\\d{1,2}\\/[0-9a-f]{32}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:^https:\\/\\/[0-9a-z-]{5,}\\.(com|org)\\/\\d{1,2}\\/[0-9a-f]{23,}$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/[0-9a-z]+\\.[0-9a-z]+\\.(cfd|rest)\\/[a-z][0-9A-Za-z]{10,23}\\/(\\d{6}|[A-Za-z]{5})$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
     "cs:^https:\\/\\/[0-9a-z]{3,15}\\.biz\\/\\?[a-z]e=[0-9a-z]{22,26}$": {
       "supported": false,
       "reason": "memoryLimitExceeded"
+    },
+    "cs:^https:\\/\\/[0-9a-z]{6,12}\\.in(?:\\/[a-z]{2,10}){1,3}$": {
+      "supported": true
     },
     "cs:^https:\\/\\/[0-9a-z]{8,}\\.[a-z0-9]{7,}\\.[a-z]{4,}\\/[0-9a-f]{32}\\/a4\\/[0-9a-f]{13}\\.js$": {
       "supported": false,
@@ -678,6 +1145,9 @@
     "cs:^https:\\/\\/[a-z0-9-]{7,}\\.[a-z]{3,6}\\/challenge\\/(?:movie|show|episode)\\/[\\/a-z0-9-]+$": {
       "supported": true
     },
+    "cs:^https:\\/\\/[a-z0-9]+\\.[a-z0-9]+\\.cfd\\/\\?[a-z]+=[a-zA-Z0-9+/=:_-]+$": {
+      "supported": true
+    },
     "cs:^https:\\/\\/[a-z0-9]{6,10}\\.[a-z]{2,3}\\/js\\d?\\/noadblocker\\.js(?:\\?v=\\d)?$": {
       "supported": true
     },
@@ -685,7 +1155,22 @@
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
+    "cs:^https:\\/\\/[a-z][0-9][0-9][0-9]\\.[a-z]+\\.com\\/script\\.js$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/[a-z][a-z][a-z]+\\.[a-z][a-z][a-z][a-z][a-z][a-z][a-z]+\\.com\\/[a-z][a-z][a-z]+\\/[a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9]\\.js$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/[a-z]{10,12}\\.com\\/[a-z\\/]{2,}\\?id=[12]\\d{6}$": {
+      "supported": true
+    },
     "cs:^https:\\/\\/[a-z]{12,20}\\.com\\/script\\/[a-zA-Z0-9]+_[a-zA-Z0-9]+\\.js$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/[a-z]{2,5}\\.[a-z]{10,14}\\.com\\/[a-zA-Z0-9]{10,16}\\/[a-zA-Z]{5,6}$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/[a-z]{2}\\.[a-z]{7,14}\\.com\\/[rt][0-9A-Za-z]{10,16}\\/[A-Za-z]{4,5}$": {
       "supported": true
     },
     "cs:^https:\\/\\/[a-z]{2}\\.[a-z]{7,14}\\.com\\/[rt][0-9A-Za-z]{10,16}\\/[A-Za-z]{4,5}(?:\\?|$)": {
@@ -694,13 +1179,29 @@
     "cs:^https:\\/\\/[a-z]{2}\\.[a-z]{7,14}\\.com\\/[rt][0-9A-Za-z]{10,16}\\/\\d{3,6}(?:\\?|$)": {
       "supported": true
     },
+    "cs:^https:\\/\\/[a-z]{2}\\.[a-z]{7,14}\\.shop\\/i[0-9A-Za-z]{10,16}\\/[A-Za-z]{4,5}": {
+      "supported": true
+    },
     "cs:^https:\\/\\/[a-z]{2}\\.[a-z]{7,14}\\.shop\\/i[0-9A-Za-z]{10,16}\\/[A-Za-z]{4,5}\\b": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/[a-z]{3,5}\\.[a-z]{10,14}\\.top\\/[a-z]{10,16}\\/[a-z]{5,6}$": {
       "supported": true
     },
     "cs:^https:\\/\\/[a-z]{3,5}\\.[a-z]{10,14}\\.top\\/[a-z]{10,16}\\/[a-z]{5,6}(?:\\?d=\\d)?$": {
       "supported": true
     },
     "cs:^https:\\/\\/[a-z]{3,}\\.[a-z]{7,}\\.com\\/[a-z]{3,}\\/[a-f0-9]{8}\\.js$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/[a-z]{6,}\\.[a-z]{12,}\\.(?:cfd|cyou)\\/[a-z0-9]{1,2}\\/[a-zA-Z0-9]{6,}\\?[a-z0-9]{2,3}=ey": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/[a-z]{7,}\\.com\\/[a-z]{3,9}\\/[A-Za-z0-9_]{15,35}\\.js$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:^https:\\/\\/[a-z]{8,12}\\.com\\/en\\/(?:[a-z]{2,10}\\/){0,2}[a-z]{2,}\\?(?:[a-z]+=[^&=?\\s]*?&)*?id=[12]\\d{6}": {
       "supported": true
     },
     "cs:^https:\\/\\/[a-z]{8,12}\\.com\\/en\\/(?:[a-z]{2,10}\\/){0,2}[a-z]{2,}\\?(?:[a-z]+=[^&=?\\s]*?&)*?id=[12]\\d{6}\\b": {
@@ -712,7 +1213,23 @@
     "cs:^https:\\/\\/acscdn\\.com\\/script\\/(?:aclib|atg|compatibility|ippg|suv4|ut)\\.js\\??(?:cb=\\d{13})?$": {
       "supported": true
     },
+    "cs:^https:\\/\\/anime\\.uniquestream\\.net\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]\\.js$": {
+      "supported": true
+    },
     "cs:^https:\\/\\/cdn77\\.pornoxo\\.com\\/pxo\\/www\\/js-v[.0-9]+\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]\\.min\\.js": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/cdn\\.jsdelivr\\.net\\/npm\\/[-a-z_]{4,22}@latest\\/dist\\/script\\.min\\.js$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:^https:\\/\\/cine\\.su\\/[a-z0-9]{16}\\.js$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/cloudorchestranova\\.com\\/embed\\/[a-f0-9]{32}\\.js\\?_=": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/cs\\d{3}\\.\\w+\\.com\\/cscript\\/\\d{3}\\/[\\w\\d]+\\.js$": {
       "supported": true
     },
     "cs:^https:\\/\\/filmizip\\.com\\/templates\\/filmizip\\/js\\/[a-z0-9]{12}\\.min\\.js\\?v=": {
@@ -725,6 +1242,12 @@
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
+    "cs:^https:\\/\\/ik\\.imagekit\\.io\\/[a-z0-9]+\\/[a-zA-Z0-9_]+\\.(jpg|png)\\?updatedAt=": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/kick\\.com\\/[0-9A-z]{16}\\/[0-9A-z]{16}\\?apiKey=": {
+      "supported": true
+    },
     "cs:^https:\\/\\/loader\\.[-0-9a-z]+\\.[a-z][a-z][a-z]?\\/loader\\.min\\.js$": {
       "supported": true
     },
@@ -732,6 +1255,16 @@
       "supported": true
     },
     "cs:^https:\\/\\/strumyk\\.net\\/assets\\/[0-9]+.js$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/vidzy\\.org\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]\\.js$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/www\\.[0-9a-z-]{6,}\\.xyz\\/script\\/[-.0-9A-Za-z]+\\.[A-Za-z-]{2,30}\\.js$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:^https:\\/\\/www\\.[a-z0-9]{8}\\.com\\/i\\/[A-Z0-9]{5}\\/[A-Z0-9]{6}\\/$": {
       "supported": true
     },
     "cs:^https:\\/\\/www\\.[a-z]{8,16}\\.com\\/(?:[A-Za-z]+\\/)*(?:[_0-9A-Za-z]{1,20}[-.])*[_0-9A-Za-z]{1,20}\\.js$": {
@@ -770,6 +1303,17 @@
     },
     "cs:^https?:\\/\\/[-a-z]{6,}\\.com\\/b[\\/A-Z_a-z]3[.A-Za-z]V[.\\/A-Z_a-z]0[.\\/A-Z_a-z]P[.A-Za-z]3[-\\/0-9A-Z_a-z]{7,}$": {
       "supported": true
+    },
+    "cs:^https?:\\/\\/[0-9a-z]*\\.?[-0-9a-z]{3,}\\.[a-z]{2,11}\\.?[a-z]{0,7}\\/(?:[0-9a-z]{6,10}\\/)?\\/?(?:article\\d{4}\\.doc)?\\?(?:cid=[0-9a-z]+&)?[ou]=[0-9a-z]{7}(?:&t=\\d+)?&[ou]=[0-9a-z]{7}": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:^https?:\\/\\/[0-9a-z]{13,14}\\.cloudfront\\.net\\/\\?[a-z]{3,5}=\\d{6,7}$": {
+      "supported": true
+    },
+    "cs:^https?:\\/\\/[a-z-]{6,}\\.(?:com?|pro|info|xyz)\\/[a-d][-\\.\\/_A-Za-z][DHWXm][-\\.\\/_A-Za-z][59FVZ][-\\.\\/_A-Za-z][6swyz][-\\.\\/_A-Za-z][-\\/_0-9a-zA-Z][-\\.\\/_A-Za-z][-\\/_0-9a-zA-Z]{22,162}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
     },
     "cs:^https?:\\/\\/[a-z0-9]{5,15}\\.(?:com|net)\\/tag\\.min\\.js$": {
       "supported": true
@@ -865,6 +1409,10 @@
     },
     "cs:demonoid\\.is\\/[a-z0-9]{24}\\.jpg$": {
       "supported": true
+    },
+    "cs:https:\\/\\/www\\.fakt\\.pl\\/[a-zA-Z0-9_]{40,200}": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
     }
   }
 }

@@ -92,6 +92,12 @@
     "placeholders": { "count": { "content": "$1", "example": "4405" } }
   },
   "listsHomepage": { "message": "List homepage" },
+  "listsNoRoom": {
+    "message": "This list's network rules are not enabled: Chrome's global rule limit, shared by all extensions, has no room left. The list's element hiding and scripts still work. Chrome will retry on the next start or settings change."
+  },
+  "listsBudgetHelp": {
+    "message": "Chrome guarantees an extension 30,000 network rules — the first lists get them. The rest are enabled from Chrome's global limit if it has room."
+  },
   "listsSaved": { "message": "Saved." },
 
   "aboutTitle": { "message": "About" },

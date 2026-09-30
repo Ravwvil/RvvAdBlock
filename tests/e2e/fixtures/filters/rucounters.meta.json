@@ -1,0 +1,11 @@
+{
+  "id": "rucounters",
+  "title": "RU AdList: Counters (e2e)",
+  "sourceUrl": "http://fixtures.localhost/rucounters.txt",
+  "downloadedAt": "2026-01-01T00:00:00.000Z",
+  "version": "e2e-1",
+  "lastModified": "01 Jan 2026 00:00 UTC",
+  "sha256": "6a3a2270b7924dbd1622a1800c5947aa4b3e8754ca8025aad1ba6b5395486ce5",
+  "bytes": 281,
+  "license": "CC-BY-3.0"
+}

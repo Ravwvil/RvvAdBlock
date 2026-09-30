@@ -1,0 +1,11 @@
+{
+  "id": "adguardbase",
+  "title": "AdGuard Base (e2e)",
+  "sourceUrl": "http://fixtures.localhost/adguardbase.txt",
+  "downloadedAt": "2026-01-01T00:00:00.000Z",
+  "version": "e2e-1",
+  "lastModified": "01 Jan 2026 00:00 UTC",
+  "sha256": "1048f45334408bc2b620e0fdf0b81b5935909051818b7173e618ecc0e8eb6930",
+  "bytes": 275,
+  "license": "GPL-3.0-only"
+}

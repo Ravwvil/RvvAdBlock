@@ -1,0 +1,11 @@
+{
+  "id": "adguardtracking",
+  "title": "AdGuard Tracking Protection (e2e)",
+  "sourceUrl": "http://fixtures.localhost/adguardtracking.txt",
+  "downloadedAt": "2026-01-01T00:00:00.000Z",
+  "version": "e2e-1",
+  "lastModified": "01 Jan 2026 00:00 UTC",
+  "sha256": "80860594b340e4ffcb83356636c7004e8a3168df82d7dead8a2f03237fa85134",
+  "bytes": 294,
+  "license": "GPL-3.0-only"
+}

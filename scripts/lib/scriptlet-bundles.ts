@@ -34,6 +34,12 @@ const WORLDS: readonly ScriptletWorld[] = ['MAIN', 'ISOLATED'];
 /** Код, выполняющий строки, в бандле недопустим (проверка сборки). */
 const DYNAMIC_CODE_RE = /\beval\s*\(|\bnew\s+Function\b|(?<![.\w$])Function\s*\(/;
 
+/**
+ * Место таблицы в собранном коде. Проверка ищет eval только в коде: аргументы из списков — данные
+ * и могут содержать такой текст («abort-current-inline-script, atob, eval(…»).
+ */
+const TABLE_PLACEHOLDER = '__RVV_SCRIPTLET_TABLE__';
+
 export interface ScriptletListInput {
   readonly id: FilterListId;
   readonly filters: readonly ScriptletFilter[];
@@ -223,7 +229,7 @@ async function bundleSource(
     library.source(names),
     // Таблица — строкой JSON: JSON.parse быстрее разбора такого же литерала JS, а на
     // document_start он ещё родной (скриптлеты вроде json-prune перехватывают его позже).
-    `runScriptlets([${functions.join(', ')}], JSON.parse(${JSON.stringify(JSON.stringify(table))}));`,
+    `runScriptlets([${functions.join(', ')}], JSON.parse(${TABLE_PLACEHOLDER}));`,
   ].join('\n\n');
   const result = await build({
     stdin: {
@@ -242,11 +248,14 @@ async function bundleSource(
     logLevel: 'error',
     legalComments: 'inline',
   });
-  const text = result.outputFiles[0]?.text ?? '';
-  if (DYNAMIC_CODE_RE.test(text)) {
+  const code = result.outputFiles[0]?.text ?? '';
+  if (DYNAMIC_CODE_RE.test(code)) {
     throw new Error(`В бандле скриптлетов найден код, выполняющий строки: ${header}`);
   }
-  return text;
+  const parts = code.split(TABLE_PLACEHOLDER);
+  if (parts.length !== 2) throw new Error(`Нет места для таблицы в бандле: ${header}`);
+  // Литерал JSON — корректная строка JS (ES2019); он только передаётся в JSON.parse.
+  return parts.join(JSON.stringify(JSON.stringify(table)));
 }
 
 /**

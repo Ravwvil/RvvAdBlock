@@ -6,6 +6,8 @@ import type { CosmeticMeta, Shard } from '../../src/shared/cosmetic-format.ts';
 import { HIDE_DECLARATION } from '../../src/shared/cosmetic-format.ts';
 import type { ProceduralSelector } from '../../src/shared/procedural.ts';
 import { FILTER_LISTS } from '../../src/shared/filter-lists.ts';
+import type { FiltersMeta } from '../../src/shared/filters-meta.ts';
+import { NO_ROOM_KEY } from '../../src/shared/rulesets-status.ts';
 import { SCRIPTLET_SCRIPT_PREFIX, type ScriptletsMeta } from '../../src/shared/scriptlets.ts';
 import { YOUTUBE_SCRIPT_ID } from '../../src/shared/youtube.ts';
 import {
@@ -66,15 +68,37 @@ test.describe('продакшен-сборка', () => {
       ['activeTab', 'declarativeNetRequest', 'scripting', 'storage'].sort(),
     );
     expect(manifest.host_permissions).toEqual(['http://*/*', 'https://*/*']);
+    // В манифесте включены списки в пределах гарантированных 30 000 правил, остальные включает
+    // service worker из общего лимита Chrome (в чистом профиле место в нём есть).
+    const dnr = readJson<{
+      declarative_net_request: { rule_resources: { id: string; enabled: boolean }[] };
+    }>(join(DIST_PROD, 'manifest.json')).declarative_net_request.rule_resources;
+    const filtersMeta = readJson<FiltersMeta>(join(DIST_PROD, 'filters-meta.json'));
+    const inManifest = dnr.filter((r) => r.enabled).map((r) => r.id);
+    const manifestRules = filtersMeta.lists
+      .filter((l) => inManifest.includes(l.id))
+      .reduce((sum, l) => sum + l.ruleCount, 0);
+    expect(manifestRules).toBeLessThanOrEqual(30_000);
+    expect(inManifest.length).toBeLessThan(dnr.length);
+    await expect
+      .poll(
+        async () =>
+          (
+            await extension().evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0)
+          ).sort(),
+        { timeout: 30_000 },
+      )
+      .toEqual(
+        FILTER_LISTS.filter((l) => l.enabledByDefault)
+          .map((l) => l.id)
+          .sort(),
+      );
     expect(
-      (
-        await extension().evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0)
-      ).sort(),
-    ).toEqual(
-      FILTER_LISTS.filter((l) => l.enabledByDefault)
-        .map((l) => l.id)
-        .sort(),
-    );
+      await extension().evaluate(
+        (key) => chrome.storage.local.get(key).then((s) => s[key] ?? []),
+        NO_ROOM_KEY,
+      ),
+    ).toEqual([]);
 
     // Скрипт для рекламы в плеере YouTube зарегистрирован только для доменов YouTube.
     const registered = () =>
@@ -112,7 +136,10 @@ test.describe('продакшен-сборка', () => {
     for (const bundle of [...meta.bundles, ...meta.dynamic]) {
       const text = readFileSync(join(DIST_PROD, bundle.file), 'utf8');
       expect(text, bundle.file).toContain('runScriptlets');
-      expect(/\beval\s*\(|\bnew\s+Function\b/.test(text), bundle.file).toBe(false);
+      // Таблица аргументов — данные (в них бывает текст «eval(»), проверяется только код.
+      const code = text.replace(/JSON\.parse\("(?:[^"\\]|\\.)*"\)\);\s*\}\)\(\);\s*$/, '');
+      expect(code.length, bundle.file).toBeLessThan(text.length);
+      expect(/\beval\s*\(|\bnew\s+Function\b/.test(code), bundle.file).toBe(false);
     }
   });
 

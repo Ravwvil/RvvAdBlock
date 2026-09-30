@@ -11,6 +11,31 @@ import type { DnrRule } from './dnr-types.ts';
 export interface RulesetForLimits {
   readonly id: string;
   readonly rules: readonly DnrRule[];
+  /** Включён в манифесте (по умолчанию — да). */
+  readonly enabled?: boolean;
+}
+
+/**
+ * Какие rulesets включить в манифесте: по порядку, пока их сумма укладывается в гарантированный
+ * минимум. Тогда установке не нужен общий лимит Chrome и предупреждений не будет; остальные
+ * списки включает service worker, если в общем лимите есть место.
+ */
+export function manifestEnabled(
+  rulesets: readonly {
+    readonly id: string;
+    readonly ruleCount: number;
+    readonly wanted: boolean;
+  }[],
+  budget = GUARANTEED_MINIMUM_STATIC_RULES,
+): Set<string> {
+  const enabled = new Set<string>();
+  let used = 0;
+  for (const ruleset of rulesets) {
+    if (!ruleset.wanted || used + ruleset.ruleCount > budget) continue;
+    used += ruleset.ruleCount;
+    enabled.add(ruleset.id);
+  }
+  return enabled;
 }
 
 export interface LimitUsage {
@@ -109,7 +134,9 @@ function validateRule(rulesetId: string, rule: DnrRule, errors: string[]): void 
 
 export function checkStaticLimits(rulesets: readonly RulesetForLimits[]): LimitsResult {
   const errors: string[] = [];
-  const totalRules = rulesets.reduce((sum, r) => sum + r.rules.length, 0);
+  const enabledRules = rulesets
+    .filter((r) => r.enabled !== false)
+    .reduce((sum, r) => sum + r.rules.length, 0);
   const totalRegex = rulesets.reduce(
     (sum, r) => sum + r.rules.filter((rule) => rule.condition.regexFilter !== undefined).length,
     0,
@@ -128,8 +155,9 @@ export function checkStaticLimits(rulesets: readonly RulesetForLimits[]): Limits
       limit: MAX_NUMBER_OF_ENABLED_STATIC_RULESETS,
     },
     {
+      // Только включённые в манифесте: остальные списки включаются из общего лимита Chrome.
       name: 'GUARANTEED_MINIMUM_STATIC_RULES',
-      used: totalRules,
+      used: enabledRules,
       limit: GUARANTEED_MINIMUM_STATIC_RULES,
     },
     { name: 'MAX_NUMBER_OF_REGEX_RULES', used: totalRegex, limit: MAX_NUMBER_OF_REGEX_RULES },
@@ -138,7 +166,7 @@ export function checkStaticLimits(rulesets: readonly RulesetForLimits[]): Limits
     if (used > limit) {
       errors.push(
         `Превышен лимит DNR ${name}: ${used} при максимуме ${limit}. ` +
-          `Отключите часть списков в src/shared/filter-lists.ts или сократите число правил.`,
+          `Уберите часть списков из src/shared/filter-lists.ts или сократите число правил.`,
       );
     }
   }

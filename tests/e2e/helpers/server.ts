@@ -52,6 +52,13 @@ function page(o: (host: string) => string): string {
 <script src="${o('adguard.localhost')}/ad.js"></script>
 <script src="${o('ublock.localhost')}/ad.js"></script>
 <script src="${o('fixes.localhost')}/ad.js"></script>
+<script src="${o('lists.localhost')}/ublockunbreak.js"></script>
+<script src="${o('lists.localhost')}/ublockprivacy.js"></script>
+<script src="${o('lists.localhost')}/rucounters.js"></script>
+<script src="${o('lists.localhost')}/adguardtracking.js"></script>
+<script src="${o('lists.localhost')}/adguardurltracking.js"></script>
+<script src="${o('lists.localhost')}/adguardmobile.js"></script>
+<script src="${o('lists.localhost')}/adguardbase.js"></script>
 <script src="${o('other-platform.localhost')}/ok.js"></script>
 <iframe id="frame" src="${o('frame.localhost')}/frame.html"></iframe>
 </body>

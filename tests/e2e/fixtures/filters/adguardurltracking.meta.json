@@ -1,0 +1,11 @@
+{
+  "id": "adguardurltracking",
+  "title": "AdGuard URL Tracking (e2e)",
+  "sourceUrl": "http://fixtures.localhost/adguardurltracking.txt",
+  "downloadedAt": "2026-01-01T00:00:00.000Z",
+  "version": "e2e-1",
+  "lastModified": "01 Jan 2026 00:00 UTC",
+  "sha256": "ac8c236100d40ae50ccb9592a95f487f95278c2cf524f078c2ef9db75fe7ac56",
+  "bytes": 290,
+  "license": "GPL-3.0-only"
+}

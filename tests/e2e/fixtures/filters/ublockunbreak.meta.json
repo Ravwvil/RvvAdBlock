@@ -1,0 +1,11 @@
+{
+  "id": "ublockunbreak",
+  "title": "uBlock filters – Unbreak (e2e)",
+  "sourceUrl": "http://fixtures.localhost/ublockunbreak.txt",
+  "downloadedAt": "2026-01-01T00:00:00.000Z",
+  "version": "e2e-1",
+  "lastModified": "01 Jan 2026 00:00 UTC",
+  "sha256": "b35d59275e52e72fae722764de9e6bd5b201233ac6d9b7955159764ab57482f7",
+  "bytes": 291,
+  "license": "GPL-3.0-only"
+}

@@ -62,6 +62,47 @@ RvvAdBlock включает правила, полученные из переч
 - Авторы и лицензия — как у uBlock filters.
 - Источник: <https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt>
 
+## uBlock filters – Unbreak
+
+- Авторы и лицензия — как у uBlock filters.
+- Источник: <https://ublockorigin.github.io/uAssets/filters/unbreak.txt>
+
+## uBlock filters – Privacy
+
+- Авторы и лицензия — как у uBlock filters.
+- Источник: <https://ublockorigin.github.io/uAssets/filters/privacy.txt> вместе с включаемым через
+  `!#include` файлом (перечень — в `filters/raw/ublockprivacy.meta.json`).
+
+## RU AdList: Counters
+
+- Источник: <https://easylist-downloads.adblockplus.org/cntblock.txt>, форум
+  <https://forums.lanik.us/viewforum.php?f=102>
+- Лицензия: Creative Commons Attribution 3.0 Unported — <https://creativecommons.org/licenses/by/3.0/>.
+  Текст: [CC-BY-3.0.txt](CC-BY-3.0.txt).
+- Из заголовка списка:
+  > Дополнительный список фильтров RU Adlist: Counters
+  > Проект создан DemonSat'ом на основе списка от denis-ovs(denis-ovs.narod.ru).
+  > Включает фрагменты списков от Александра Михалкина и Алексея Солохина,
+  > а также использованы фрагменты списка fanboy-я и EasyPrivacy
+  > На данный момент над списком работают Lain_13 и dimisa.
+
+## AdGuard Base, Tracking Protection, URL Tracking, Mobile Ads
+
+- Авторы: AdGuard Team и участники проекта AdguardFilters — <https://github.com/AdguardTeam/AdguardFilters>
+- Источники (сборки списков для Chromium MV3):
+  - AdGuard Base filter — <https://filters.adtidy.org/extension/chromium-mv3/filters/2.txt>;
+  - AdGuard Tracking Protection filter — <https://filters.adtidy.org/extension/chromium-mv3/filters/3.txt>;
+  - AdGuard Mobile Ads filter — <https://filters.adtidy.org/extension/chromium-mv3/filters/11.txt>;
+  - AdGuard URL Tracking filter — <https://filters.adtidy.org/extension/chromium-mv3/filters/17.txt>.
+- Лицензия: GNU GPL v3 — <https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE>.
+  Текст: [GPL-3.0.txt](GPL-3.0.txt).
+
+## Не включены
+
+- **Peter Lowe's list** (<https://pgl.yoyo.org/adservers/>): его лицензия McRae General Public
+  License (version 4.r53) запрещает распространение и использование, «которое может принести кому-либо
+  деньги». Это несовместимо с GPL-3.0 пакета, поэтому список в сборку не входит.
+
 ## Код uBlock Origin: заглушки и скриптлеты
 
 - Авторы: Raymond Hill (gorhill) и участники проекта uBlock Origin — <https://github.com/gorhill/uBlock>

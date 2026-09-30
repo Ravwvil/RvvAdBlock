@@ -1,4 +1,5 @@
 import { FILTER_LIST_IDS } from '../../src/shared/filter-lists.ts';
+import { NO_ROOM_KEY } from '../../src/shared/rulesets-status.ts';
 import { displayOf, expect, openTestPage, test } from './helpers/extension.ts';
 
 test.describe('переключатели', () => {
@@ -51,5 +52,34 @@ test.describe('переключатели', () => {
     expect(server.requested('ads.localhost', '/ad.js')).toBe(false); // EasyList
     await expect.poll(() => displayOf(page, '#generic-ad')).toBe('none'); // косметика EasyList
     expect(await displayOf(page, '#ru-ad')).toBe('block'); // косметика RU AdList выключена
+  });
+});
+
+test.describe('списки фильтров: общий лимит правил Chrome', () => {
+  test('все списки включены; список без места помечается в настройках', async ({ extension }) => {
+    // В чистом профиле места хватает всем: списки сверх манифеста включает service worker.
+    await expect
+      .poll(
+        async () =>
+          (await extension.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0))
+            .length,
+      )
+      .toBe(FILTER_LIST_IDS.length);
+
+    const options = await extension.context.newPage();
+    await options.goto(`chrome-extension://${extension.extensionId}/options/options.html`);
+    await expect(options.locator('#list-adguardbase')).toBeChecked();
+    await expect(options.locator('#list-adguardbase-noroom')).toBeHidden();
+
+    // Нехватку места в общем лимите не воспроизвести в чистом профиле — статус пишем сами,
+    // как это сделал бы service worker; страница настроек реагирует на изменение хранилища.
+    await extension.evaluate(
+      (key) => chrome.storage.local.set({ [key]: ['adguardbase'] }),
+      NO_ROOM_KEY,
+    );
+    await expect(options.locator('#list-adguardbase-noroom')).toBeVisible();
+    await expect(options.locator('#list-easylist-noroom')).toBeHidden();
+    await extension.evaluate((key) => chrome.storage.local.set({ [key]: [] }), NO_ROOM_KEY);
+    await expect(options.locator('#list-adguardbase-noroom')).toBeHidden();
   });
 });

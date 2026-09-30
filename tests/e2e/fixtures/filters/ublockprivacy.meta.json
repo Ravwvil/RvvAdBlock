@@ -1,0 +1,11 @@
+{
+  "id": "ublockprivacy",
+  "title": "uBlock filters – Privacy (e2e)",
+  "sourceUrl": "http://fixtures.localhost/ublockprivacy.txt",
+  "downloadedAt": "2026-01-01T00:00:00.000Z",
+  "version": "e2e-1",
+  "lastModified": "01 Jan 2026 00:00 UTC",
+  "sha256": "11e87460bdd0b3558fdccd489130ca6cb5aaf7e649153c8d787b9b7282ca86f4",
+  "bytes": 291,
+  "license": "GPL-3.0-only"
+}

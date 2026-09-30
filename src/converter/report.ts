@@ -96,7 +96,12 @@ export function formatReport(lists: readonly ListReport[], limits: LimitsResult)
       ...skippedLines('скриптлеты', list.stats.scriptlet),
     );
   }
-  out.push('', 'Лимиты DNR (все rulesets вместе):');
+  const total = lists.reduce((sum, l) => sum + l.ruleset.rules, 0);
+  out.push(
+    '',
+    `Правил DNR во всех списках: ${total}; сверх гарантированного минимума — из общего лимита Chrome.`,
+    'Лимиты DNR (правила — для включённых в манифесте, остальное — для всех rulesets):',
+  );
   for (const u of limits.usage) {
     out.push(
       `  ${u.name.padEnd(38)} ${String(u.used).padStart(6)} / ${u.limit} (${percent(u.used, u.limit)})`,

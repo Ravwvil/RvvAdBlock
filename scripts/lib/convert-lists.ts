@@ -6,7 +6,7 @@ import { BadfilterIndex } from '../../src/converter/badfilter.ts';
 import { collectBadfilters, compileList } from '../../src/converter/compile.ts';
 import { buildCosmetic, type CosmeticOutput } from '../../src/converter/cosmetic-build.ts';
 import type { DnrRule } from '../../src/converter/dnr-types.ts';
-import { checkStaticLimits } from '../../src/converter/limits.ts';
+import { checkStaticLimits, manifestEnabled } from '../../src/converter/limits.ts';
 import { formatReport, type ListReport } from '../../src/converter/report.ts';
 import type { RegexVerifier } from '../../src/converter/network.ts';
 import { skip } from '../../src/converter/reasons.ts';
@@ -167,7 +167,21 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
     });
   }
 
-  const limits = checkStaticLimits(built.map((b) => ({ id: b.list.id, rules: b.ruleset.rules })));
+  // В манифесте включены первые списки в пределах гарантированного минимума правил.
+  const inManifest = manifestEnabled(
+    built.map((b) => ({
+      id: b.list.id,
+      ruleCount: b.ruleset.rules.length,
+      wanted: b.list.enabledByDefault,
+    })),
+  );
+  const limits = checkStaticLimits(
+    built.map((b) => ({
+      id: b.list.id,
+      rules: b.ruleset.rules,
+      enabled: inManifest.has(b.list.id),
+    })),
+  );
   console.log(formatReport(reports, limits));
 
   const reportDir = join(ROOT, 'build', 'reports');
@@ -191,7 +205,7 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
   for (const { list, raw, ruleset } of built) {
     const path = `rulesets/${list.id}.json`;
     writeFileSync(join(options.outDir, path), serializeRules(ruleset.rules));
-    rulesets.push({ id: list.id, path, enabled: list.enabledByDefault });
+    rulesets.push({ id: list.id, path, enabled: inManifest.has(list.id) });
     metaLists.push({
       id: list.id,
       title: list.title,

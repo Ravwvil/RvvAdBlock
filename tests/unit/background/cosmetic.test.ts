@@ -30,6 +30,13 @@ const LISTS: Record<FilterListId, string> = {
     'styled.com##.promo:has-text(ad):style(opacity: 0)',
   ].join('\n'),
   ublockfixes: '',
+  ublockunbreak: '',
+  ublockprivacy: '',
+  rucounters: '',
+  adguardtracking: '',
+  adguardurltracking: '',
+  adguardmobile: '',
+  adguardbase: '',
 };
 
 let mock: ChromeMock;

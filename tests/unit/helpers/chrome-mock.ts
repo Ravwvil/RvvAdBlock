@@ -27,6 +27,11 @@ export interface MockState {
 
 export interface ChromeMockOptions {
   enabledRulesets?: string[];
+  /**
+   * Лимит статических правил: число правил каждого ruleset и сколько их можно включить вместе.
+   * При превышении updateEnabledRulesets отклоняется без изменений, как в Chrome.
+   */
+  staticRules?: { readonly counts: Readonly<Record<string, number>>; readonly limit: number };
   storage?: Record<string, unknown>;
 }
 
@@ -83,10 +88,20 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
       getEnabledRulesets: vi.fn(() => Promise.resolve([...state.enabledRulesets])),
       updateEnabledRulesets: vi.fn((update: chrome.declarativeNetRequest.UpdateRulesetOptions) => {
         const disable = new Set(update.disableRulesetIds ?? []);
-        state.enabledRulesets = state.enabledRulesets.filter((id) => !disable.has(id));
+        const next = state.enabledRulesets.filter((id) => !disable.has(id));
         for (const id of update.enableRulesetIds ?? []) {
-          if (!state.enabledRulesets.includes(id)) state.enabledRulesets.push(id);
+          if (!next.includes(id)) next.push(id);
         }
+        const limits = options.staticRules;
+        if (limits) {
+          const used = next.reduce((sum, id) => sum + (limits.counts[id] ?? 0), 0);
+          if (used > limits.limit) {
+            return Promise.reject(
+              new Error('The number of enabled static rules exceeds the limit.'),
+            );
+          }
+        }
+        state.enabledRulesets = next;
         return Promise.resolve();
       }),
       getDynamicRules: vi.fn(() => Promise.resolve(structuredClone(state.dynamicRules))),

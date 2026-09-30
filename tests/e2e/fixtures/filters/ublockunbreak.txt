@@ -1,0 +1,6 @@
+[Adblock Plus 2.0]
+! Title: E2E uBlock filters – Unbreak fixture
+! Version: e2e-1
+! Last modified: 01 Jan 2026 00:00 UTC
+! Каждый список блокирует свой скрипт: так e2e видит, что его ruleset включён.
+||lists.localhost^*/ublockunbreak.js

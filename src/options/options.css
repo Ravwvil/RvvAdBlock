@@ -176,6 +176,13 @@
   font-size: 13px;
 }
 
+.list-item__warning {
+  grid-column: 2;
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
 .table-wrap {
   overflow-x: auto;
 }

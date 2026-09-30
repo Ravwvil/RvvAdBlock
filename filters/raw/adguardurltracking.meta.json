@@ -1,0 +1,11 @@
+{
+  "id": "adguardurltracking",
+  "title": "AdGuard URL Tracking",
+  "sourceUrl": "https://filters.adtidy.org/extension/chromium-mv3/filters/17.txt",
+  "downloadedAt": "2026-09-30T20:46:26.988Z",
+  "version": "2.0.14.54",
+  "lastModified": "2026-09-30T14:07:33+00:00",
+  "sha256": "775b5305e612da0d4398c7637f12bbde27bf8819d8f6d78ea24e5c042a1633a1",
+  "bytes": 180284,
+  "license": "GPL-3.0-only"
+}

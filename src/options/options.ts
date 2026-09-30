@@ -4,8 +4,10 @@ import {
   parseAllowlistInput,
   type AllowlistInputError,
 } from '../shared/allowlist.ts';
+import type { FilterListId } from '../shared/filter-lists.ts';
 import type { FilterListMeta, FiltersMeta } from '../shared/filters-meta.ts';
 import { toUnicodeHostname } from '../shared/punycode.ts';
+import { NO_ROOM_KEY, normalizeNoRoom } from '../shared/rulesets-status.ts';
 import { normalizeSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
 import { byId, h, isSwitchOn, setSwitch } from '../ui/dom.ts';
 import { applyI18n, t } from '../ui/i18n.ts';
@@ -39,6 +41,8 @@ const listsStatus = byId('lists-status');
 
 let settings: Settings;
 let filtersMeta: FiltersMeta = { lists: [] };
+/** Списки, чьи сетевые правила Chrome не включил из-за общего лимита (пишет service worker). */
+let noRoom: FilterListId[] = [];
 /** Что сейчас отрисовано в белом списке — чтобы не перестраивать его без нужды и не терять фокус. */
 let renderedAllowlist: string | null = null;
 
@@ -118,9 +122,22 @@ function renderLists(): void {
         checkbox,
         h('label', { for: `list-${list.id}` }, list.title),
         listMetaLine(list),
+        h(
+          'p',
+          { class: 'list-item__warning', id: `list-${list.id}-noroom`, hidden: true },
+          t('listsNoRoom'),
+        ),
       );
     }),
   );
+}
+
+/** Пометка у списков, которым не хватило места в общем лимите правил Chrome. */
+function renderNoRoom(): void {
+  for (const list of filtersMeta.lists) {
+    const warning = document.getElementById(`list-${list.id}-noroom`);
+    if (warning) warning.hidden = !noRoom.includes(list.id);
+  }
 }
 
 function render(): void {
@@ -264,6 +281,11 @@ listsItems.addEventListener('change', (event) => {
 
 // Изменения из popup (или другой вкладки настроек) сразу отражаются здесь.
 chrome.storage.onChanged.addListener((changes, area) => {
+  const status = changes[NO_ROOM_KEY];
+  if (area === 'local' && status) {
+    noRoom = normalizeNoRoom(status.newValue);
+    renderNoRoom();
+  }
   const change = changes[SETTINGS_KEY];
   if (area !== 'local' || !change || settings === undefined) return;
   settings = normalizeSettings(change.newValue);
@@ -272,9 +294,15 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 async function init(): Promise<void> {
   applyI18n();
-  [settings, filtersMeta] = await Promise.all([call({ type: 'getSettings' }), loadFiltersMeta()]);
+  const [loaded, meta, stored] = await Promise.all([
+    call({ type: 'getSettings' }),
+    loadFiltersMeta(),
+    chrome.storage.local.get(NO_ROOM_KEY),
+  ]);
+  [settings, filtersMeta, noRoom] = [loaded, meta, normalizeNoRoom(stored[NO_ROOM_KEY])];
   renderLists();
   render();
+  renderNoRoom();
   renderAbout();
 }
 

@@ -1,7 +1,22 @@
 // Встроенные списки фильтров. Один список — один статический ruleset.
+// Порядок — приоритет при нехватке места для правил DNR: гарантированные Chrome 30 000 правил
+// достаются первым спискам (они включены в манифесте), остальные включаются из общего лимита
+// Chrome, пока в нём есть место (см. src/background/reconcile.ts).
 
 export type FilterListId =
-  'easylist' | 'easyprivacy' | 'ruadlist' | 'adguardru' | 'ublock' | 'ublockfixes';
+  | 'easylist'
+  | 'easyprivacy'
+  | 'ruadlist'
+  | 'adguardru'
+  | 'ublock'
+  | 'ublockfixes'
+  | 'ublockunbreak'
+  | 'ublockprivacy'
+  | 'rucounters'
+  | 'adguardtracking'
+  | 'adguardurltracking'
+  | 'adguardmobile'
+  | 'adguardbase';
 
 export interface FilterListDefinition {
   readonly id: FilterListId;
@@ -88,6 +103,87 @@ export const FILTER_LISTS: readonly FilterListDefinition[] = [
     sourceUrl: 'https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt',
     homepage: 'https://github.com/uBlockOrigin/uAssets',
     authors: 'Raymond Hill, uBlock Origin (uAssets) contributors',
+    license: 'GPL-3.0-only',
+    licenseFiles: ['GPL-3.0.txt'],
+    enabledByDefault: true,
+    trusted: true,
+  },
+  {
+    id: 'ublockunbreak',
+    title: 'uBlock filters – Unbreak',
+    // Исправления поломок сайтов, вызванных другими списками.
+    sourceUrl: 'https://ublockorigin.github.io/uAssets/filters/unbreak.txt',
+    homepage: 'https://github.com/uBlockOrigin/uAssets',
+    authors: 'Raymond Hill, uBlock Origin (uAssets) contributors',
+    license: 'GPL-3.0-only',
+    licenseFiles: ['GPL-3.0.txt'],
+    enabledByDefault: true,
+    trusted: true,
+  },
+  {
+    id: 'ublockprivacy',
+    title: 'uBlock filters – Privacy',
+    sourceUrl: 'https://ublockorigin.github.io/uAssets/filters/privacy.txt',
+    homepage: 'https://github.com/uBlockOrigin/uAssets',
+    authors: 'Raymond Hill, uBlock Origin (uAssets) contributors',
+    license: 'GPL-3.0-only',
+    licenseFiles: ['GPL-3.0.txt'],
+    enabledByDefault: true,
+    trusted: true,
+  },
+  {
+    id: 'rucounters',
+    title: 'RU AdList: Counters',
+    // Российские счётчики и параметры отслеживания в ссылках.
+    sourceUrl: 'https://easylist-downloads.adblockplus.org/cntblock.txt',
+    homepage: 'https://forums.lanik.us/viewforum.php?f=102',
+    authors: 'DemonSat, denis-ovs, Lain_13, dimisa',
+    license: 'CC-BY-3.0',
+    licenseFiles: ['CC-BY-3.0.txt'],
+    enabledByDefault: true,
+    trusted: false,
+  },
+  {
+    id: 'adguardtracking',
+    title: 'AdGuard Tracking Protection',
+    sourceUrl: 'https://filters.adtidy.org/extension/chromium-mv3/filters/3.txt',
+    homepage: 'https://github.com/AdguardTeam/AdguardFilters',
+    authors: 'AdGuard Team, AdguardFilters contributors',
+    license: 'GPL-3.0-only',
+    licenseFiles: ['GPL-3.0.txt'],
+    enabledByDefault: true,
+    trusted: true,
+  },
+  {
+    id: 'adguardurltracking',
+    title: 'AdGuard URL Tracking',
+    // Удаление параметров отслеживания из адресов ($removeparam).
+    sourceUrl: 'https://filters.adtidy.org/extension/chromium-mv3/filters/17.txt',
+    homepage: 'https://github.com/AdguardTeam/AdguardFilters',
+    authors: 'AdGuard Team, AdguardFilters contributors',
+    license: 'GPL-3.0-only',
+    licenseFiles: ['GPL-3.0.txt'],
+    enabledByDefault: true,
+    trusted: true,
+  },
+  {
+    id: 'adguardmobile',
+    title: 'AdGuard Mobile Ads',
+    sourceUrl: 'https://filters.adtidy.org/extension/chromium-mv3/filters/11.txt',
+    homepage: 'https://github.com/AdguardTeam/AdguardFilters',
+    authors: 'AdGuard Team, AdguardFilters contributors',
+    license: 'GPL-3.0-only',
+    licenseFiles: ['GPL-3.0.txt'],
+    enabledByDefault: true,
+    trusted: true,
+  },
+  {
+    id: 'adguardbase',
+    title: 'AdGuard Base',
+    // Основной англоязычный список AdGuard; во многом пересекается с EasyList, но не повторяет его.
+    sourceUrl: 'https://filters.adtidy.org/extension/chromium-mv3/filters/2.txt',
+    homepage: 'https://github.com/AdguardTeam/AdguardFilters',
+    authors: 'AdGuard Team, AdguardFilters contributors',
     license: 'GPL-3.0-only',
     licenseFiles: ['GPL-3.0.txt'],
     enabledByDefault: true,

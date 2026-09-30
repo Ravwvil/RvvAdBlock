@@ -19,6 +19,14 @@ test.describe('сетевая блокировка', () => {
       ['adguard.localhost', '/ad.js'],
       ['ublock.localhost', '/ad.js'],
       ['fixes.localhost', '/ad.js'],
+      // Списки, включаемые из общего лимита Chrome, и включённые в манифесте — по скрипту на каждый.
+      ['lists.localhost', '/ublockunbreak.js'],
+      ['lists.localhost', '/ublockprivacy.js'],
+      ['lists.localhost', '/rucounters.js'],
+      ['lists.localhost', '/adguardtracking.js'],
+      ['lists.localhost', '/adguardurltracking.js'],
+      ['lists.localhost', '/adguardmobile.js'],
+      ['lists.localhost', '/adguardbase.js'],
     ];
     // Проходят: сама страница, фрейм, обычный скрипт, исключение @@ из списка и правило
     // из ветви !#else (для других платформ).

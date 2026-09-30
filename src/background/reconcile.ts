@@ -4,6 +4,7 @@
 // Вызывается при установке/обновлении (набор включённых rulesets не переживает обновление
 // расширения), при старте браузера и после каждого изменения настроек.
 import { FILTER_LIST_IDS } from '../shared/filter-lists.ts';
+import { NO_ROOM_KEY, normalizeNoRoom } from '../shared/rulesets-status.ts';
 import type { Settings } from '../shared/settings.ts';
 import { YOUTUBE_SCRIPT_ID, youtubeScript } from '../shared/youtube.ts';
 import { reconcileScriptlets } from './scriptlets.ts';
@@ -43,16 +44,52 @@ export function allowlistRule(
   };
 }
 
+/**
+ * Гарантированный минимум (30 000 правил) достаётся спискам, включённым в манифесте; остальные
+ * берут место из общего лимита Chrome, который делят все расширения. Если места не хватает,
+ * updateEnabledRulesets отклоняется целиком — тогда списки включаются по одному в порядке
+ * приоритета (FILTER_LIST_IDS), а не поместившиеся запоминаются для страницы настроек.
+ */
 async function reconcileRulesets(settings: Settings): Promise<void> {
   const desired = desiredRulesets(settings);
   const current = await chrome.declarativeNetRequest.getEnabledRulesets();
   const enableRulesetIds = desired.filter((id) => !current.includes(id));
   const disableRulesetIds = current.filter((id) => !desired.includes(id));
+  const noRoom: string[] = [];
   if (enableRulesetIds.length > 0 || disableRulesetIds.length > 0) {
-    await chrome.declarativeNetRequest.updateEnabledRulesets({
-      enableRulesetIds,
-      disableRulesetIds,
-    });
+    try {
+      await chrome.declarativeNetRequest.updateEnabledRulesets({
+        enableRulesetIds,
+        disableRulesetIds,
+      });
+    } catch {
+      // Выключение освобождает место — сначала оно.
+      if (disableRulesetIds.length > 0) {
+        await chrome.declarativeNetRequest.updateEnabledRulesets({ disableRulesetIds });
+      }
+      for (const id of enableRulesetIds) {
+        try {
+          await chrome.declarativeNetRequest.updateEnabledRulesets({ enableRulesetIds: [id] });
+        } catch (error) {
+          console.warn('Список не включён: нет места в общем лимите правил Chrome', id, error);
+          noRoom.push(id);
+        }
+      }
+    }
+  }
+  await saveNoRoom(noRoom);
+}
+
+/**
+ * Запоминает списки, которым не хватило места. Каждый нужный, но не включённый список пробуется
+ * заново при каждой сверке, поэтому прошлый статус не нужен. Пишет, только если он изменился.
+ */
+async function saveNoRoom(failed: readonly string[]): Promise<void> {
+  const stored = await chrome.storage.local.get(NO_ROOM_KEY);
+  const before = normalizeNoRoom(stored[NO_ROOM_KEY]);
+  const next = normalizeNoRoom(failed);
+  if (JSON.stringify(next) !== JSON.stringify(before)) {
+    await chrome.storage.local.set({ [NO_ROOM_KEY]: next });
   }
 }
 

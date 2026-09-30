@@ -1,0 +1,11 @@
+{
+  "id": "adguardmobile",
+  "title": "AdGuard Mobile Ads (e2e)",
+  "sourceUrl": "http://fixtures.localhost/adguardmobile.txt",
+  "downloadedAt": "2026-01-01T00:00:00.000Z",
+  "version": "e2e-1",
+  "lastModified": "01 Jan 2026 00:00 UTC",
+  "sha256": "92d6be6aba71e2999cc957714edb5b3e6ca688255b82d49a0ffa4fbcdd54d5ed",
+  "bytes": 283,
+  "license": "GPL-3.0-only"
+}

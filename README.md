@@ -27,9 +27,10 @@
 
 ## Что делает расширение
 
-- Блокирует сетевые запросы к рекламным и трекинговым доменам по встроенным спискам фильтров
-  **EasyList**, **EasyPrivacy**, **RU AdList**, **AdGuard Russian**, **uBlock filters** и
-  **uBlock filters – Quick fixes** через `chrome.declarativeNetRequest`.
+- Блокирует сетевые запросы к рекламным и трекинговым доменам по 13 встроенным спискам фильтров
+  (EasyList, EasyPrivacy, RU AdList и RU AdList: Counters, uBlock filters с Quick fixes, Unbreak и
+  Privacy, AdGuard Russian, Base, Tracking Protection, URL Tracking и Mobile Ads) через
+  `chrome.declarativeNetRequest`.
 - Скрывает рекламные элементы на страницах через CSS (косметическая фильтрация), в том числе во фреймах.
   Понимает процедурные фильтры uBO, ABP и AdGuard (`:has-text`, `:upward`, `:xpath`, `:remove()` …)
   и стили (`:style()`, `#$#`), см. [Процедурная косметика и стили](#процедурная-косметика-и-стили).
@@ -196,9 +197,27 @@
 
 ## Списки фильтров: обновление и пересборка
 
-Встроенные списки — **EasyList**, **EasyPrivacy**, **RU AdList**, **AdGuard Russian**,
-**uBlock filters** и **uBlock filters – Quick fixes**. Все включены по умолчанию. Каждый превращается в
-отдельный статический ruleset `declarativeNetRequest`.
+Встроенные списки (порядок — приоритет при нехватке места для правил, см. ниже):
+
+| Список                           | Что добавляет                                                            |
+| -------------------------------- | ------------------------------------------------------------------------ |
+| **EasyList**                     | основной список против рекламы                                           |
+| **EasyPrivacy**                  | трекеры и счётчики                                                       |
+| **RU AdList**                    | реклама на русскоязычных сайтах                                          |
+| **AdGuard Russian**              | то же от AdGuard                                                         |
+| **uBlock filters**               | реклама, антиблокировщики, реклама в плеерах (скриптлеты)                |
+| **uBlock filters – Quick fixes** | срочные исправления uBO                                                  |
+| **uBlock filters – Unbreak**     | исправления поломок сайтов, вызванных другими списками                   |
+| **uBlock filters – Privacy**     | трекеры, параметры отслеживания в адресах                                |
+| **RU AdList: Counters**          | российские счётчики и параметры отслеживания                             |
+| **AdGuard Tracking Protection**  | около 80 тыс. доменов трекеров                                           |
+| **AdGuard URL Tracking**         | удаление параметров отслеживания из адресов (`$removeparam`)             |
+| **AdGuard Mobile Ads**           | рекламные сети мобильных версий сайтов                                   |
+| **AdGuard Base**                 | основной англоязычный список AdGuard (во многом пересекается с EasyList) |
+
+Все включены по умолчанию. Каждый превращается в отдельный статический ruleset
+`declarativeNetRequest`. Списки «annoyances», cookie-баннеров и вредоносных сайтов не встроены:
+это не реклама. Список Peter Lowe не встроен из-за лицензии (см. [licenses/](licenses/ATTRIBUTION.md)).
 
 ```sh
 npx playwright install chromium   # один раз: нужен для проверки regex (см. шаг 2)
@@ -282,12 +301,27 @@ git add filters/raw vendor/ubo && git commit -m "Обновление списк
   других расширений — нет.
 
 Фильтры `||domain^` с одинаковыми опциями **сливаются** в одно правило с `requestDomains`: около
-110 тыс. таких фильтров превращаются примерно в 120 правил. Без слияния шесть списков (около 144 тыс.
-сетевых фильтров) не уложились бы в гарантированный лимит DNR в 30 000 статических правил. Сейчас
-занято около 27,5 тыс. Правила `$removeparam` с одинаковым условием тоже сливаются в одно со
-списком параметров. Лимит проверяется для всех списков сразу, так что выключение списка в
-настройках места не освобождает. Если после `filters:update` правил станет больше 30 000, сборка
-упадёт с отчётом.
+110 тыс. таких фильтров превращаются примерно в 120 правил. Правила `$removeparam` с одинаковым
+условием тоже сливаются в одно со списком параметров.
+
+**Бюджет правил.** Все 13 списков дают около 55,8 тыс. правил DNR, а Chrome гарантирует расширению
+30 000. Остальное он выдаёт из общего лимита статических правил, который делят все расширения
+(`getAvailableStaticRuleCount()`). Поэтому:
+
+- Сборка включает в манифесте списки по порядку, пока их сумма укладывается в 30 000
+  (`manifestEnabled` в `src/converter/limits.ts`). Если список не помещается, берётся следующий.
+  Сейчас это EasyList, EasyPrivacy, RU AdList, AdGuard Russian, uBlock filters, Quick fixes, Unbreak и
+  AdGuard Mobile Ads — около 30 тыс. правил. Установка не зависит от общего лимита, и предупреждений нет.
+- Остальные списки включает service worker (`src/background/reconcile.ts`). Сначала одним вызовом
+  `updateEnabledRulesets`. Если Chrome его отклонил (при нехватке места вызов отклоняется целиком),
+  то по одному в порядке приоритета: не поместившийся список пропускается, следующие ещё могут
+  поместиться.
+- Не поместившиеся списки записываются в `storage.local` (`rulesetsNoRoom`). Страница настроек
+  помечает их: сетевые правила не включены, а скрытие элементов и скрипты списка работают, они
+  лимита не занимают. Попытка повторяется при каждом запуске браузера и изменении настроек.
+- Выключение списка в настройках освобождает место для других.
+- Сборка падает с отчётом, если включённые в манифесте списки превысят 30 000 правил или regex-правил
+  всех списков станет больше 1000.
 
 С указанием причины в отчёте пропускаются:
 
@@ -632,9 +666,11 @@ tests/e2e/                 e2e-тесты Playwright, локальный тес�
   блокируются, и сайт с защитой от блокировщиков может это заметить.
 - **Исключения модификаторов неточны.** `@@…$removeparam`, `@@…$csp` и `@@…$cookie` с путём
   снимают модификатор со всего хоста, а не только с этого пути, то есть модифицируют меньше.
-- **Лимиты DNR.** Гарантировано 30 000 статических правил на расширение (сейчас занято около 27,5 тыс.)
-  и 1000 regex-правил. Regex, которые не проходят лимит памяти RE2, пропускаются: сейчас проходят
-  184 из 262.
+- **Лимиты DNR.** Гарантировано 30 000 статических правил на расширение, а все списки дают около
+  55,8 тыс. Около 25,8 тыс. правил пяти списков (uBlock Privacy, RU AdList: Counters, AdGuard Tracking
+  Protection, URL Tracking и Base) включаются из общего лимита Chrome. Если его заняли другие
+  блокировщики, часть этих списков не включится — страница настроек это покажет. Regex-правил не
+  больше 1000. Regex, которые не проходят лимит памяти RE2, пропускаются: сейчас проходят 328 из 435.
 - **Списки обновляются только вместе с расширением**: MV3 и правила магазина запрещают загружать
   правила и код из сети.
 - **CNAME-маскировку трекеров не раскрыть**: у расширений Chrome нет доступа к DNS.
@@ -813,6 +849,13 @@ npm run test:e2e                   # только e2e (сам соберёт dis
 | AdGuard Russian              | AdGuard Team, участники AdguardFilters                 | GPLv3                               | <https://filters.adtidy.org/extension/chromium-mv3/filters/1.txt>                  |
 | uBlock filters               | Raymond Hill, участники uAssets                        | GPLv3                               | <https://ublockorigin.github.io/uAssets/filters/filters.txt> (+ файлы `!#include`) |
 | uBlock filters – Quick fixes | Raymond Hill, участники uAssets                        | GPLv3                               | <https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt>                   |
+| uBlock filters – Unbreak     | Raymond Hill, участники uAssets                        | GPLv3                               | <https://ublockorigin.github.io/uAssets/filters/unbreak.txt>                       |
+| uBlock filters – Privacy     | Raymond Hill, участники uAssets                        | GPLv3                               | <https://ublockorigin.github.io/uAssets/filters/privacy.txt> (+ файлы `!#include`) |
+| RU AdList: Counters          | DemonSat, denis-ovs, Lain_13, dimisa                   | CC BY 3.0                           | <https://easylist-downloads.adblockplus.org/cntblock.txt>                          |
+| AdGuard Tracking Protection  | AdGuard Team, участники AdguardFilters                 | GPLv3                               | <https://filters.adtidy.org/extension/chromium-mv3/filters/3.txt>                  |
+| AdGuard URL Tracking         | AdGuard Team, участники AdguardFilters                 | GPLv3                               | <https://filters.adtidy.org/extension/chromium-mv3/filters/17.txt>                 |
+| AdGuard Mobile Ads           | AdGuard Team, участники AdguardFilters                 | GPLv3                               | <https://filters.adtidy.org/extension/chromium-mv3/filters/11.txt>                 |
+| AdGuard Base                 | AdGuard Team, участники AdguardFilters                 | GPLv3                               | <https://filters.adtidy.org/extension/chromium-mv3/filters/2.txt>                  |
 
 Заглушки для `$redirect` и модули скриптлетов — код **uBlock Origin** (Raymond Hill и участники,
 GPLv3 или более поздняя, <https://github.com/gorhill/uBlock>), в пакет входят без изменений из

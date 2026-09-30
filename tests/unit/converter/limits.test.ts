@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DnrRule } from '../../../src/converter/dnr-types.ts';
-import { checkStaticLimits } from '../../../src/converter/limits.ts';
+import { checkStaticLimits, manifestEnabled } from '../../../src/converter/limits.ts';
 import {
   GUARANTEED_MINIMUM_STATIC_RULES,
   MAX_NUMBER_OF_REGEX_RULES,
@@ -30,7 +30,17 @@ describe('checkStaticLimits', () => {
     });
   });
 
-  it('падает, если все rulesets вместе превышают гарантированный минимум правил', () => {
+  it('rulesets, выключенные в манифесте, в гарантированный минимум не входят', () => {
+    const half = Math.ceil(GUARANTEED_MINIMUM_STATIC_RULES / 2) + 1;
+    const { errors, usage } = checkStaticLimits([
+      { id: 'a', rules: many(half) },
+      { id: 'b', rules: many(half), enabled: false },
+    ]);
+    expect(errors).toEqual([]);
+    expect(usage.find((u) => u.name === 'GUARANTEED_MINIMUM_STATIC_RULES')?.used).toBe(half);
+  });
+
+  it('падает, если включённые rulesets вместе превышают гарантированный минимум правил', () => {
     const half = Math.ceil(GUARANTEED_MINIMUM_STATIC_RULES / 2) + 1;
     const { errors } = checkStaticLimits([
       { id: 'a', rules: many(half) },
@@ -116,5 +126,30 @@ describe('checkStaticLimits', () => {
     expect(text).toMatch(/правило 5: заголовок «Set-Cookie»/);
     expect(text).toMatch(/правило 5: value нужен/);
     expect(text).not.toMatch(/правило 6/);
+  });
+});
+
+describe('manifestEnabled', () => {
+  const list = (id: string, ruleCount: number, wanted = true) => ({ id, ruleCount, wanted });
+
+  it('берёт списки по порядку, пока помещаются; не поместившийся пропускает', () => {
+    const enabled = manifestEnabled(
+      [
+        list('a', 12),
+        list('b', 10),
+        list('c', 9),
+        list('d', 8),
+        list('off', 1, false),
+        list('e', 3),
+      ],
+      30,
+    );
+    // a + b = 22; c (+9 = 31) не помещается, d (+8 = 30) — ровно, e (+3) — уже нет.
+    expect([...enabled]).toEqual(['a', 'b', 'd']);
+  });
+
+  it('по умолчанию бюджет — гарантированный минимум Chrome', () => {
+    const enabled = manifestEnabled([list('a', GUARANTEED_MINIMUM_STATIC_RULES), list('b', 1)]);
+    expect([...enabled]).toEqual(['a']);
   });
 });

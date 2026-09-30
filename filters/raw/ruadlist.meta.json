@@ -2,10 +2,10 @@
   "id": "ruadlist",
   "title": "RU AdList",
   "sourceUrl": "https://easylist-downloads.adblockplus.org/ruadlist.txt",
-  "downloadedAt": "2026-09-23T19:16:10.219Z",
-  "version": "202609231903",
-  "lastModified": "23 Sep 2026 19:03 UTC",
-  "sha256": "f5c7ad7c3a1ea9ff6c7e2c55e0a7707f1edd71e49ddb6a123af03462b43f1f39",
-  "bytes": 1102380,
+  "downloadedAt": "2026-09-30T20:46:15.132Z",
+  "version": "202609302032",
+  "lastModified": "30 Sep 2026 20:32 UTC",
+  "sha256": "224f2786ca08658387c1ed070e8d64baf6b6672930780031dce75003b4beb4b3",
+  "bytes": 1103751,
   "license": "CC-BY-3.0"
 }
