@@ -36,3 +36,13 @@ off.scriptlets.localhost#@#+js()
 ! Скриптлеты с entity и «host>>»: первый визит — через service worker, дальше — регистрация.
 scriptlets.*##+js(set, entityFlag, true)
 frameparent.localhost>>##+js(set, frameFlag, true)
+! Процедурная косметика и стили.
+procedural.localhost##.card:has-text(Реклама)
+procedural.localhost##.label:has-text(Спонсор):upward(2)
+procedural.localhost##.ad-box:remove()
+procedural.localhost##.promo:style(opacity: 0.5 !important)
+procedural.localhost##:xpath(//section[@data-kind="ad"])
+procedural.localhost##.feed-item:has(> .meta:has-text(sponsored))
+procedural.localhost##.late:has-text(Реклама)
+procedural.localhost##.excepted-proc:has-text(Реклама)
+procedural.localhost#@#.excepted-proc:has-text(Реклама)

@@ -23,6 +23,7 @@ describe('##selector', () => {
       include: [],
       exclude: [],
       selector: '.ad-banner',
+      kind: 'hide',
     });
   });
 
@@ -36,6 +37,7 @@ describe('##selector', () => {
       include: ['a.com', 'b.com'],
       exclude: ['sub.a.com'],
       selector: 'div[id^="ad-"]',
+      kind: 'hide',
     });
   });
 
@@ -75,6 +77,7 @@ describe('#@# исключения', () => {
       include: ['example.com'],
       exclude: [],
       selector: '.ad-banner',
+      kind: 'hide',
     });
   });
 
@@ -85,27 +88,21 @@ describe('#@# исключения', () => {
 
 describe('пропуск неподдерживаемого', () => {
   it.each([
-    ['example.com#?#div:-abp-has(.ad)', 'procedural'],
-    ['example.com#@?#div:-abp-has(.ad)', 'procedural'],
-    ['example.com#$?#div { display: none }', 'procedural'],
     ['example.com#$#abort-on-property-read ads', 'snippet'],
+    ['example.com#?#div:-abp-properties(width: 300px)', 'procedural-unsupported'],
+    ['##div:has-text(Реклама)', 'generic-procedural'],
     ['example.com#%#window.ads = false;', 'scriptlet'],
     ['example.com##+js(set-constant, ads, false)', 'scriptlet'],
     ['example.com#@#+js(set-constant, ads, false)', 'scriptlet'],
     ['example.com$$script[data-ad]', 'html-filter'],
     ['example.com##^script:has-text(ads)', 'html-filter'],
-    ['example.com##div:has-text(Реклама)', 'procedural'],
-    ['example.com##div:-abp-contains(ad)', 'procedural'],
-    ['example.com##div:style(display: none)', 'procedural'],
-    ['example.com##div:xpath(//div)', 'procedural'],
-    ['example.com##div:upward(2)', 'procedural'],
-    ['example.com##div:matches-css(display: block)', 'procedural'],
     ['example.com##div:foo-bar', 'unsupported-pseudo'],
     ['example.com##div::-webkit-scrollbar', 'unsupported-pseudo'],
-    ['example.com##article:has(header:has(.sponsored))', 'unsupported-pseudo'],
     ['example.com##div:has(::before)', 'unsupported-pseudo'],
     ['example.com##div[', 'invalid-selector'],
-    ['example.com##.nav {top: 0 !important}', 'css-injection'],
+    // Опечатка из списка: имя тега после псевдокласса — Chrome такой селектор не принимает.
+    ['example.com#?#div.a:has(> p)s', 'invalid-selector'],
+    ['example.com##.nav {background: url(x.png)}', 'style-invalid'],
     ['example.com##.a /* comment */', 'unsafe-selector'],
     ['example.com##.a}body{display:none', 'unsafe-selector'],
     ['[$path=/page]example.com##.ad', 'adguard-modifier'],

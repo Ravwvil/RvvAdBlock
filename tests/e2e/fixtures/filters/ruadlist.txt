@@ -5,3 +5,5 @@
 ||реклама.localhost^
 /regex-ad-\d+\.js/$script
 ##.ru-test-ad
+! ABP: :-abp-has с простым аргументом — обычный CSS :has().
+procedural.localhost#?#.old:-abp-has(> .inner-ad)

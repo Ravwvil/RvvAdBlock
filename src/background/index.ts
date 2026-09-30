@@ -1,6 +1,7 @@
 // Service worker расширения.
 // Все обработчики событий регистрируются синхронно на верхнем уровне модуля, чтобы Chrome
 // мог «разбудить» остановленный service worker по событию. Состояние в памяти не хранится.
+import type { CosmeticRequest } from '../shared/messages.ts';
 import { handleCosmeticRequest } from './cosmetic.ts';
 import { createSerialQueue } from './queue.ts';
 import { reconcile } from './reconcile.ts';
@@ -24,24 +25,23 @@ function syncState(reason: string): void {
 chrome.runtime.onInstalled.addListener(({ reason }) => syncState(`onInstalled:${reason}`));
 chrome.runtime.onStartup.addListener(() => syncState('onStartup'));
 
-function isCosmeticRequest(message: unknown): boolean {
-  return (
-    typeof message === 'object' &&
-    message !== null &&
-    (message as { type?: unknown }).type === 'cosmetic:request'
-  );
+function isCosmeticRequest(message: unknown): message is CosmeticRequest {
+  if (typeof message !== 'object' || message === null) return false;
+  const m = message as { type?: unknown; token?: unknown };
+  return m.type === 'cosmetic:request' && (m.token === undefined || typeof m.token === 'string');
 }
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   if (isCosmeticRequest(message)) {
     // Косметика и скриптлеты entity / «host>>» — параллельно, каждое со своей обработкой ошибок.
-    const cosmetic = handleCosmeticRequest(sender).catch((error: unknown) =>
-      console.error('Ошибка косметической фильтрации:', error),
-    );
+    const cosmetic = handleCosmeticRequest(sender, message.token).catch((error: unknown) => {
+      console.error('Ошибка косметической фильтрации:', error);
+      return { procedural: [] };
+    });
     const scriptlets = handleDynamicScriptlets(sender, (task) => queue.run(task)).catch(
       (error: unknown) => console.error('Ошибка внедрения скриптлетов:', error),
     );
-    void Promise.all([cosmetic, scriptlets]).finally(() => sendResponse({ ok: true }));
+    void Promise.all([cosmetic, scriptlets]).then(([response]) => sendResponse(response));
     return true;
   }
   void handleUiRequest(message, sender, queue).then(sendResponse);

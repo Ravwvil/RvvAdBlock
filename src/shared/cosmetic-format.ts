@@ -5,6 +5,7 @@
 // cosmetic/<list>/sNN.json        — Shard: доменные селекторы и исключения, разбитые по хешу домена
 import { hostnameChain } from './domain.ts';
 import type { FilterListId } from './filter-lists.ts';
+import type { ProceduralFilter } from './procedural.ts';
 
 export const COSMETIC_DIR = 'cosmetic';
 export const COSMETIC_META_PATH = `${COSMETIC_DIR}/meta.json`;
@@ -32,8 +33,12 @@ export interface CosmeticMeta {
 export interface ShardEntry {
   /** Селекторы, скрываемые на домене. */
   readonly h?: readonly string[];
-  /** Селекторы-исключения (#@#, ~domain): на домене не скрываются. */
+  /** Исключения (#@#, ~domain): селекторы и ключи стилей и процедурных фильтров. */
   readonly x?: readonly string[];
+  /** Стили: [ключ, CSS-правило «селектор{объявления}»]. */
+  readonly s?: readonly (readonly [string, string])[];
+  /** Процедурные фильтры: [ключ, фильтр] — выполняет content script. */
+  readonly p?: readonly (readonly [string, ProceduralFilter])[];
 }
 
 /** Ключ — hostname (punycode) или entity-ключ вида «google.*». */

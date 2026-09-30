@@ -270,6 +270,33 @@ function playerAdsPage(o: (host: string) => string): string {
 /** Страница, к ответу которой расширение добавляет CSP (правило $csp в фикстуре). */
 const CSP_PAGE = html('', '<script>window.__inlineRan = true;</script>');
 
+/** Страница для процедурной косметики и стилей (правила — в фикстурах ublock, ruadlist, adguardru). */
+const PROCEDURAL_PAGE = html(
+  '',
+  `<div class="card" id="card-ad">Реклама здесь</div>
+<div class="card" id="card-ok">Контент</div>
+<div id="wrap"><div><span class="label">Спонсор</span></div></div>
+<div class="ad-box" id="ad-box">ad box</div>
+<div class="promo" id="promo">promo</div>
+<section data-kind="ad" id="xsec">section</section>
+<div class="feed-item" id="feed-ad"><div class="meta">sponsored</div></div>
+<div class="feed-item" id="feed-ok"><div class="meta">news</div></div>
+<div class="old" id="old"><div class="inner-ad"></div></div>
+<div class="sticky" id="sticky" style="position: fixed">sticky</div>
+<div class="banner" id="banner-buy">Купить сейчас</div>
+<div class="banner" id="banner-ok">Новости</div>
+<div class="excepted-proc" id="excepted">Реклама, но с исключением</div>
+<script>
+setTimeout(() => {
+  const late = document.createElement('div');
+  late.className = 'late';
+  late.id = 'late';
+  late.textContent = 'Реклама, добавленная позже';
+  document.body.appendChild(late);
+}, 300);
+</script>`,
+);
+
 /** HLS-плейлист с рекламным сегментом (m3u-prune в фикстуре убирает ad-segment). */
 const PLAYLIST = [
   '#EXTM3U',
@@ -340,6 +367,9 @@ export async function startServer(): Promise<TestServer> {
     } else if (path === '/csp.html') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(CSP_PAGE);
+    } else if (path === '/procedural.html') {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end(PROCEDURAL_PAGE);
     } else if (path === '/scriptlets.html') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(SCRIPTLETS_PAGE);

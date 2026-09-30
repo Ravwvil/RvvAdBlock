@@ -22,7 +22,13 @@ const LISTS: Record<FilterListId, string> = {
   easyprivacy: '',
   ruadlist: '##.ad-ru\nexample.com##.ad-ru-specific',
   adguardru: '',
-  ublock: '',
+  ublock: [
+    'styled.com##.sticky:style(top: 0 !important)',
+    'styled.com##div:has-text(Реклама):upward(2)',
+    'styled.com##.box:has-text(skip)',
+    'styled.com#@#.box:has-text(skip)',
+    'styled.com##.promo:has-text(ad):style(opacity: 0)',
+  ].join('\n'),
   ublockfixes: '',
 };
 
@@ -182,5 +188,42 @@ describe('handleCosmeticRequest', () => {
     const { documentId, ...withoutDocument } = sender();
     await cosmetic.handleCosmeticRequest(withoutDocument);
     expect(mock.chrome.scripting.insertCSS).not.toHaveBeenCalled();
+  });
+});
+
+describe('стили и процедурные фильтры', () => {
+  const sender = (): chrome.runtime.MessageSender => ({
+    id: 'test-extension-id',
+    url: 'https://styled.com/',
+    frameId: 0,
+    documentId: 'doc-9',
+    tab: { id: 9, url: 'https://styled.com/' } as chrome.tabs.Tab,
+  });
+
+  it('стили — в CSS страницы, процедурные — content script, исключение #@# действует', async () => {
+    const plan = await cosmetic.planCosmetics('styled.com', null, ALL);
+    expect(plan?.css).toContain('.sticky{top:0!important}');
+    expect(plan?.procedural.map((f) => [f.selector, f.action[0]])).toEqual([
+      ['.promo', 'style'],
+      ['div', 'hide'],
+    ]);
+  });
+
+  it('CSS маркера вставляется только с корректным токеном', async () => {
+    const response = await cosmetic.handleCosmeticRequest(sender(), 'rvvabcdefgh12');
+    expect(response.procedural).toHaveLength(2);
+    const css = mock.chrome.scripting.insertCSS.mock.calls
+      .map(([injection]) => injection.css ?? '')
+      .join('');
+    expect(css).toContain('[rvvabcdefgh12~="h"]{display:none!important}');
+    expect(css).toContain('[rvvabcdefgh12~="s0"]{opacity:0!important}');
+
+    mock.chrome.scripting.insertCSS.mockClear();
+    const bad = await cosmetic.handleCosmeticRequest(sender(), 'x"]{}*{display:none');
+    expect(bad.procedural).toEqual([]);
+    const cssBad = mock.chrome.scripting.insertCSS.mock.calls
+      .map(([injection]) => injection.css ?? '')
+      .join('');
+    expect(cssBad).not.toContain('~="h"]');
   });
 });

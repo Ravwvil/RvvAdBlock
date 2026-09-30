@@ -130,6 +130,23 @@ export function checkSelector(selector: string): Skip | null {
 
   let problem: Skip | null = null;
   let hasRaw = false;
+  // css-tree принимает «:has(x)s» (имя тега после псевдокласса), Chrome — нет: имя тега может
+  // стоять только в начале составного селектора. Такая опечатка встречается в списках.
+  walk(ast, {
+    visit: 'Selector',
+    enter(node) {
+      let compoundStart = true;
+      node.children.forEach((child) => {
+        if (child.type === 'Combinator') {
+          compoundStart = true;
+          return;
+        }
+        if (child.type === 'TypeSelector' && !compoundStart) problem ??= skip('invalid-selector');
+        compoundStart = false;
+      });
+    },
+  });
+  if (problem) return problem;
   // Chrome не принимает :has() внутри :has() и псевдоэлементы внутри :has().
   let hasDepth = 0;
   walk(ast, {

@@ -18,9 +18,13 @@ export type UiRequest =
   /** Включить или выключить скриптлеты из встроенных списков. */
   | { readonly type: 'setScriptlets'; readonly enabled: boolean };
 
-/** Запрос от content script: применить косметику к документу-отправителю. */
+/**
+ * Запрос от content script: применить косметику к документу-отправителю. token — имя
+ * атрибута-маркера для процедурных фильтров (случайное для каждого документа).
+ */
 export interface CosmeticRequest {
   readonly type: 'cosmetic:request';
+  readonly token?: string;
 }
 
 export type Request = UiRequest | CosmeticRequest;

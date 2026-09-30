@@ -31,11 +31,12 @@ describe('compileList', () => {
     });
     expect(stats.cosmetic).toEqual({
       total: 4,
-      converted: 2,
-      skipped: { procedural: 1, scriptlet: 1 },
+      converted: 3,
+      skipped: { scriptlet: 1 },
     });
     expect(network).toHaveLength(3);
-    expect(cosmetic.map((c) => c.selector)).toEqual(['.ad', '.ad']);
+    // «#?#div:-abp-has(.ad)» — обычный CSS :has().
+    expect(cosmetic.map((c) => c.selector)).toEqual(['.ad', '.ad', 'div:has(.ad)']);
     expect(hostExceptions).toEqual([]);
   });
 

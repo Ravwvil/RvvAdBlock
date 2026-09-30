@@ -6,3 +6,6 @@
 ||adguard.localhost^$script
 ! Скриптлет в синтаксисе AdGuard выполняется кодом uBO.
 scriptlets.localhost#%#//scriptlet('set-constant', 'adguardFlag', 'true')
+! AdGuard: внедрение стиля и удаление по тексту.
+procedural.localhost#$#.sticky { position: static !important; }
+procedural.localhost#$?#.banner:contains(Купить) { remove: true; }

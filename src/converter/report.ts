@@ -81,7 +81,8 @@ export function formatReport(lists: readonly ListReport[], limits: LimitsResult)
         ? [
             `  ${''.padEnd(18)} общих ${list.cosmetic.generic} (+ ${list.cosmetic.conditional} с исключениями), ` +
               `доменных ${list.cosmetic.specificEntries} на ${list.cosmetic.specificDomains} доменах, ` +
-              `исключений ${list.cosmetic.exceptionEntries}`,
+              `исключений ${list.cosmetic.exceptionEntries}, стилей ${list.cosmetic.styleEntries}, ` +
+              `процедурных ${list.cosmetic.proceduralEntries}`,
           ]
         : []),
       ...(list.stats.conditionalExcluded > 0

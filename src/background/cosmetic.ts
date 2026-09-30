@@ -16,14 +16,22 @@ import {
   type Shard,
 } from '../shared/cosmetic-format.ts';
 import { FILTER_LIST_IDS, type FilterListId } from '../shared/filter-lists.ts';
+import { markerCss, PROCEDURAL_TOKEN_RE, type ProceduralFilter } from '../shared/procedural.ts';
 import type { Settings } from '../shared/settings.ts';
 import { loadSettings } from './settings-store.ts';
 
 export interface CosmeticPlan {
   /** CSS-файлы из пакета (общие селекторы списков). */
   readonly files: string[];
-  /** CSS-строка: доменные селекторы и общие селекторы с исключениями. */
+  /** CSS-строка: доменные селекторы, общие селекторы с исключениями и стили. */
   readonly css: string;
+  /** Процедурные фильтры для content script. */
+  readonly procedural: ProceduralFilter[];
+}
+
+/** Ответ content script на cosmetic:request. */
+export interface CosmeticResponse {
+  readonly procedural: readonly ProceduralFilter[];
 }
 
 interface PreparedMeta {
@@ -95,11 +103,15 @@ function genericFiles(scope: CosmeticScope): string[] {
   return scope.lists.flatMap((id) => scope.prepared.meta.lists[id]?.genericFile ?? []);
 }
 
-/** Доменные селекторы и общие селекторы с исключениями для хоста документа. */
-async function specificCss(scope: CosmeticScope): Promise<string> {
+/** Доменные селекторы, общие селекторы с исключениями, стили и процедурные фильтры хоста. */
+async function specificData(
+  scope: CosmeticScope,
+): Promise<{ css: string; procedural: ProceduralFilter[] }> {
   const { meta } = scope.prepared;
   const keys = lookupKeys(scope.frameHost);
   const selectors = new Set<string>();
+  const styles = new Map<string, string>();
+  const procedural = new Map<string, ProceduralFilter>();
   for (const id of scope.lists) {
     const listMeta = meta.lists[id];
     if (!listMeta) continue;
@@ -110,17 +122,30 @@ async function specificCss(scope: CosmeticScope): Promise<string> {
     );
     const hide = new Set<string>();
     const except = new Set<string>();
+    const listStyles = new Map<string, string>();
+    const listProcedural = new Map<string, ProceduralFilter>();
     for (const key of keys) {
       const entry = shards.get(pathOf(key))?.[key];
       entry?.h?.forEach((s) => hide.add(s));
       entry?.x?.forEach((s) => except.add(s));
+      entry?.s?.forEach(([k, css]) => listStyles.set(k, css));
+      entry?.p?.forEach(([k, filter]) => listProcedural.set(k, filter));
     }
     if (scope.allowGeneric) {
       for (const s of listMeta.conditional) if (!except.has(s)) selectors.add(s);
     }
     for (const s of hide) if (!except.has(s)) selectors.add(s);
+    for (const [k, css] of listStyles) if (!except.has(k)) styles.set(k, css);
+    for (const [k, filter] of listProcedural) if (!except.has(k)) procedural.set(k, filter);
   }
-  return hideCss([...selectors].sort());
+  const styleCss = [...styles.keys()]
+    .sort()
+    .map((k) => `${styles.get(k) ?? ''}\n`)
+    .join('');
+  return {
+    css: hideCss([...selectors].sort()) + styleCss,
+    procedural: [...procedural.keys()].sort().map((k) => procedural.get(k) as ProceduralFilter),
+  };
 }
 
 /**
@@ -134,7 +159,7 @@ export async function planCosmetics(
 ): Promise<CosmeticPlan | null> {
   const scope = scopeFor(await loadMeta(), frameHost, topHost, lists);
   if (!scope) return null;
-  return { files: genericFiles(scope), css: await specificCss(scope) };
+  return { files: genericFiles(scope), ...(await specificData(scope)) };
 }
 
 export function enabledLists(settings: Settings): FilterListId[] {
@@ -151,26 +176,35 @@ function hostOf(url: string | undefined): string | null {
   }
 }
 
-/** Обрабатывает запрос content script: решает, нужна ли косметика, и вставляет CSS. */
-export async function handleCosmeticRequest(sender: chrome.runtime.MessageSender): Promise<void> {
+const NOTHING: CosmeticResponse = { procedural: [] };
+
+/**
+ * Обрабатывает запрос content script: решает, нужна ли косметика, вставляет CSS и возвращает
+ * процедурные фильтры. token — имя атрибута-маркера, выбранное content script: CSS для него
+ * (скрытие и стили процедурных фильтров) вставляется здесь же.
+ */
+export async function handleCosmeticRequest(
+  sender: chrome.runtime.MessageSender,
+  token?: string,
+): Promise<CosmeticResponse> {
   const tabId = sender.tab?.id;
   const documentId = sender.documentId;
-  if (tabId === undefined || tabId < 0 || !documentId) return;
+  if (tabId === undefined || tabId < 0 || !documentId) return NOTHING;
 
   // Параллельно: настройки и метаданные косметики (после «холодного» старта SW это экономит время).
   const [settings, prepared] = await Promise.all([loadSettings(), loadMeta()]);
-  if (!settings.enabled) return;
+  if (!settings.enabled) return NOTHING;
 
   // Белый список действует на всю вкладку, включая фреймы, — как и правило allowAllRequests.
   const topHost = sender.frameId === 0 ? hostOf(sender.url) : hostOf(sender.tab?.url);
-  if (topHost && findAllowlistEntry(topHost, settings.allowlist)) return;
+  if (topHost && findAllowlistEntry(topHost, settings.allowlist)) return NOTHING;
 
   // Для about:blank и подобных фреймов берём origin документа.
   const frameHost = hostOf(sender.url) ?? hostOf(sender.origin);
-  if (!frameHost) return;
+  if (!frameHost) return NOTHING;
 
   const scope = scopeFor(prepared, frameHost, topHost, enabledLists(settings));
-  if (!scope) return;
+  if (!scope) return NOTHING;
 
   const target = { tabId, documentIds: [documentId] };
   const injections: Promise<void>[] = [];
@@ -179,8 +213,18 @@ export async function handleCosmeticRequest(sender: chrome.runtime.MessageSender
   if (files.length > 0) {
     injections.push(chrome.scripting.insertCSS({ target, files, origin: 'USER' }));
   }
-  const css = await specificCss(scope);
-  if (css) injections.push(chrome.scripting.insertCSS({ target, css, origin: 'USER' }));
+  const { css, procedural } = await specificData(scope);
+  const useProcedural = procedural.length > 0 && !!token && PROCEDURAL_TOKEN_RE.test(token);
+  const markers = useProcedural
+    ? markerCss(
+        token,
+        procedural.flatMap((f) => (f.action[0] === 'style' ? [f.action[1]] : [])),
+      )
+    : '';
+  if (css || markers) {
+    injections.push(chrome.scripting.insertCSS({ target, css: css + markers, origin: 'USER' }));
+  }
   // Документ мог уже исчезнуть (переход, закрытие вкладки) — это не ошибка.
   await Promise.allSettled(injections);
+  return useProcedural ? { procedural } : NOTHING;
 }

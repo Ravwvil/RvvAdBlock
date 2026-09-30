@@ -17,6 +17,7 @@ import {
   type ShardEntry,
 } from '../shared/cosmetic-format.ts';
 import type { FilterListId } from '../shared/filter-lists.ts';
+import type { ProceduralFilter } from '../shared/procedural.ts';
 import type { CosmeticFilter } from './cosmetic.ts';
 import type { HostException } from './network.ts';
 
@@ -42,6 +43,10 @@ export interface CosmeticListStats {
   exceptionEntries: number;
   /** Общие селекторы, отключённые глобальным исключением #@# без доменов. */
   globallyExcepted: number;
+  /** Пар «домен → стиль». */
+  styleEntries: number;
+  /** Пар «домен → процедурный фильтр». */
+  proceduralEntries: number;
 }
 
 export interface CosmeticOutput {
@@ -50,6 +55,17 @@ export interface CosmeticOutput {
   readonly genericCss: ReadonlyMap<FilterListId, string>;
   readonly shards: ReadonlyMap<FilterListId, readonly Shard[]>;
   readonly stats: ReadonlyMap<FilterListId, CosmeticListStats>;
+}
+
+function addToMap<T>(
+  map: Map<string, Map<string, T>>,
+  domain: string,
+  key: string,
+  value: T,
+): void {
+  let inner = map.get(domain);
+  if (!inner) map.set(domain, (inner = new Map<string, T>()));
+  inner.set(key, value);
 }
 
 function addTo(map: Map<string, Set<string>>, key: string, value: string): void {
@@ -100,6 +116,8 @@ export function buildCosmetic(
     const generic = new Set<string>();
     const conditional = new Set<string>();
     const hide = new Map<string, Set<string>>();
+    const styles = new Map<string, Map<string, string>>();
+    const procs = new Map<string, Map<string, ProceduralFilter>>();
     const except = new Map<string, Set<string>>();
     let globallyExcepted = 0;
 
@@ -109,7 +127,15 @@ export function buildCosmetic(
         globallyExcepted++;
         continue;
       }
-      if (f.include.length === 0) {
+      if (f.kind !== 'hide') {
+        // Стили и процедурные фильтры — только доменные (общие отсеяны при разборе).
+        for (const domain of f.include) {
+          if (f.kind === 'style' && f.css) addToMap(styles, domain, f.selector, f.css);
+          if (f.kind === 'procedural' && f.procedural) {
+            addToMap(procs, domain, f.selector, f.procedural);
+          }
+        }
+      } else if (f.include.length === 0) {
         // Общий фильтр; «~a.com##sel» — общий с исключением на a.com.
         if (f.exclude.length > 0 || exceptedSelectors.has(f.selector)) conditional.add(f.selector);
         else generic.add(f.selector);
@@ -125,6 +151,9 @@ export function buildCosmetic(
     // Исключения других списков нужны только для селекторов этого списка.
     const ownSelectors = new Set<string>(conditional);
     for (const set of hide.values()) for (const s of set) ownSelectors.add(s);
+    for (const map of [...styles.values(), ...procs.values()]) {
+      for (const key of map.keys()) ownSelectors.add(key);
+    }
     for (const [domain, selectors] of exceptionsByDomain) {
       for (const selector of selectors) {
         if (ownSelectors.has(selector)) addTo(except, domain, selector);
@@ -132,17 +161,34 @@ export function buildCosmetic(
     }
 
     const listShards: Record<string, ShardEntry>[] = Array.from({ length: shardCount }, () => ({}));
-    const domains = [...new Set([...hide.keys(), ...except.keys()])].sort();
+    const domains = [
+      ...new Set([...hide.keys(), ...except.keys(), ...styles.keys(), ...procs.keys()]),
+    ].sort();
     let specificEntries = 0;
     let exceptionEntries = 0;
+    let styleEntries = 0;
+    let proceduralEntries = 0;
+    const byKey = <T>(map: Map<string, T> | undefined): [string, T][] =>
+      [...(map ?? new Map<string, T>())].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     for (const domain of domains) {
-      const entry: { h?: string[]; x?: string[] } = {};
+      const entry: {
+        h?: string[];
+        x?: string[];
+        s?: [string, string][];
+        p?: [string, ProceduralFilter][];
+      } = {};
       const h = hide.get(domain);
       const x = except.get(domain);
       if (h?.size) entry.h = [...h].sort();
       if (x?.size) entry.x = [...x].sort();
+      const s = byKey(styles.get(domain));
+      const p = byKey(procs.get(domain));
+      if (s.length > 0) entry.s = s;
+      if (p.length > 0) entry.p = p;
       specificEntries += entry.h?.length ?? 0;
       exceptionEntries += entry.x?.length ?? 0;
+      styleEntries += s.length;
+      proceduralEntries += p.length;
       const shard = listShards[shardIndex(domain, shardCount)];
       if (shard) shard[domain] = entry;
     }
@@ -161,6 +207,8 @@ export function buildCosmetic(
       specificEntries,
       exceptionEntries,
       globallyExcepted,
+      styleEntries,
+      proceduralEntries,
     });
   }
 

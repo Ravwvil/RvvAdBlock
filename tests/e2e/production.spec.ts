@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { DnrRule } from '../../src/converter/dnr-types.ts';
 import type { CosmeticMeta, Shard } from '../../src/shared/cosmetic-format.ts';
 import { HIDE_DECLARATION } from '../../src/shared/cosmetic-format.ts';
+import type { ProceduralSelector } from '../../src/shared/procedural.ts';
 import { FILTER_LISTS } from '../../src/shared/filter-lists.ts';
 import { SCRIPTLET_SCRIPT_PREFIX, type ScriptletsMeta } from '../../src/shared/scriptlets.ts';
 import { YOUTUBE_SCRIPT_ID } from '../../src/shared/youtube.ts';
@@ -172,6 +173,8 @@ test.describe('продакшен-сборка', () => {
   test('все CSS-селекторы корректны в Chromium', async () => {
     const meta = readJson<CosmeticMeta>(join(DIST_PROD, 'cosmetic', 'meta.json'));
     const selectors = new Set<string>();
+    const styles = new Set<string>();
+    const procedural: ProceduralSelector[] = [];
     const genericFiles: { css: string; rules: number }[] = [];
     for (const [id, list] of Object.entries(meta.lists)) {
       list.conditional.forEach((s) => selectors.add(s));
@@ -182,8 +185,10 @@ test.describe('продакшен-сборка', () => {
       for (let i = 0; i < meta.shardCount; i++) {
         const path = join(DIST_PROD, 'cosmetic', id, `s${String(i).padStart(2, '0')}.json`);
         for (const entry of Object.values(readJson<Shard>(path))) {
+          // В x бывают и ключи процедурных фильтров — это не CSS, в выдачу они не попадают.
           entry.h?.forEach((s) => selectors.add(s));
-          entry.x?.forEach((s) => selectors.add(s));
+          entry.s?.forEach(([, css]) => styles.add(css));
+          entry.p?.forEach(([, filter]) => procedural.push(filter));
         }
       }
     }
@@ -211,5 +216,49 @@ test.describe('продакшен-сборка', () => {
       [...selectors],
     );
     expect(invalid).toEqual([]);
+
+    // Стили: каждое правило «селектор{объявления}» разбирается, объявления не отброшены.
+    const badStyles = await extension().evaluate(
+      (list) =>
+        list.filter((css) => {
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync(css);
+          const rule = sheet.cssRules[0] as CSSStyleRule | undefined;
+          return sheet.cssRules.length !== 1 || !rule || rule.style.length === 0;
+        }),
+      [...styles],
+    );
+    expect(styles.size).toBeGreaterThan(100);
+    expect(badStyles).toEqual([]);
+
+    // Процедурные: CSS-префиксы и продолжения (spath) — корректные селекторы для querySelectorAll.
+    const cssParts: string[] = [];
+    const collect = (sel: ProceduralSelector, relative: boolean): void => {
+      if (sel.selector !== '') {
+        cssParts.push(
+          /^[>+~]/.test(sel.selector) && relative ? `:scope ${sel.selector}` : sel.selector,
+        );
+      }
+      for (const task of sel.tasks) {
+        if (task[0] === 'spath') cssParts.push(`:scope > :nth-child(1)${task[1]}`);
+        if (task[0] === 'upward' && typeof task[1] === 'string') cssParts.push(task[1]);
+        if (task[0] === 'if' || task[0] === 'if-not') collect(task[1], true);
+      }
+    };
+    for (const filter of procedural) collect(filter, false);
+    expect(procedural.length).toBeGreaterThan(100);
+    const badParts = await extension().evaluate(
+      (list) =>
+        list.filter((css) => {
+          try {
+            document.body.querySelectorAll(css);
+            return false;
+          } catch {
+            return true;
+          }
+        }),
+      [...new Set(cssParts)],
+    );
+    expect(badParts).toEqual([]);
   });
 });
