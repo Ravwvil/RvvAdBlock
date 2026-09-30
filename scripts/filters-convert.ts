@@ -14,7 +14,7 @@ const { values } = parseArgs({
 if (values.profile !== 'prod' && values.profile !== 'e2e') {
   throw new Error(`Неизвестный профиль: ${values.profile}`);
 }
-runConversion({
+await runConversion({
   profile: values.profile,
   outDir: join(ROOT, values.out ?? join('build', 'generated')),
 });

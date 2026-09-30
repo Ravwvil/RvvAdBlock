@@ -9,6 +9,9 @@ const GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA
 export interface ServedRequest {
   readonly host: string;
   readonly path: string;
+  readonly method: string;
+  /** Строка запроса с «?» или пустая. */
+  readonly search: string;
 }
 
 export interface TestServer {
@@ -16,8 +19,8 @@ export interface TestServer {
   /** http://<host>:<port> */
   origin(host: string): string;
   readonly requests: ServedRequest[];
-  /** Был ли запрос к host с путём path (точное совпадение пути без query). */
-  requested(host: string, path: string): boolean;
+  /** Был ли запрос к host с путём path (точное совпадение пути без query), с методом method. */
+  requested(host: string, path: string, method?: string): boolean;
   reset(): void;
   close(): Promise<void>;
 }
@@ -227,6 +230,46 @@ window.addEventListener('load', () => setTimeout(() => {
   );
 }
 
+/** Рекламный VAST: если бы расширение не подменило ответ, плеер показал бы ролик ad-1. */
+const AD_VAST =
+  '<VAST version="3.0"><Ad id="ad-1"><InLine><AdTitle>ad</AdTitle></InLine></Ad></VAST>';
+
+/**
+ * Страница с «плеером»: IMA SDK, VAST-запрос, преролл, маячок. Результаты — в window.__result.
+ * Правила для этих адресов — в фикстуре tests/e2e/fixtures/filters/ublock.txt.
+ */
+function playerAdsPage(o: (host: string) => string): string {
+  const player = o('player.localhost');
+  return html(
+    `<script src="${player}/ima3.js"></script>
+<script src="${player}/excepted.js" onerror="window.__exceptedBlocked = true"></script>`,
+    `<video id="preroll" src="${player}/preroll.mp4" preload="auto" muted></video>
+<script>
+(async () => {
+  const result = {};
+  result.ima = typeof window.google?.ima?.AdsLoader === 'function';
+  result.exceptedBlocked = window.__exceptedBlocked === true;
+  result.vast = await (await fetch('${player}/vast.xml')).text();
+  const video = document.getElementById('preroll');
+  await new Promise((resolve) => {
+    if (video.readyState >= 1) return resolve();
+    video.onloadedmetadata = resolve;
+    video.onerror = resolve;
+    setTimeout(resolve, 5000);
+  });
+  result.videoDuration = video.duration;
+  const send = (method) => fetch('${player}/beacon', { method, mode: 'no-cors' }).then(() => 'sent', () => 'blocked');
+  result.beaconPost = await send('POST');
+  result.beaconGet = await send('GET');
+  window.__result = result;
+})();
+</script>`,
+  );
+}
+
+/** Страница, к ответу которой расширение добавляет CSP (правило $csp в фикстуре). */
+const CSP_PAGE = html('', '<script>window.__inlineRan = true;</script>');
+
 function watchPage(scenario: string | null): string {
   if (scenario === 'guards') return guardsPage();
   if (scenario === 'wall' || scenario === 'ssap') return playerPage(scenario);
@@ -242,9 +285,23 @@ export async function startServer(): Promise<TestServer> {
     const host = (req.headers.host ?? '').replace(/:\d+$/, '');
     const url = new URL(req.url ?? '/', 'http://x');
     const path = url.pathname;
-    requests.push({ host, path });
+    requests.push({ host, path, method: req.method ?? 'GET', search: url.search });
     res.setHeader('cache-control', 'no-store');
-    if (path === '/page.html') {
+    // Страницы тестов читают ответы других *.localhost через fetch.
+    res.setHeader('access-control-allow-origin', '*');
+    if (path === '/player.html') {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end(playerAdsPage(origin));
+    } else if (path === '/csp.html') {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end(CSP_PAGE);
+    } else if (path === '/vast.xml') {
+      res.setHeader('content-type', 'text/xml');
+      res.end(AD_VAST);
+    } else if (path === '/beacon') {
+      res.statusCode = 204;
+      res.end();
+    } else if (path === '/page.html') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(page(origin));
     } else if (path === '/frame.html') {
@@ -279,7 +336,10 @@ export async function startServer(): Promise<TestServer> {
     port,
     origin,
     requests,
-    requested: (host, path) => requests.some((r) => r.host === host && r.path === path),
+    requested: (host, path, method) =>
+      requests.some(
+        (r) => r.host === host && r.path === path && (method === undefined || r.method === method),
+      ),
     reset: () => {
       requests.length = 0;
     },

@@ -87,10 +87,10 @@ describe('шаблоны URL', () => {
 });
 
 describe('исключения @@', () => {
-  it('@@ → allow с тем же приоритетом (allow побеждает block при равном приоритете)', () => {
+  it('@@ → allow с приоритетом выше обычной блокировки', () => {
     const { rule, mergeHost } = single('@@||example.com/ads.js');
     expect(rule.action.type).toBe('allow');
-    expect(rule.priority).toBe(1);
+    expect(rule.priority).toBe(2);
     expect(mergeHost).toBeNull();
   });
 
@@ -102,7 +102,7 @@ describe('исключения @@', () => {
     const result = convert('@@||example.com^$document');
     expect(result.rules).toHaveLength(1);
     expect(result.rules[0]!.rule).toEqual({
-      priority: 1,
+      priority: 2,
       action: { type: 'allowAllRequests' },
       condition: { urlFilter: '||example.com^', resourceTypes: ['main_frame', 'sub_frame'] },
     });
@@ -119,6 +119,7 @@ describe('исключения @@', () => {
     expect(convert('@@||example.com^$generichide')).toEqual({
       rules: [],
       hostExceptions: [{ kind: 'generichide', domains: ['example.com'] }],
+      modifierExceptions: [],
     });
     expect(convert('@@||example.com^$elemhide').hostExceptions).toEqual([
       { kind: 'elemhide', domains: ['example.com'] },
@@ -190,8 +191,8 @@ describe('модификаторы', () => {
   });
 
   it('$important повышает приоритет блокировки и исключения', () => {
-    expect(single('||a.com^$important').rule.priority).toBe(2);
-    expect(single('@@||a.com^$important').rule.priority).toBe(3);
+    expect(single('||a.com^$important').rule.priority).toBe(3);
+    expect(single('@@||a.com^$important').rule.priority).toBe(4);
   });
 
   it('$match-case → isUrlFilterCaseSensitive и без слияния', () => {
@@ -261,10 +262,10 @@ describe('пропуск неподдерживаемого', () => {
     ['||a.com^$popup', 'popup'],
     ['*$popunder,domain=a.com', 'popup'],
     ['||a.com^$badfilter', 'badfilter'],
-    ['||a.com^$csp=script-src none', 'unsupported-option'],
-    ['||a.com/ad.js$redirect=noop.js', 'unsupported-option'],
-    ['||a.com^$removeparam=utm_source', 'unsupported-option'],
-    ['||a.com^$rewrite=abp-resource:blank-js', 'unsupported-option'],
+    ['||a.com^$header=via:1.1', 'unsupported-option'],
+    ['||a.com^$urlskip=?url', 'unsupported-option'],
+    ['||a.com^$strict1p', 'unsupported-option'],
+    ['||a.com^$replace=/a/b/', 'unsupported-option'],
     ['||a.com^$foobar', 'unknown-option'],
     ['||a.com^$domain=google.*', 'entity-domain'],
     ['||a.com^$domain=~[::1]', 'invalid-domain'],
@@ -277,7 +278,7 @@ describe('пропуск неподдерживаемого', () => {
   });
 
   it('деталь причины содержит имя модификатора', () => {
-    expect(skipped('||a.com^$csp=x')).toEqual({ skip: 'unsupported-option', detail: 'csp' });
+    expect(skipped('||a.com^$header=x')).toEqual({ skip: 'unsupported-option', detail: 'header' });
   });
 
   it('пустой модификатор «$_» (AdGuard, uBO) ничего не меняет', () => {

@@ -3,10 +3,10 @@
 RvvAdBlock включает правила, полученные из перечисленных ниже списков фильтров.
 Списки скачиваются на этапе сборки (`npm run filters:update`) и **изменяются**: их фильтры
 конвертируются в формат правил `chrome.declarativeNetRequest` и в CSS для скрытия элементов,
-а фильтры, которые не поддерживаются (scriptlets, процедурные фильтры, `$popup`, `$csp`,
-`$redirect` и т. п.), удаляются. Директивы `!#include` заменяются содержимым включаемых файлов,
-из ветвей `!#if` остаются только правила для Chromium MV3. Производные правила распространяются
-на условиях лицензий исходных списков.
+а фильтры, которые не поддерживаются (`$popup`, `$replace`, HTML-фильтры и т. п.), удаляются.
+Директивы `!#include` заменяются содержимым включаемых файлов, из ветвей `!#if` остаются только
+правила для Chromium MV3. Производные правила распространяются на условиях лицензий исходных
+списков.
 
 ## EasyList
 
@@ -61,6 +61,20 @@ RvvAdBlock включает правила, полученные из переч
 
 - Авторы и лицензия — как у uBlock filters.
 - Источник: <https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt>
+
+## Код uBlock Origin: заглушки и скриптлеты
+
+- Авторы: Raymond Hill (gorhill) и участники проекта uBlock Origin — <https://github.com/gorhill/uBlock>
+- Лицензия: GNU GPL v3 или более поздняя — <https://github.com/gorhill/uBlock/blob/master/LICENSE.txt>.
+  Текст: [GPL-3.0.txt](GPL-3.0.txt).
+- Что входит в пакет **без изменений** (каталог `vendor/ubo/` репозитория, версия и sha256 каждого
+  файла — в `vendor/ubo/meta.json`):
+  - заглушки для `$redirect` из `src/web_accessible_resources/` (в пакете — `web_accessible_resources/`):
+    пустые скрипты, VAST/VMAP, картинки, аудио и видео, имитации SDK Google IMA, GPT, AdSense,
+    Google Analytics и др.;
+  - таблица имён заглушек и их псевдонимов `src/js/redirect-resources.js`;
+  - модули скриптлетов `src/js/resources/` и их зависимости `arglist-parser.js`, `jsonpath.js`,
+    `urlskip.js`.
 
 ## Скрипт для YouTube
 

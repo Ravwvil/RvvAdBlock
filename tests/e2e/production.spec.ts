@@ -116,6 +116,35 @@ test.describe('продакшен-сборка', () => {
     expect(unsupported).toEqual([]);
   });
 
+  test('заглушки $redirect есть в пакете и объявлены в web_accessible_resources', () => {
+    const manifest = readJson<{
+      web_accessible_resources: {
+        resources: string[];
+        matches: string[];
+        use_dynamic_url: boolean;
+      }[];
+    }>(join(DIST_PROD, 'manifest.json'));
+    const [war] = manifest.web_accessible_resources;
+    expect(war).toMatchObject({ matches: ['<all_urls>'], use_dynamic_url: true });
+    const declared = new Set(war?.resources);
+
+    const targets = new Set<string>();
+    for (const file of readdirSync(join(DIST_PROD, 'rulesets'))) {
+      for (const rule of readJson<DnrRule[]>(join(DIST_PROD, 'rulesets', file))) {
+        if (rule.action.type !== 'redirect') continue;
+        const path = rule.action.redirect.extensionPath;
+        if (path) targets.add(path.slice(1));
+      }
+    }
+    expect(targets.size).toBeGreaterThan(10);
+    for (const target of targets) {
+      expect(declared.has(target), `${target} в web_accessible_resources`).toBe(true);
+      expect(readFileSync(join(DIST_PROD, target)).length, target).toBeGreaterThanOrEqual(0);
+    }
+    // Лишнего в web_accessible_resources нет: только заглушки, на которые ссылаются правила.
+    expect([...declared].sort()).toEqual([...targets].sort());
+  });
+
   test('все CSS-селекторы корректны в Chromium', async () => {
     const meta = readJson<CosmeticMeta>(join(DIST_PROD, 'cosmetic', 'meta.json'));
     const selectors = new Set<string>();

@@ -51,6 +51,9 @@ export function formatReport(lists: readonly ListReport[], limits: LimitsResult)
       categoryLine('Сетевые фильтры:', list.stats.network),
       `  ${'Правила DNR:'.padEnd(18)} ${String(r.rules).padStart(6)} ` +
         `(block ${r.block}, allow ${r.allow}, allowAllRequests ${r.allowAllRequests}, regex ${r.regex})`,
+      `  ${''.padEnd(18)} заглушки ${r.redirect}, удаление параметров ${r.removeparam}, ` +
+        `заголовки ${r.modifyHeaders}; исключениями модификаторов удалено ` +
+        `${r.modifierExceptions.dropped}, сужено ${r.modifierExceptions.narrowed}`,
       `  ${''.padEnd(18)} слито ${r.mergedFilters} фильтров «||host^» в ${r.mergedRules} правил ` +
         `с requestDomains; избыточных доменов ${r.redundantDomains}, дублей ${r.duplicates}`,
       categoryLine('Косметика:', list.stats.cosmetic),

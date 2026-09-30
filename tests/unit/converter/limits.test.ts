@@ -81,4 +81,40 @@ describe('checkStaticLimits', () => {
     expect(errors.join('\n')).toMatch(/allowAllRequests/);
     expect(errors.join('\n')).toMatch(/одновременно/);
   });
+
+  it('проверяет redirect и modifyHeaders', () => {
+    const rule = (id: number, action: DnrRule['action']): DnrRule => ({
+      id,
+      priority: 2,
+      action,
+      condition: { urlFilter: `/x${id}` },
+    });
+    const { errors } = checkStaticLimits([
+      {
+        id: 'bad',
+        rules: [
+          rule(1, { type: 'redirect', redirect: { extensionPath: 'noop.js' } }),
+          rule(2, { type: 'redirect', redirect: {} }),
+          rule(3, { type: 'modifyHeaders' }),
+          rule(4, {
+            type: 'modifyHeaders',
+            requestHeaders: [{ header: 'cookie', operation: 'append', value: 'a=1' }],
+          }),
+          rule(5, {
+            type: 'modifyHeaders',
+            responseHeaders: [{ header: 'Set-Cookie', operation: 'remove', value: 'x' }],
+          }),
+          rule(6, { type: 'redirect', redirect: { extensionPath: '/war/noop.js' } }),
+        ],
+      },
+    ]);
+    const text = errors.join('\n');
+    expect(text).toMatch(/правило 1: extensionPath должен начинаться с «\/»/);
+    expect(text).toMatch(/правило 2: redirect должен задавать ровно одно/);
+    expect(text).toMatch(/правило 3: modifyHeaders без заголовков/);
+    expect(text).toMatch(/правило 4: append для заголовка запроса/);
+    expect(text).toMatch(/правило 5: заголовок «Set-Cookie»/);
+    expect(text).toMatch(/правило 5: value нужен/);
+    expect(text).not.toMatch(/правило 6/);
+  });
 });

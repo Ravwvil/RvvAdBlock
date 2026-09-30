@@ -1,8 +1,9 @@
 // Конвертация всех встроенных списков: rulesets DNR + filters-meta.json + отчёт.
 // Используется и `npm run build`, и `npm run filters:update` / `filters:convert`.
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { compileList } from '../../src/converter/compile.ts';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { BadfilterIndex } from '../../src/converter/badfilter.ts';
+import { collectBadfilters, compileList } from '../../src/converter/compile.ts';
 import { buildCosmetic, type CosmeticOutput } from '../../src/converter/cosmetic-build.ts';
 import type { DnrRule } from '../../src/converter/dnr-types.ts';
 import { checkStaticLimits } from '../../src/converter/limits.ts';
@@ -21,6 +22,7 @@ import type { RulesetResource } from './manifest.ts';
 import { ROOT } from './paths.ts';
 import { readRawList } from './raw-lists.ts';
 import { readRegexSupport, regexKey, type RegexCheck } from './regex-support.ts';
+import { loadRedirectCatalog, UBO_DIR, verifyUboVendor } from './ubo-vendor.ts';
 
 export type BuildProfile = 'prod' | 'e2e';
 
@@ -32,6 +34,8 @@ export interface ConversionOptions {
 
 export interface ConversionResult {
   readonly rulesets: RulesetResource[];
+  /** Заглушки для $redirect, скопированные в пакет (пути относительно корня пакета). */
+  readonly redirectFiles: readonly string[];
 }
 
 /** Исходники списков: реальные (filters/raw) или фикстуры для e2e-тестов. */
@@ -69,16 +73,44 @@ export function collectRegexCandidates(profile: BuildProfile): RegexCheck[] {
   return [...found.values()];
 }
 
-export function runConversion(options: ConversionOptions): ConversionResult {
+/** Пути заглушек, на которые ссылаются правила (без ведущего «/»). */
+function usedRedirectFiles(rulesets: readonly (readonly DnrRule[])[]): string[] {
+  const files = new Set<string>();
+  for (const rules of rulesets) {
+    for (const rule of rules) {
+      if (rule.action.type !== 'redirect') continue;
+      const path = rule.action.redirect.extensionPath;
+      if (path) files.add(path.replace(/^\/+/, ''));
+    }
+  }
+  return [...files].sort();
+}
+
+export async function runConversion(options: ConversionOptions): Promise<ConversionResult> {
   const rawDir = rawListsDir(options.profile);
   const verifyRegex = regexVerifierFromFile(rawDir);
+  verifyUboVendor();
+  const redirects = await loadRedirectCatalog();
   const reports: ListReport[] = [];
-  const built = FILTER_LISTS.map((list) => {
-    const raw = readRawList(rawDir, list.id);
-    const compiled = compileList(raw.text, { verifyRegex });
-    const ruleset = buildRuleset(compiled.network);
-    return { list, raw, compiled, ruleset };
-  });
+  const raws = FILTER_LISTS.map((list) => ({ list, raw: readRawList(rawDir, list.id) }));
+
+  // $badfilter и исключения модификаторов действуют на все списки сразу, как в uBO.
+  const badfilters = new BadfilterIndex();
+  for (const { raw } of raws) collectBadfilters(raw.text, badfilters);
+  const compiledLists = raws.map(({ list, raw }) => ({
+    list,
+    raw,
+    compiled: compileList(raw.text, {
+      verifyRegex,
+      resolveRedirect: redirects.resolve,
+      badfilters,
+    }),
+  }));
+  const modifierExceptions = compiledLists.flatMap((c) => c.compiled.modifierExceptions);
+  const built = compiledLists.map((c) => ({
+    ...c,
+    ruleset: buildRuleset(c.compiled.network, { modifierExceptions }),
+  }));
 
   const cosmetic = buildCosmetic(
     built.map((b) => ({
@@ -143,7 +175,18 @@ export function runConversion(options: ConversionOptions): ConversionResult {
   const meta: FiltersMeta = { lists: metaLists };
   writeFileSync(join(options.outDir, FILTERS_META_PATH), JSON.stringify(meta, null, 2) + '\n');
   writeCosmetic(options.outDir, cosmetic);
-  return { rulesets };
+  const redirectFiles = usedRedirectFiles(built.map((b) => b.ruleset.rules));
+  copyRedirectFiles(options.outDir, redirectFiles);
+  return { rulesets, redirectFiles };
+}
+
+/** Заглушки uBO, на которые ссылаются правила, — в пакет (vendor/ubo/web_accessible_resources). */
+function copyRedirectFiles(outDir: string, files: readonly string[]): void {
+  for (const file of files) {
+    const target = join(outDir, file);
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(join(UBO_DIR, file), target);
+  }
 }
 
 function writeCosmetic(outDir: string, cosmetic: CosmeticOutput): void {

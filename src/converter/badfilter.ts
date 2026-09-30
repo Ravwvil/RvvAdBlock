@@ -1,0 +1,98 @@
+// $badfilter: фильтр с этим модификатором отменяет такой же фильтр без него — в любом из
+// встроенных списков (как в uBO). Если в $badfilter есть $domain= и его домены — часть доменов
+// фильтра, отменяется только эта часть: фильтр остаётся с оставшимися доменами.
+import { splitNetworkFilter } from './network.ts';
+
+const DOMAIN_OPTION_RE = /^(domain|from)=/i;
+
+interface NormalizedFilter {
+  /** Фильтр без $domain= и $badfilter, модификаторы в нижнем регистре и отсортированы. */
+  readonly key: string;
+  /** Элементы $domain= (с «~», если есть), отсортированы; пусто — модификатора нет. */
+  readonly domains: readonly string[];
+  readonly badfilter: boolean;
+}
+
+function normalize(line: string): NormalizedFilter {
+  const { exception, pattern, options } = splitNetworkFilter(line);
+  const rest: string[] = [];
+  let domains: string[] = [];
+  let badfilter = false;
+  for (const raw of options) {
+    const option = raw.trim();
+    const lower = option.toLowerCase();
+    if (lower === 'badfilter') {
+      badfilter = true;
+    } else if (DOMAIN_OPTION_RE.test(option)) {
+      domains = option
+        .slice(option.indexOf('=') + 1)
+        .split('|')
+        .map((d) => d.trim().toLowerCase())
+        .filter((d) => d !== '');
+    } else {
+      // Значение модификатора (например, CSP) сохраняет регистр, имя — нет.
+      const eq = option.indexOf('=');
+      rest.push(eq < 0 ? lower : lower.slice(0, eq) + option.slice(eq));
+    }
+  }
+  const key = `${exception ? '@@' : ''}${pattern}$${rest.sort().join(',')}`;
+  return { key, domains: [...new Set(domains)].sort(), badfilter };
+}
+
+/** Что сделать с фильтром: отменить целиком, переписать с другими доменами или оставить. */
+export type BadfilterVerdict = { readonly cancel: true } | { readonly rewrite: string } | null;
+
+export class BadfilterIndex {
+  /** key → наборы доменов из $badfilter (пустой набор — фильтр без $domain=). */
+  private readonly entries = new Map<string, (readonly string[])[]>();
+
+  /** Запоминает строку, если это $badfilter. Возвращает true для $badfilter. */
+  add(line: string): boolean {
+    if (!/badfilter/i.test(line)) return false;
+    const filter = normalize(line);
+    if (!filter.badfilter) return false;
+    const list = this.entries.get(filter.key) ?? [];
+    list.push(filter.domains);
+    this.entries.set(filter.key, list);
+    return true;
+  }
+
+  get size(): number {
+    return [...this.entries.values()].reduce((sum, list) => sum + list.length, 0);
+  }
+
+  resolve(line: string): BadfilterVerdict {
+    if (this.entries.size === 0) return null;
+    const filter = normalize(line);
+    if (filter.badfilter) return null;
+    const list = this.entries.get(filter.key);
+    if (!list) return null;
+    let domains = filter.domains;
+    let changed = false;
+    for (const bad of list) {
+      if (bad.length === domains.length && bad.every((d, i) => d === domains[i])) {
+        return { cancel: true };
+      }
+      // Частичная отмена: все домены $badfilter есть в фильтре.
+      if (bad.length > 0 && bad.every((d) => domains.includes(d))) {
+        domains = domains.filter((d) => !bad.includes(d));
+        changed = true;
+      }
+    }
+    if (!changed) return null;
+    // Без положительных доменов фильтр стал бы общим — такого uBO не допускает.
+    if (!domains.some((d) => !d.startsWith('~'))) return { cancel: true };
+    return { rewrite: withDomains(line, domains) };
+  }
+}
+
+/** Та же строка фильтра с другим списком $domain=. */
+function withDomains(line: string, domains: readonly string[]): string {
+  const { exception, pattern, options } = splitNetworkFilter(line);
+  const rewritten = options.map((option) =>
+    DOMAIN_OPTION_RE.test(option.trim())
+      ? `${option.trim().split('=')[0]}=${domains.join('|')}`
+      : option,
+  );
+  return `${exception ? '@@' : ''}${pattern}$${rewritten.join(',')}`;
+}

@@ -1,12 +1,20 @@
-// Сборка статического ruleset: слияние «||host^» в requestDomains, дедупликация, присвоение id.
-import type { DnrCondition, DnrRule, DnrRuleDraft } from './dnr-types.ts';
-import type { ConvertedRule } from './network.ts';
+// Сборка статического ruleset: исключения модификаторов, слияние «||host^» в requestDomains,
+// слияние $removeparam с одинаковым условием, дедупликация, присвоение id.
+import { isBlockingRule, type DnrCondition, type DnrRule, type DnrRuleDraft } from './dnr-types.ts';
+import { applyModifierExceptions, type ModifierExceptionStats } from './modifier-exceptions.ts';
+import type { ConvertedRule, ModifierException } from './network.ts';
 
 export interface RulesetStats {
   rules: number;
   block: number;
   allow: number;
   allowAllRequests: number;
+  /** Перенаправления на заглушки ($redirect). */
+  redirect: number;
+  /** Удаление параметров из URL ($removeparam). */
+  removeparam: number;
+  /** Изменение заголовков ($csp, $permissions, $cookie). */
+  modifyHeaders: number;
   regex: number;
   /** Сколько правил «||host^» слито в правила с requestDomains. */
   mergedFilters: number;
@@ -15,13 +23,23 @@ export interface RulesetStats {
   /** Домены, убранные из requestDomains, потому что там уже есть родительский домен. */
   redundantDomains: number;
   duplicates: number;
+  /** Правила-модификаторы, удалённые или суженные исключениями (@@…$redirect и т. п.). */
+  modifierExceptions: ModifierExceptionStats;
 }
 
 export interface BuiltRuleset {
   readonly rules: DnrRule[];
-  /** Правила с id от 1 до blockMaxId — блокирующие; выше — allow/allowAllRequests. */
+  /**
+   * Правила с id от 1 до blockMaxId блокируют запрос (block или подмена на заглушку),
+   * выше — остальные (удаление параметров, заголовки, исключения).
+   */
   readonly blockMaxId: number;
   readonly stats: RulesetStats;
+}
+
+export interface BuildRulesetOptions {
+  /** Исключения модификаторов из всех встроенных списков. */
+  readonly modifierExceptions?: readonly ModifierException[];
 }
 
 /** JSON с отсортированными ключами — ключ для группировки и дедупликации. */
@@ -54,18 +72,64 @@ function dropRedundantDomains(hosts: Set<string>): string[] {
   return result.sort();
 }
 
-export function buildRuleset(converted: readonly ConvertedRule[]): BuiltRuleset {
+/** Параметры, которые удаляет правило $removeparam=имя (null — правило другого вида). */
+function removedParams(rule: DnrRuleDraft): string[] | null {
+  if (rule.action.type !== 'redirect') return null;
+  return rule.action.redirect.transform?.queryTransform?.removeParams ?? null;
+}
+
+/** Правила $removeparam с одинаковым условием сливаются в одно со списком параметров. */
+function mergeRemoveparam(drafts: { draft: DnrRuleDraft; order: number }[]): typeof drafts {
+  const groups = new Map<string, { draft: DnrRuleDraft; order: number; params: Set<string> }>();
+  const out: typeof drafts = [];
+  for (const item of drafts) {
+    const params = removedParams(item.draft);
+    if (!params) {
+      out.push(item);
+      continue;
+    }
+    const key = stableStringify({ priority: item.draft.priority, condition: item.draft.condition });
+    const group = groups.get(key);
+    if (group) params.forEach((p) => group.params.add(p));
+    else groups.set(key, { ...item, params: new Set(params) });
+  }
+  for (const group of groups.values()) {
+    const removeParams = [...group.params].sort();
+    out.push({
+      draft: {
+        ...group.draft,
+        action: { type: 'redirect', redirect: { transform: { queryTransform: { removeParams } } } },
+      },
+      order: group.order,
+    });
+  }
+  return out;
+}
+
+export function buildRuleset(
+  input: readonly ConvertedRule[],
+  options: BuildRulesetOptions = {},
+): BuiltRuleset {
   const stats: RulesetStats = {
     rules: 0,
     block: 0,
     allow: 0,
     allowAllRequests: 0,
+    redirect: 0,
+    removeparam: 0,
+    modifyHeaders: 0,
     regex: 0,
     mergedFilters: 0,
     mergedRules: 0,
     redundantDomains: 0,
     duplicates: 0,
+    modifierExceptions: { dropped: 0, narrowed: 0 },
   };
+  const converted = applyModifierExceptions(
+    input,
+    options.modifierExceptions ?? [],
+    stats.modifierExceptions,
+  );
 
   // 1. Группируем «||host^» по всем прочим полям правила.
   interface Group {
@@ -75,7 +139,7 @@ export function buildRuleset(converted: readonly ConvertedRule[]): BuiltRuleset 
     readonly order: number;
   }
   const groups = new Map<string, Group>();
-  const drafts: { draft: DnrRuleDraft; order: number }[] = [];
+  let drafts: { draft: DnrRuleDraft; order: number }[] = [];
   converted.forEach(({ rule, mergeHost }, order) => {
     if (mergeHost === null) {
       drafts.push({ draft: rule, order });
@@ -101,12 +165,14 @@ export function buildRuleset(converted: readonly ConvertedRule[]): BuiltRuleset 
     const condition: DnrCondition = { ...group.template.condition, requestDomains: domains };
     drafts.push({ draft: { ...group.template, condition }, order: group.order });
   }
+  drafts = mergeRemoveparam(drafts);
 
-  // 2. Дедупликация и порядок: сначала block, затем исключения; внутри — порядок в списке.
+  // 2. Дедупликация и порядок: сначала блокирующие правила, затем остальные; внутри — порядок
+  //    в списке.
   drafts.sort((a, b) => a.order - b.order);
   const seen = new Set<string>();
-  const block: DnrRuleDraft[] = [];
-  const allow: DnrRuleDraft[] = [];
+  const blocking: DnrRuleDraft[] = [];
+  const other: DnrRuleDraft[] = [];
   for (const { draft } of drafts) {
     const key = stableStringify(draft);
     if (seen.has(key)) {
@@ -114,20 +180,25 @@ export function buildRuleset(converted: readonly ConvertedRule[]): BuiltRuleset 
       continue;
     }
     seen.add(key);
-    (draft.action.type === 'block' ? block : allow).push(draft);
+    (isBlockingRule(draft) ? blocking : other).push(draft);
   }
 
   // 3. id по порядку: блокирующие правила — 1…blockMaxId.
-  const rules: DnrRule[] = [...block, ...allow].map((draft, index) => ({
+  const rules: DnrRule[] = [...blocking, ...other].map((draft, index) => ({
     id: index + 1,
     priority: draft.priority,
     action: draft.action,
     condition: draft.condition,
   }));
   for (const rule of rules) {
-    stats[rule.action.type]++;
+    if (rule.action.type === 'redirect') {
+      if (rule.action.redirect.extensionPath !== undefined) stats.redirect++;
+      else stats.removeparam++;
+    } else {
+      stats[rule.action.type]++;
+    }
     if (rule.condition.regexFilter !== undefined) stats.regex++;
   }
   stats.rules = rules.length;
-  return { rules, blockMaxId: block.length, stats };
+  return { rules, blockMaxId: blocking.length, stats };
 }

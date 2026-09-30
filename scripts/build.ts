@@ -94,10 +94,13 @@ function copyStatic(): void {
   cpSync(join(ROOT, 'LICENSE'), join(outDir, 'licenses', 'GPL-3.0.txt'));
 }
 
-function writeManifest(rulesets: readonly RulesetResource[]): Manifest {
+function writeManifest(
+  rulesets: readonly RulesetResource[],
+  redirectFiles: readonly string[],
+): Manifest {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string };
   const template = JSON.parse(readFileSync(join(SRC_DIR, 'manifest.json'), 'utf8')) as Manifest;
-  const manifest = buildManifest(template, { version: pkg.version, rulesets });
+  const manifest = buildManifest(template, { version: pkg.version, rulesets, redirectFiles });
   writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   return manifest;
 }
@@ -115,10 +118,10 @@ const started = performance.now();
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 // Конвертация списков печатает отчёт и падает при нарушении лимитов DNR.
-const { rulesets } = runConversion({ profile, outDir });
+const { rulesets, redirectFiles } = await runConversion({ profile, outDir });
 await bundle();
 copyStatic();
-verify(writeManifest(rulesets));
+verify(writeManifest(rulesets, redirectFiles));
 console.log(
   `Сборка (${profile}) готова: ${relative(ROOT, outDir)}/ за ${Math.round(performance.now() - started)} мс`,
 );

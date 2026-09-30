@@ -12,7 +12,7 @@ const LIST = `[Adblock Plus 2.0]
 ||tracker.example.net^$third-party
 @@||example.com/ok.js
 /banner.gif$popup
-/x$csp=script-src none
+/x$header=via:1.1
 ##.ad
 example.com#@#.ad
 example.com#?#div:-abp-has(.ad)
@@ -27,7 +27,7 @@ describe('compileList', () => {
     expect(stats.network).toEqual({
       total: 5,
       converted: 3,
-      skipped: { popup: 1, 'unsupported-option:csp': 1 },
+      skipped: { popup: 1, 'unsupported-option:header': 1 },
     });
     expect(stats.cosmetic).toEqual({
       total: 4,
@@ -54,7 +54,7 @@ describe('formatReport', () => {
     );
     expect(report).toContain('Test (test), версия 1');
     expect(report).toMatch(/popup\s+1\s+\$popup/);
-    expect(report).toMatch(/unsupported-option:csp\s+1/);
+    expect(report).toMatch(/unsupported-option:header\s+1/);
     expect(report).toMatch(/GUARANTEED_MINIMUM_STATIC_RULES\s+3 \/ 30000/);
   });
 });

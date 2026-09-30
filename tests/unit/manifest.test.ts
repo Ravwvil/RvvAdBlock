@@ -33,6 +33,22 @@ describe('buildManifest', () => {
     });
   });
 
+  it('заглушки для $redirect — в web_accessible_resources с use_dynamic_url', () => {
+    const files = ['web_accessible_resources/noop.js', 'web_accessible_resources/noop-1s.mp4'];
+    const manifest = buildManifest(template, {
+      version: '1.0',
+      rulesets: [],
+      redirectFiles: files,
+    });
+    expect(manifest.web_accessible_resources).toEqual([
+      { resources: files, matches: ['<all_urls>'], use_dynamic_url: true },
+    ]);
+    expect(referencedFiles(manifest)).toEqual(expect.arrayContaining(files));
+    expect(buildManifest(template, { version: '1.0', rulesets: [] })).not.toHaveProperty(
+      'web_accessible_resources',
+    );
+  });
+
   it.each(['1.2.3.4.5', '01.2', '1.70000', 'v1', ''])('отклоняет версию "%s"', (version) => {
     expect(() => buildManifest(template, { version, rulesets: [] })).toThrow(/версия/);
   });

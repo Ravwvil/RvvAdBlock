@@ -1,5 +1,6 @@
-// Скачивает встроенные списки фильтров в filters/raw/ и запускает конвертацию.
-// Сеть используется ТОЛЬКО здесь, на этапе сборки; расширение ничего не скачивает в рантайме.
+// Скачивает встроенные списки фильтров в filters/raw/, код uBO в vendor/ubo/ и запускает
+// конвертацию. Сеть используется ТОЛЬКО здесь, на этапе сборки; расширение ничего не скачивает
+// в рантайме.
 // Директивы !#include разворачиваются сразу (см. lib/includes.ts). Учитывает HTTPS_PROXY / NO_PROXY.
 //   node scripts/filters-update.ts [--only=<id>]
 import { createHash } from 'node:crypto';
@@ -13,6 +14,7 @@ import { expandIncludes, type TextFetcher } from './lib/includes.ts';
 import { ROOT } from './lib/paths.ts';
 import { listTextProblem, parseListHeader, type RawListMeta } from './lib/raw-lists.ts';
 import { verifyRegexesInChromium, writeRegexSupport } from './lib/regex-support.ts';
+import { updateUboVendor } from './lib/ubo-vendor.ts';
 import { updateYoutubeRules, YOUTUBE_RULES_FILE } from './lib/youtube-rules.ts';
 
 const RAW_DIR = join(ROOT, 'filters', 'raw');
@@ -79,8 +81,17 @@ if (verified) {
   );
 }
 
+// Код uBO (скриптлеты, заглушки для $redirect) — последний релиз, sha256 в vendor/ubo/meta.json.
+process.stdout.write('Обновляю код uBlock Origin в vendor/ubo … ');
+const ubo = await updateUboVendor(async (url) => (await download(url)).bytes);
+console.log(
+  ubo.previous === ubo.meta.version
+    ? `версия ${ubo.meta.version} (не изменилась)`
+    : `версия ${ubo.meta.version} (была ${ubo.previous ?? '—'}), файлов: ${Object.keys(ubo.meta.files).length}`,
+);
+
 // Сразу конвертируем, чтобы увидеть отчёт и проверить лимиты DNR.
-runConversion({ profile: 'prod', outDir: join(ROOT, 'build', 'generated') });
+await runConversion({ profile: 'prod', outDir: join(ROOT, 'build', 'generated') });
 
 // Приёмы uBO для YouTube (+js) расширение повторяет вручную в src/youtube/ — сообщаем, если они изменились.
 const youtube = updateYoutubeRules(RAW_DIR);

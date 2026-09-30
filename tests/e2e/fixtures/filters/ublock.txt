@@ -7,3 +7,15 @@
 ||ublock.localhost^
 ! <<< !#include filters-general.txt
 ! !#include filters-mobile.txt — не скачан: условие !#if ложно для RvvAdBlock
+! Заглушки $redirect: IMA SDK, пустой VAST, пустой ролик-преролл (имена AdGuard и uBO).
+||player.localhost^*/ima3.js$script,redirect=google-ima3
+||player.localhost^*/vast.xml$xhr,redirect=noopvast-3.0
+||player.localhost^*/preroll.mp4$media,redirect=noop-1s.mp4
+! Исключение отменяет подмену, но запрос остаётся заблокированным.
+||player.localhost^*/excepted.js$script,redirect=noopjs
+@@||player.localhost^*/excepted.js$redirect
+! Удаление параметров из адреса, CSP для страницы, блокировка только POST.
+! «^*/» вместо «/» — из-за порта тестового сервера в адресе.
+$removeparam=utm_source
+||site.localhost^*/csp.html$csp=script-src 'none'
+||player.localhost^*/beacon$xhr,method=post

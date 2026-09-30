@@ -1,12 +1,18 @@
-// Конвертация сетевого фильтра ABP в правила declarativeNetRequest.
+// Конвертация сетевого фильтра ABP/uBO/AdGuard в правила declarativeNetRequest.
 // Поддерживаемое подмножество: ||, |, ^, *, @@, /regex/, $third-party/$~third-party, $domain=,
-// типы ресурсов (в т. ч. с ~), $important, $match-case, $document, $elemhide, $generichide.
+// типы ресурсов (в т. ч. с ~), $important, $match-case, $document, $elemhide, $generichide,
+// $redirect/$redirect-rule (заглушки uBO), $removeparam, $csp, $permissions, $cookie,
+// $denyallow, $to, $method, $all, $strict3p.
 import { isIPv4, isValidHostname, toAsciiHostname } from '../shared/domain.ts';
 import {
+  ALL_RESOURCE_TYPES,
   PRIORITY,
+  REQUEST_METHODS,
+  type DnrAction,
   type DnrCondition,
   type DnrRuleDraft,
   type DomainType,
+  type RequestMethod,
   type ResourceType,
 } from './dnr-types.ts';
 import { skip, type Skip } from './reasons.ts';
@@ -19,15 +25,50 @@ export interface HostException {
   readonly domains: readonly string[];
 }
 
+/** Модификаторы, которые меняют запрос, а не блокируют его. У них свои исключения. */
+export type ModifierKind = 'redirect' | 'removeparam' | 'csp' | 'permissions' | 'cookie';
+
+export interface RuleModifier {
+  readonly kind: ModifierKind;
+  /** Путь заглушки, имя параметра, значение заголовка; null — «любое». */
+  readonly value: string | null;
+}
+
+/**
+ * Исключение вида `@@…$redirect`, `@@…$removeparam=x`, `@@…$csp`: отменяет модификатор,
+ * но не блокировку. В DNR так не записать (allow-правило разрешило бы и сам запрос), поэтому
+ * такие исключения применяются к правилам при сборке ruleset (см. applyModifierExceptions).
+ */
+export interface ModifierException extends RuleModifier {
+  /** Шаблон URL исключения (urlFilter или regex); null — шаблона нет. */
+  readonly pattern: string | null;
+  /** Хост из шаблона «||host…»; null — шаблона нет или хост из него не выделить. */
+  readonly host: string | null;
+  /** Шаблон — только хост («||host^»), без пути. */
+  readonly hostOnly: boolean;
+  /** $domain= исключения: страницы, на которых модификатор отменяется. */
+  readonly includeDomains: readonly string[];
+  /** Типы запросов исключения; пусто — любые. */
+  readonly types: readonly ResourceType[];
+}
+
 export interface ConvertedRule {
   readonly rule: DnrRuleDraft;
   /** Для правил вида `||host^` — host; такие правила с одинаковыми опциями сливаются в requestDomains. */
   readonly mergeHost: string | null;
+  /** Какой модификатор реализует правило (для исключений модификаторов). */
+  readonly modifier?: RuleModifier;
+  /**
+   * Что остаётся, если исключение отменит модификатор: $redirect — это блокировка плюс подмена,
+   * и @@…$redirect отменяет только подмену.
+   */
+  readonly fallback?: DnrRuleDraft;
 }
 
 export interface NetworkConversion {
   readonly rules: readonly ConvertedRule[];
   readonly hostExceptions: readonly HostException[];
+  readonly modifierExceptions: readonly ModifierException[];
 }
 
 /**
@@ -36,8 +77,20 @@ export interface NetworkConversion {
  */
 export type RegexVerifier = (regex: string, caseSensitive: boolean) => Skip | null;
 
+/** Заглушка для $redirect в пакете расширения. */
+export interface RedirectTarget {
+  /** Путь в пакете: «/web_accessible_resources/noop.js». */
+  readonly path: string;
+  /** Типы запросов, которые можно подменить этой заглушкой. */
+  readonly types: readonly ResourceType[];
+}
+
+/** Имя заглушки или псевдоним (AdGuard, ABP) → заглушка; null — такой нет. */
+export type RedirectResolver = (name: string) => RedirectTarget | null;
+
 export interface NetworkConversionOptions {
   readonly verifyRegex?: RegexVerifier;
+  readonly resolveRedirect?: RedirectResolver;
 }
 
 const TYPE_OPTIONS: Readonly<Record<string, ResourceType>> = {
@@ -60,14 +113,9 @@ const TYPE_OPTIONS: Readonly<Record<string, ResourceType>> = {
 
 /** Известные модификаторы, которые сознательно не поддерживаются (DNR не умеет или вне рамок). */
 const UNSUPPORTED_OPTIONS = new Set([
-  'all',
   'app',
   'cname',
   'content',
-  'cookie',
-  'csp',
-  'denyallow',
-  'empty',
   'extension',
   'genericblock',
   'header',
@@ -77,28 +125,17 @@ const UNSUPPORTED_OPTIONS = new Set([
   'ipaddress',
   'jsinject',
   'jsonprune',
-  'method',
-  'mp4',
   'network',
   'object-subrequest',
-  'permissions',
-  'queryprune',
-  'redirect',
-  'redirect-rule',
   'referrerpolicy',
   'removeheader',
-  'removeparam',
   'replace',
-  'rewrite',
   'shide',
   'sitekey',
   'specifichide',
   'stealth',
   'strict-first-party',
-  'strict-third-party',
   'strict1p',
-  'strict3p',
-  'to',
   'uritransform',
   'urlblock',
   'urlskip',
@@ -109,15 +146,31 @@ const UNSUPPORTED_OPTIONS = new Set([
 /** Максимальная длина исходника regex: грубая защита от лимита 2 КБ после компиляции в RE2. */
 export const MAX_REGEX_SOURCE_LENGTH = 200;
 
+/** Типы, к которым $removeparam применяется, если в фильтре типы не указаны. */
+export const REMOVEPARAM_DEFAULT_TYPES: readonly ResourceType[] = [
+  'main_frame',
+  'sub_frame',
+  'xmlhttprequest',
+];
+
+/** Документы: $csp и $permissions относятся к заголовкам ответа страницы или фрейма. */
+const DOCUMENT_TYPES: readonly ResourceType[] = ['main_frame', 'sub_frame'];
+
 // Как в Adblock Plus: опции — это `$` в конце строки, за которым идёт список name[=value] через запятую.
-const OPTIONS_RE = /\$(~?[\w-]+(?:=[^,]*)?(?:,~?[\w-]+(?:=[^,]*)?)*)$/;
+// Значение может содержать экранированную запятую «\,» (uBO) — например, в $csp.
+const OPTIONS_RE = /\$(~?[\w-]+(?:=(?:\\,|[^,])*)?(?:,~?[\w-]+(?:=(?:\\,|[^,])*)?)*)$/;
 const PATTERN_HOST_RE = /^\|\|([^/^:?*|]+)/;
 const PLAIN_HOST_PATTERN_RE = /^\|\|([a-z0-9._-]+)\^$/;
 const HOST_EXCEPTION_PATTERN_RE = /^\|\|([a-z0-9._-]+)(?:\^|\/)?\|?$/;
+/** «noopjs:5» — приоритет перенаправления в uBO; в DNR не нужен. */
+const REDIRECT_PRIORITY_SUFFIX_RE = /:-?\d+$/;
+
+type RedirectOption = { readonly name: string; readonly ruleOnly: boolean };
 
 interface ParsedOptions {
   types: Set<ResourceType>;
   notTypes: Set<ResourceType>;
+  all: boolean;
   document: boolean;
   elemhide: boolean;
   generichide: boolean;
@@ -126,14 +179,32 @@ interface ParsedOptions {
   domainType: DomainType | null;
   includeDomains: string[];
   excludeDomains: string[];
+  requestInclude: string[];
+  requestExclude: string[];
+  methods: Set<RequestMethod>;
+  notMethods: Set<RequestMethod>;
+  redirect: RedirectOption | null;
+  /** '' — весь query; null — модификатора нет. */
+  removeparam: string | null;
+  csp: string | null;
+  permissions: string | null;
+  cookie: string | null;
+}
+
+/** Модификатор указан, но без значения (для исключений: «любое значение»). */
+const NO_VALUE = '';
+
+function splitList(value: string): string[] {
+  return value
+    .split('|')
+    .map((item) => item.trim())
+    .filter((item) => item !== '');
 }
 
 function parseDomainList(value: string): { include: string[]; exclude: string[] } | Skip {
   const include = new Set<string>();
   const exclude = new Set<string>();
-  for (const raw of value.split('|')) {
-    const item = raw.trim();
-    if (item === '') continue;
+  for (const item of splitList(value)) {
     const negated = item.startsWith('~');
     const name = negated ? item.slice(1) : item;
     if (name.endsWith('.*')) return skip('entity-domain');
@@ -144,10 +215,44 @@ function parseDomainList(value: string): { include: string[]; exclude: string[] 
   return { include: [...include].sort(), exclude: [...exclude].sort() };
 }
 
+function parseMethods(value: string, options: ParsedOptions): Skip | null {
+  for (const item of splitList(value.toLowerCase())) {
+    const negated = item.startsWith('~');
+    const name = (negated ? item.slice(1) : item) as RequestMethod;
+    if (!REQUEST_METHODS.includes(name)) return skip('unsupported-option', 'method');
+    (negated ? options.notMethods : options.methods).add(name);
+  }
+  return null;
+}
+
+/** Снимает экранирование запятых «\,» в значении модификатора. */
+const unescapeValue = (value: string): string => value.replace(/\\,/g, ',');
+
+/** Разбивает строку модификаторов по запятым, не разрывая экранированные «\,». */
+function splitOptions(text: string): string[] {
+  const parts: string[] = [];
+  let current = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '\\' && text[i + 1] === ',') {
+      current += '\\,';
+      i++;
+    } else if (c === ',') {
+      parts.push(current);
+      current = '';
+    } else {
+      current += c;
+    }
+  }
+  parts.push(current);
+  return parts;
+}
+
 function parseOptions(text: string): ParsedOptions | Skip {
   const options: ParsedOptions = {
     types: new Set(),
     notTypes: new Set(),
+    all: false,
     document: false,
     elemhide: false,
     generichide: false,
@@ -156,12 +261,21 @@ function parseOptions(text: string): ParsedOptions | Skip {
     domainType: null,
     includeDomains: [],
     excludeDomains: [],
+    requestInclude: [],
+    requestExclude: [],
+    methods: new Set(),
+    notMethods: new Set(),
+    redirect: null,
+    removeparam: null,
+    csp: null,
+    permissions: null,
+    cookie: null,
   };
   if (text === '') return options;
-  for (const raw of text.split(',')) {
+  for (const raw of splitOptions(text)) {
     const eq = raw.indexOf('=');
     const nameWithNegation = (eq < 0 ? raw : raw.slice(0, eq)).trim().toLowerCase();
-    const value = eq < 0 ? undefined : raw.slice(eq + 1);
+    const value = eq < 0 ? undefined : unescapeValue(raw.slice(eq + 1));
     const negated = nameWithNegation.startsWith('~');
     const name = negated ? nameWithNegation.slice(1) : nameWithNegation;
 
@@ -178,6 +292,9 @@ function parseOptions(text: string): ParsedOptions | Skip {
         // $~document у блокирующего правила ничего не меняет: DNR по умолчанию не трогает main_frame.
         if (!negated) options.document = true;
         break;
+      case 'all':
+        options.all = true;
+        break;
       case 'third-party':
       case '3p':
         options.domainType = negated ? 'firstParty' : 'thirdParty';
@@ -186,6 +303,12 @@ function parseOptions(text: string): ParsedOptions | Skip {
       case '1p':
         options.domainType = negated ? 'thirdParty' : 'firstParty';
         break;
+      // Строгий third-party (другой хост, а не другой сайт) в DNR не выразить; «другой сайт» —
+      // сужение условия, поэтому безопасно.
+      case 'strict3p':
+      case 'strict-third-party':
+        options.domainType = 'thirdParty';
+        break;
       case 'domain':
       case 'from': {
         if (!value) return skip('invalid-domain');
@@ -193,6 +316,28 @@ function parseOptions(text: string): ParsedOptions | Skip {
         if ('skip' in domains) return domains;
         options.includeDomains = domains.include;
         options.excludeDomains = domains.exclude;
+        break;
+      }
+      case 'to': {
+        if (!value) return skip('invalid-domain');
+        const domains = parseDomainList(value);
+        if ('skip' in domains) return domains;
+        options.requestInclude = domains.include;
+        options.requestExclude = [...new Set([...options.requestExclude, ...domains.exclude])];
+        break;
+      }
+      case 'denyallow': {
+        if (!value) return skip('invalid-domain');
+        const domains = parseDomainList(value);
+        if ('skip' in domains) return domains;
+        if (domains.exclude.length > 0) return skip('invalid-domain');
+        options.requestExclude = [...new Set([...options.requestExclude, ...domains.include])];
+        break;
+      }
+      case 'method': {
+        if (!value) return skip('unsupported-option', 'method');
+        const problem = parseMethods(value, options);
+        if (problem) return problem;
         break;
       }
       case 'important':
@@ -208,6 +353,39 @@ function parseOptions(text: string): ParsedOptions | Skip {
       case 'generichide':
       case 'ghide':
         options.generichide = true;
+        break;
+      case 'redirect':
+      case 'redirect-rule':
+        options.redirect = {
+          name: (value ?? NO_VALUE).replace(REDIRECT_PRIORITY_SUFFIX_RE, ''),
+          ruleOnly: name === 'redirect-rule',
+        };
+        break;
+      // Старые короткие формы uBO и $rewrite из ABP — те же перенаправления на заглушки.
+      case 'empty':
+        options.redirect = { name: 'empty', ruleOnly: false };
+        break;
+      case 'mp4':
+        options.redirect = { name: 'noopmp4-1s', ruleOnly: false };
+        options.types.add('media');
+        break;
+      case 'rewrite':
+        if (!value?.startsWith('abp-resource:')) return skip('unsupported-option', 'rewrite');
+        options.redirect = { name: value, ruleOnly: false };
+        break;
+      case 'removeparam':
+      case 'queryprune':
+        options.removeparam = value ?? NO_VALUE;
+        break;
+      case 'csp':
+        options.csp = value ?? NO_VALUE;
+        break;
+      case 'permissions':
+        // Несколько директив AdGuard и uBO разделяют «|»; в заголовке — запятая.
+        options.permissions = splitList(value ?? NO_VALUE).join(', ');
+        break;
+      case 'cookie':
+        options.cookie = value ?? NO_VALUE;
         break;
       case 'popup':
       case 'popunder':
@@ -273,6 +451,275 @@ function hostExceptionDomains(urlFilter: string | null, options: ParsedOptions):
   return [m[1]];
 }
 
+/** Хост из начала шаблона «||host…» (для исключений модификаторов). */
+function patternHost(urlFilter: string | null): string | null {
+  if (urlFilter === null) return null;
+  const m = /^\|\|([a-z0-9.-]+)(?:[\^/:?]|$)/.exec(urlFilter.toLowerCase());
+  return m?.[1] && isValidHostname(m[1], { allowSingleLabel: true }) ? m[1] : null;
+}
+
+/**
+ * Для документа верхнего уровня uBO сверяет $domain= с хостом самой страницы, а для остальных
+ * запросов — с хостом страницы, из которой сделан запрос. В DNR это разные условия
+ * (requestDomains и initiatorDomains), поэтому main_frame выносится в отдельное правило.
+ */
+function splitByDocumentScope(base: DnrCondition, types: readonly ResourceType[]): DnrCondition[] {
+  const scoped = base.initiatorDomains !== undefined || base.excludedInitiatorDomains !== undefined;
+  const sorted = uniqueSorted(types);
+  if (!scoped || !sorted.includes('main_frame')) return [{ ...base, resourceTypes: sorted }];
+  const { initiatorDomains, excludedInitiatorDomains, ...rest } = base;
+  const top: DnrCondition = { ...rest, resourceTypes: ['main_frame'] };
+  if (initiatorDomains) top.requestDomains = initiatorDomains;
+  if (excludedInitiatorDomains) {
+    top.excludedRequestDomains = uniqueSorted([
+      ...(rest.excludedRequestDomains ?? []),
+      ...excludedInitiatorDomains,
+    ]);
+  }
+  const others = sorted.filter((t) => t !== 'main_frame');
+  return others.length > 0 ? [top, { ...base, resourceTypes: others }] : [top];
+}
+
+interface FilterContext {
+  readonly exception: boolean;
+  readonly options: ParsedOptions;
+  readonly base: DnrCondition;
+  readonly urlFilter: string | null;
+  readonly hasUrl: boolean;
+  readonly positive: ResourceType[];
+  readonly negative: ResourceType[];
+  readonly mergeHost: string | null;
+  readonly withTypes: (condition: DnrCondition) => DnrCondition;
+}
+
+const empty = (): NetworkConversion => ({ rules: [], hostExceptions: [], modifierExceptions: [] });
+
+/** Какой модификатор задан в фильтре (первый по старшинству). */
+function modifierOf(options: ParsedOptions): ModifierKind | null {
+  if (options.redirect) return 'redirect';
+  if (options.removeparam !== null) return 'removeparam';
+  if (options.csp !== null) return 'csp';
+  if (options.permissions !== null) return 'permissions';
+  if (options.cookie !== null) return 'cookie';
+  return null;
+}
+
+/** Исключение модификатора: @@…$redirect, @@…$removeparam, $redirect=none и т. п. */
+function modifierException(
+  kind: ModifierKind,
+  ctx: FilterContext,
+  conversionOptions: NetworkConversionOptions,
+): NetworkConversion | Skip {
+  const { options } = ctx;
+  let value: string | null = null;
+  switch (kind) {
+    case 'redirect': {
+      const name = options.redirect?.name ?? NO_VALUE;
+      if (name !== NO_VALUE && name !== 'none') {
+        const target = conversionOptions.resolveRedirect?.(name) ?? null;
+        if (!target) return skip('redirect-unknown', name);
+        value = target.path;
+      }
+      break;
+    }
+    case 'removeparam':
+      value = options.removeparam || null;
+      break;
+    case 'csp':
+      value = options.csp || null;
+      break;
+    case 'permissions':
+      value = options.permissions || null;
+      break;
+    case 'cookie':
+      value = null;
+      break;
+  }
+  const host = patternHost(ctx.urlFilter);
+  return {
+    ...empty(),
+    modifierExceptions: [
+      {
+        kind,
+        value,
+        pattern: ctx.urlFilter ?? ctx.base.regexFilter ?? null,
+        host,
+        hostOnly: host !== null && HOST_EXCEPTION_PATTERN_RE.test(ctx.urlFilter ?? ''),
+        includeDomains: options.includeDomains,
+        types: ctx.positive,
+      },
+    ],
+  };
+}
+
+function redirectRules(
+  ctx: FilterContext,
+  conversionOptions: NetworkConversionOptions,
+): NetworkConversion | Skip {
+  const { options } = ctx;
+  const redirect = options.redirect;
+  if (!redirect || redirect.name === NO_VALUE) return skip('redirect-unknown');
+  const target = conversionOptions.resolveRedirect?.(redirect.name) ?? null;
+  if (!target) return skip('redirect-unknown', redirect.name);
+  // «Перенаправить, только если запрос заблокирован» DNR не умеет. Для фильтра с конкретным
+  // адресом это почти всегда рекламный ресурс, который и так блокируется, — перенаправляем
+  // его всегда. Без адреса (*$script,redirect-rule=…) подменились бы все запросы — пропуск.
+  if (redirect.ruleOnly && !ctx.hasUrl) return skip('redirect-rule-generic');
+
+  const allowed = new Set(target.types);
+  const types =
+    ctx.positive.length > 0
+      ? ctx.positive.filter((t) => allowed.has(t))
+      : target.types.filter((t) => !options.notTypes.has(t));
+  if (types.length === 0) return skip('redirect-type-mismatch', redirect.name);
+
+  const priority = options.important ? PRIORITY.redirectImportant : PRIORITY.redirect;
+  const blockPriority = options.important ? PRIORITY.blockImportant : PRIORITY.block;
+  const modifier: RuleModifier = { kind: 'redirect', value: target.path };
+  const condition: DnrCondition = { ...ctx.base, resourceTypes: uniqueSorted(types) };
+  const rules: ConvertedRule[] = [
+    {
+      rule: {
+        priority,
+        action: { type: 'redirect', redirect: { extensionPath: target.path } },
+        condition,
+      },
+      mergeHost: ctx.mergeHost,
+      modifier,
+      // Без типов в фильтре блокирующее правило для всех типов создаётся ниже и так.
+      ...(!redirect.ruleOnly && ctx.positive.length > 0
+        ? { fallback: { priority: blockPriority, action: { type: 'block' }, condition } }
+        : {}),
+    },
+  ];
+  // $redirect — это ещё и блокировка: запросы типов, для которых заглушка не подходит,
+  // блокируются, как в uBO. $redirect-rule ничего не блокирует сам.
+  if (!redirect.ruleOnly) {
+    const rest = ctx.positive.filter((t) => !types.includes(t));
+    if (ctx.positive.length === 0) {
+      rules.push({
+        rule: {
+          priority: blockPriority,
+          action: { type: 'block' },
+          condition: ctx.withTypes(ctx.base),
+        },
+        mergeHost: ctx.mergeHost,
+      });
+    } else if (rest.length > 0) {
+      rules.push({
+        rule: {
+          priority: blockPriority,
+          action: { type: 'block' },
+          condition: { ...ctx.base, resourceTypes: rest },
+        },
+        mergeHost: ctx.mergeHost,
+      });
+    }
+  }
+  return { ...empty(), rules };
+}
+
+function removeparamRules(ctx: FilterContext): NetworkConversion | Skip {
+  const param = ctx.options.removeparam ?? NO_VALUE;
+  // DNR удаляет параметры только по точному имени: без regex и без «все, кроме» (~).
+  if (param.startsWith('/') || param.startsWith('~')) {
+    return skip('unsupported-option', 'removeparam-pattern');
+  }
+  if (!/^[\x21-\x7e]*$/.test(param) || /[&=#?]/.test(param)) return skip('invalid-option-value');
+  const types = ctx.positive.length > 0 ? ctx.positive : REMOVEPARAM_DEFAULT_TYPES;
+  const action: DnrAction = {
+    type: 'redirect',
+    redirect: {
+      transform: param === NO_VALUE ? { query: '' } : { queryTransform: { removeParams: [param] } },
+    },
+  };
+  const modifier: RuleModifier = { kind: 'removeparam', value: param || null };
+  return {
+    ...empty(),
+    rules: splitByDocumentScope(ctx.base, types).map((condition) => ({
+      rule: { priority: PRIORITY.removeparam, action, condition },
+      mergeHost: null,
+      modifier,
+    })),
+  };
+}
+
+/** Значение заголовка: видимые ASCII и пробелы, без переводов строк. */
+const VALID_HEADER_VALUE_RE = /^[\x20-\x7e]+$/;
+
+function responseHeaderRules(
+  ctx: FilterContext,
+  kind: 'csp' | 'permissions',
+  value: string,
+): NetworkConversion | Skip {
+  if (!VALID_HEADER_VALUE_RE.test(value)) return skip('invalid-option-value', kind);
+  const header = kind === 'csp' ? 'content-security-policy' : 'permissions-policy';
+  const types =
+    ctx.positive.length > 0
+      ? ctx.positive.filter((t) => DOCUMENT_TYPES.includes(t))
+      : DOCUMENT_TYPES;
+  if (types.length === 0) return skip('invalid-option-value', kind);
+  const modifier: RuleModifier = { kind, value };
+  return {
+    ...empty(),
+    rules: splitByDocumentScope(ctx.base, types).map((condition) => ({
+      rule: {
+        priority: PRIORITY.modifyHeaders,
+        action: {
+          type: 'modifyHeaders',
+          responseHeaders: [{ header, operation: 'append', value }],
+        },
+        condition,
+      },
+      // Слияние записывает хосты в requestDomains — нельзя, если они там уже есть.
+      mergeHost: condition.requestDomains ? null : ctx.mergeHost,
+      modifier,
+    })),
+  };
+}
+
+function cookieRules(ctx: FilterContext): NetworkConversion | Skip {
+  // Удалить отдельную cookie по имени DNR не умеет — только все cookie запроса и ответа.
+  if (ctx.options.cookie !== NO_VALUE) return skip('unsupported-option', 'cookie-value');
+  return {
+    ...empty(),
+    rules: [
+      {
+        rule: {
+          priority: PRIORITY.modifyHeaders,
+          action: {
+            type: 'modifyHeaders',
+            requestHeaders: [{ header: 'cookie', operation: 'remove' }],
+            responseHeaders: [{ header: 'set-cookie', operation: 'remove' }],
+          },
+          condition: ctx.withTypes(ctx.base),
+        },
+        mergeHost: ctx.mergeHost,
+        modifier: { kind: 'cookie', value: null },
+      },
+    ],
+  };
+}
+
+export interface NetworkFilterParts {
+  readonly exception: boolean;
+  readonly pattern: string;
+  /** Модификаторы как в строке фильтра (экранирование «\,» сохранено). */
+  readonly options: readonly string[];
+}
+
+/** Делит строку сетевого фильтра на «@@», шаблон и модификаторы. */
+export function splitNetworkFilter(line: string): NetworkFilterParts {
+  const exception = line.startsWith('@@');
+  const text = exception ? line.slice(2) : line;
+  const optionsMatch = OPTIONS_RE.exec(text);
+  return {
+    exception,
+    pattern: optionsMatch ? text.slice(0, optionsMatch.index) : text,
+    options: optionsMatch?.[1] ? splitOptions(optionsMatch[1]) : [],
+  };
+}
+
 /** Конвертирует одну строку сетевого фильтра. Возвращает Skip, если фильтр не поддерживается. */
 export function convertNetworkFilter(
   line: string,
@@ -305,20 +752,27 @@ export function convertNetworkFilter(
     urlCondition = urlFilter === null ? {} : { urlFilter };
   }
 
-  // Фильтр без шаблона URL допустим, только если его сужают домены или типы ресурсов
-  // (например, «*$ping,third-party» из EasyPrivacy).
   const hasUrl = isRegex || urlFilter !== null;
-  if (!hasUrl && options.includeDomains.length === 0 && options.types.size === 0) {
-    return skip('too-broad');
-  }
+  const modifier = modifierOf(options);
 
   const base: DnrCondition = { ...urlCondition };
   if (options.matchCase) base.isUrlFilterCaseSensitive = true;
   if (options.includeDomains.length > 0) base.initiatorDomains = options.includeDomains;
   if (options.excludeDomains.length > 0) base.excludedInitiatorDomains = options.excludeDomains;
+  if (options.requestInclude.length > 0) base.requestDomains = options.requestInclude;
+  if (options.requestExclude.length > 0) {
+    base.excludedRequestDomains = uniqueSorted(options.requestExclude);
+  }
+  // Одновременно оба списка методов DNR не принимает; положительный и так точнее.
+  if (options.methods.size > 0) base.requestMethods = uniqueSorted(options.methods);
+  else if (options.notMethods.size > 0)
+    base.excludedRequestMethods = uniqueSorted(options.notMethods);
   if (options.domainType) base.domainType = options.domainType;
 
-  const positive = uniqueSorted([...options.types].filter((t) => !options.notTypes.has(t)));
+  const allTypes = options.all ? ALL_RESOURCE_TYPES : [];
+  const positive = uniqueSorted(
+    [...options.types, ...allTypes].filter((t) => !options.notTypes.has(t)),
+  );
   const negative = uniqueSorted(options.notTypes);
 
   // Правило вида «||host^» без прочих ограничений по URL — кандидат на слияние в requestDomains.
@@ -326,6 +780,7 @@ export function convertNetworkFilter(
   const mergeHost =
     plainHost?.[1] &&
     !options.matchCase &&
+    options.requestInclude.length === 0 &&
     isValidHostname(plainHost[1].toLowerCase()) &&
     !isIPv4(plainHost[1])
       ? plainHost[1].toLowerCase()
@@ -340,24 +795,70 @@ export function convertNetworkFilter(
     return condition;
   };
 
-  const rules: ConvertedRule[] = [];
-  const hostExceptions: HostException[] = [];
+  const ctx: FilterContext = {
+    exception,
+    options,
+    base,
+    urlFilter,
+    hasUrl,
+    positive,
+    negative,
+    mergeHost,
+    withTypes,
+  };
+
+  // Исключения модификаторов и $redirect=none не разрешают запрос, а отменяют модификатор.
+  if (modifier && (exception || options.redirect?.name === 'none')) {
+    return modifierException(modifier, ctx, conversionOptions);
+  }
+
+  // Фильтр без шаблона URL допустим, только если его сужают домены или типы ресурсов
+  // (например, «*$ping,third-party» из EasyPrivacy). Модификаторы проверяют это сами.
+  const narrowed =
+    options.includeDomains.length > 0 ||
+    options.requestInclude.length > 0 ||
+    (positive.length > 0 && !options.all);
+  if (!hasUrl && !narrowed && modifier !== 'removeparam' && modifier !== 'csp') {
+    return skip('too-broad');
+  }
 
   if (!exception) {
     if (options.elemhide || options.generichide) return skip('cosmetic-option-in-block');
+    switch (modifier) {
+      case 'redirect':
+        return redirectRules(ctx, conversionOptions);
+      case 'removeparam':
+        return removeparamRules(ctx);
+      case 'csp':
+        if (options.csp === NO_VALUE) return skip('invalid-option-value', 'csp');
+        return responseHeaderRules(ctx, 'csp', options.csp ?? NO_VALUE);
+      case 'permissions':
+        if (options.permissions === NO_VALUE) return skip('invalid-option-value', 'permissions');
+        return responseHeaderRules(ctx, 'permissions', options.permissions ?? NO_VALUE);
+      case 'cookie':
+        return cookieRules(ctx);
+      case null:
+        break;
+    }
     const priority = options.important ? PRIORITY.blockImportant : PRIORITY.block;
     const condition = options.document
       ? { ...base, resourceTypes: uniqueSorted<ResourceType>([...positive, 'main_frame']) }
       : withTypes(base);
-    rules.push({
-      rule: { priority, action: { type: 'block' }, condition },
-      mergeHost: options.document ? null : mergeHost,
-    });
-    return { rules, hostExceptions };
+    return {
+      ...empty(),
+      rules: [
+        {
+          rule: { priority, action: { type: 'block' }, condition },
+          mergeHost: options.document ? null : mergeHost,
+        },
+      ],
+    };
   }
 
   const priority = options.important ? PRIORITY.allowImportant : PRIORITY.allow;
   const special = options.document || options.elemhide || options.generichide;
+  const rules: ConvertedRule[] = [];
+  const hostExceptions: HostException[] = [];
 
   if (options.elemhide || options.generichide || options.document) {
     const domains = hostExceptionDomains(urlFilter, options);
@@ -387,5 +888,5 @@ export function convertNetworkFilter(
       mergeHost,
     });
   }
-  return { rules, hostExceptions };
+  return { rules, hostExceptions, modifierExceptions: [] };
 }

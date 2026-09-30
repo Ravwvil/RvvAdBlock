@@ -24,7 +24,48 @@ export interface LimitsResult {
   readonly errors: string[];
 }
 
-const DOMAIN_FIELDS = ['initiatorDomains', 'excludedInitiatorDomains', 'requestDomains'] as const;
+const DOMAIN_FIELDS = [
+  'initiatorDomains',
+  'excludedInitiatorDomains',
+  'requestDomains',
+  'excludedRequestDomains',
+] as const;
+
+const HEADER_NAME_RE = /^[a-z0-9-]+$/;
+
+function validateAction(where: string, rule: DnrRule, errors: string[]): void {
+  const { action } = rule;
+  if (action.type === 'redirect') {
+    const { extensionPath, transform } = action.redirect;
+    if ((extensionPath === undefined) === (transform === undefined)) {
+      errors.push(`${where}: redirect должен задавать ровно одно из extensionPath и transform`);
+    }
+    if (extensionPath !== undefined && !extensionPath.startsWith('/')) {
+      errors.push(`${where}: extensionPath должен начинаться с «/»`);
+    }
+    const params = transform?.queryTransform?.removeParams;
+    if (params !== undefined && (params.length === 0 || params.some((p) => p === ''))) {
+      errors.push(`${where}: пустой removeParams`);
+    }
+  }
+  if (action.type === 'modifyHeaders') {
+    const request = action.requestHeaders ?? [];
+    const response = action.responseHeaders ?? [];
+    if (request.length === 0 && response.length === 0) {
+      errors.push(`${where}: modifyHeaders без заголовков`);
+    }
+    for (const info of [...request, ...response]) {
+      if (!HEADER_NAME_RE.test(info.header)) errors.push(`${where}: заголовок «${info.header}»`);
+      if ((info.operation === 'remove') !== (info.value === undefined)) {
+        errors.push(`${where}: value нужен для append/set и запрещён для remove`);
+      }
+    }
+    // append для заголовков запроса Chrome разрешает только для короткого списка — не генерируем.
+    if (request.some((info) => info.operation === 'append')) {
+      errors.push(`${where}: append для заголовка запроса`);
+    }
+  }
+}
 
 function validateRule(rulesetId: string, rule: DnrRule, errors: string[]): void {
   const where = `ruleset "${rulesetId}", правило ${rule.id}`;
@@ -54,6 +95,10 @@ function validateRule(rulesetId: string, rule: DnrRule, errors: string[]): void 
   if (condition.resourceTypes && condition.excludedResourceTypes) {
     errors.push(`${where}: resourceTypes и excludedResourceTypes одновременно`);
   }
+  if (condition.requestMethods && condition.excludedRequestMethods) {
+    errors.push(`${where}: requestMethods и excludedRequestMethods одновременно`);
+  }
+  validateAction(where, rule, errors);
   if (rule.action.type === 'allowAllRequests') {
     const types = condition.resourceTypes ?? [];
     if (types.length === 0 || types.some((t) => t !== 'main_frame' && t !== 'sub_frame')) {

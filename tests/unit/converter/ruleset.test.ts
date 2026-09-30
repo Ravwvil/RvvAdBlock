@@ -69,6 +69,58 @@ describe('buildRuleset', () => {
   });
 });
 
+describe('buildRuleset: модификаторы', () => {
+  const resolveRedirect = (name: string) =>
+    name === 'noopjs' ? { path: '/war/noop.js', types: ['script' as const] } : null;
+  const buildWith = (text: string) => {
+    const compiled = compileList(text, { resolveRedirect });
+    return buildRuleset(compiled.network, { modifierExceptions: compiled.modifierExceptions });
+  };
+
+  it('подмена на заглушку считается блокировкой: id до blockMaxId', () => {
+    const { rules, blockMaxId, stats } = buildWith(
+      [
+        '@@||ok.com/x.js',
+        '$removeparam=utm_source',
+        '||a.com/x.js$script,redirect=noopjs',
+        '/ad1.js',
+      ].join('\n'),
+    );
+    expect(rules.map((r) => r.action.type)).toEqual(['redirect', 'block', 'allow', 'redirect']);
+    expect(blockMaxId).toBe(2);
+    expect(stats).toMatchObject({ redirect: 1, removeparam: 1, block: 1, allow: 1 });
+  });
+
+  it('$removeparam с одинаковым условием сливаются в одно правило', () => {
+    const { rules } = buildWith(
+      '$removeparam=utm_source\n$removeparam=fbclid\n$removeparam=gclid,domain=a.com',
+    );
+    expect(rules.map((r) => r.action)).toEqual([
+      {
+        type: 'redirect',
+        redirect: { transform: { queryTransform: { removeParams: ['fbclid', 'utm_source'] } } },
+      },
+      {
+        type: 'redirect',
+        redirect: { transform: { queryTransform: { removeParams: ['gclid'] } } },
+      },
+      {
+        type: 'redirect',
+        redirect: { transform: { queryTransform: { removeParams: ['gclid'] } } },
+      },
+    ]);
+  });
+
+  it('исключения модификаторов применяются до слияния', () => {
+    const { rules, stats } = buildWith(
+      '||t1.com^$cookie\n||t2.com^$cookie\n||t3.com^$cookie\n@@||t2.com^$cookie',
+    );
+    expect(rules).toHaveLength(1);
+    expect(rules[0]!.condition.requestDomains).toEqual(['t1.com', 't3.com']);
+    expect(stats.modifierExceptions).toEqual({ dropped: 1, narrowed: 0 });
+  });
+});
+
 describe('stableStringify', () => {
   it('не зависит от порядка ключей', () => {
     expect(stableStringify({ b: 1, a: [2, { d: 3, c: 4 }] })).toBe(

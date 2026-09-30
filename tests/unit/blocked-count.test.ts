@@ -19,6 +19,7 @@ const match = (
 });
 
 describe('countBlocked', () => {
+  // Граница blockMaxId включает и подмену на заглушку ($redirect): такие правила идут первыми.
   it('считает только блокирующие правила статических rulesets', () => {
     expect(
       countBlocked(

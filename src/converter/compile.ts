@@ -1,13 +1,15 @@
 // Построчная обработка списка фильтров: классификация строк, конвертация, статистика.
+import type { BadfilterIndex } from './badfilter.ts';
 import { parseCosmeticFilter, type CosmeticFilter } from './cosmetic.ts';
 import {
   convertNetworkFilter,
   type ConvertedRule,
   type HostException,
+  type ModifierException,
   type NetworkConversionOptions,
 } from './network.ts';
 import { preprocessLines } from './preprocess.ts';
-import { isSkip, skipKey, type Skip } from './reasons.ts';
+import { isSkip, skip, skipKey, type Skip } from './reasons.ts';
 
 export interface CategoryStats {
   /** Сколько строк относится к категории. */
@@ -31,8 +33,15 @@ export interface ListStats {
 export interface CompiledList {
   readonly network: ConvertedRule[];
   readonly hostExceptions: HostException[];
+  /** Исключения модификаторов (@@…$redirect, @@…$removeparam…) — действуют на все списки. */
+  readonly modifierExceptions: ModifierException[];
   readonly cosmetic: CosmeticFilter[];
   readonly stats: ListStats;
+}
+
+export interface CompileOptions extends NetworkConversionOptions {
+  /** $badfilter из всех встроенных списков (они отменяют фильтры и в других списках). */
+  readonly badfilters?: BadfilterIndex;
 }
 
 const emptyCategory = (): CategoryStats => ({ total: 0, converted: 0, skipped: {} });
@@ -42,9 +51,22 @@ function countSkip(category: CategoryStats, s: Skip): void {
   category.skipped[key] = (category.skipped[key] ?? 0) + 1;
 }
 
-export function compileList(text: string, options: NetworkConversionOptions = {}): CompiledList {
+/** Строки списка, которые нужно разобрать: активные ветви !#if, без комментариев и заголовка. */
+export function filterLines(text: string): { lines: string[]; total: number; excluded: number } {
+  const allLines = text.split(/\r?\n/);
+  const { lines, excluded } = preprocessLines(allLines);
+  return { lines, total: allLines.length, excluded };
+}
+
+/** Комментарий «!» или заголовок «[Adblock Plus 2.0]». Строки «[$…]» — модификаторы AdGuard. */
+export function isCommentLine(line: string): boolean {
+  return line === '' || line.startsWith('!') || (line.startsWith('[') && !line.startsWith('[$'));
+}
+
+export function compileList(text: string, options: CompileOptions = {}): CompiledList {
   const network: ConvertedRule[] = [];
   const hostExceptions: HostException[] = [];
+  const modifierExceptions: ModifierException[] = [];
   const cosmetic: CosmeticFilter[] = [];
   const stats: ListStats = {
     lines: 0,
@@ -54,17 +76,15 @@ export function compileList(text: string, options: NetworkConversionOptions = {}
     cosmetic: emptyCategory(),
   };
 
-  const allLines = text.split(/\r?\n/);
-  const { lines, excluded } = preprocessLines(allLines);
-  stats.lines = allLines.length;
+  const { lines, total, excluded } = filterLines(text);
+  stats.lines = total;
   stats.conditionalExcluded = excluded;
   // Сами директивы !#if / !#else / !#endif считаются служебными строками.
-  stats.ignored = allLines.length - lines.length - excluded;
+  stats.ignored = total - lines.length - excluded;
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
-    // Комментарии «!», заголовок «[Adblock Plus 2.0]». Строки «[$…]» — модификаторы AdGuard, их разбирает косметика.
-    if (line === '' || line.startsWith('!') || (line.startsWith('[') && !line.startsWith('[$'))) {
+    if (isCommentLine(line)) {
       stats.ignored++;
       continue;
     }
@@ -82,14 +102,28 @@ export function compileList(text: string, options: NetworkConversionOptions = {}
     }
 
     stats.network.total++;
-    const networkResult = convertNetworkFilter(line, options);
+    const verdict = options.badfilters?.resolve(line) ?? null;
+    if (verdict && 'cancel' in verdict) {
+      countSkip(stats.network, skip('badfilter-cancelled'));
+      continue;
+    }
+    const networkResult = convertNetworkFilter(verdict ? verdict.rewrite : line, options);
     if (isSkip(networkResult)) {
       countSkip(stats.network, networkResult);
     } else {
       stats.network.converted++;
       network.push(...networkResult.rules);
       hostExceptions.push(...networkResult.hostExceptions);
+      modifierExceptions.push(...networkResult.modifierExceptions);
     }
   }
-  return { network, hostExceptions, cosmetic, stats };
+  return { network, hostExceptions, modifierExceptions, cosmetic, stats };
+}
+
+/** Собирает $badfilter из текста списка в общий индекс (первый проход сборки). */
+export function collectBadfilters(text: string, index: BadfilterIndex): void {
+  for (const rawLine of filterLines(text).lines) {
+    const line = rawLine.trim();
+    if (!isCommentLine(line) && /badfilter/i.test(line)) index.add(line);
+  }
 }
