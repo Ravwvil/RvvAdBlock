@@ -1,13 +1,24 @@
 // Регистрация бандлов скриптлетов (scriptlets/meta.json) как content scripts: Chrome сам внедряет
 // их на document_start, до скриптов страницы, только на хостах бандла. Регистрация переживает
 // перезапуск браузера (persistAcrossSessions), reconcile лишь сверяет её с настройками.
+//
+// Бандлы правил с entity («site.*») и «host>>» регистрироваться заранее не могут: шаблоны Chrome
+// их не выражают. Их внедряет handleDynamicScriptlets по запросу content script (при первом
+// визите — с небольшим опозданием) и запоминает хост, после чего бандл регистрируется и на нём.
 import {
+  addLearnedHosts,
+  dynamicBundlesFor,
+  LEARNED_HOSTS_KEY,
+  normalizeLearnedHosts,
   SCRIPTLET_SCRIPT_PREFIX,
   SCRIPTLETS_META_PATH,
   scriptletRegistrations,
+  type LearnedHosts,
   type ScriptletsMeta,
+  type ScriptletWorld,
 } from '../shared/scriptlets.ts';
 import type { Settings } from '../shared/settings.ts';
+import { loadSettings } from './settings-store.ts';
 
 let metaPromise: Promise<ScriptletsMeta> | null = null;
 
@@ -27,6 +38,11 @@ export function resetScriptletsCache(): void {
   metaPromise = null;
 }
 
+export async function loadLearnedHosts(): Promise<LearnedHosts> {
+  const stored = await chrome.storage.local.get(LEARNED_HOSTS_KEY);
+  return normalizeLearnedHosts(stored[LEARNED_HOSTS_KEY]);
+}
+
 type Registration = chrome.scripting.RegisteredContentScript;
 
 /** Сравнение по смыслу: Chrome возвращает шаблоны отсортированными и может опустить поля. */
@@ -44,11 +60,11 @@ export function sameRegistration(a: Registration, b: Registration): boolean {
   );
 }
 
-/** Приводит зарегистрированные бандлы в соответствие с настройками. */
+/** Приводит зарегистрированные бандлы в соответствие с настройками и запомненными хостами. */
 export async function reconcileScriptlets(settings: Settings): Promise<void> {
   const desired =
     settings.enabled && settings.scriptlets
-      ? scriptletRegistrations(await loadScriptletsMeta(), settings)
+      ? scriptletRegistrations(await loadScriptletsMeta(), settings, await loadLearnedHosts())
       : [];
   const current = (await chrome.scripting.getRegisteredContentScripts()).filter((script) =>
     script.id.startsWith(SCRIPTLET_SCRIPT_PREFIX),
@@ -68,4 +84,70 @@ export async function reconcileScriptlets(settings: Settings): Promise<void> {
   }
   if (toRegister.length > 0) await chrome.scripting.registerContentScripts(toRegister);
   if (toUpdate.length > 0) await chrome.scripting.updateContentScripts(toUpdate);
+}
+
+function hostOf(url: string | undefined): string | null {
+  if (!url) return null;
+  try {
+    const { protocol, hostname } = new URL(url);
+    return protocol === 'http:' || protocol === 'https:' ? hostname.replace(/\.$/, '') : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Последовательное выполнение изменений регистраций (та же очередь, что у настроек). */
+export type Schedule = (task: () => Promise<void>) => Promise<void>;
+
+/**
+ * Внедряет бандлы entity и «host>>», подходящие документу-отправителю, и запоминает его хост.
+ * Для уже запомненного хоста бандл зарегистрирован и сработал сам — внедрять повторно нельзя.
+ */
+export async function handleDynamicScriptlets(
+  sender: chrome.runtime.MessageSender,
+  schedule: Schedule,
+): Promise<void> {
+  const tabId = sender.tab?.id;
+  const documentId = sender.documentId;
+  if (tabId === undefined || tabId < 0 || !documentId) return;
+  // Для about:blank и подобных фреймов берём origin документа.
+  const own = hostOf(sender.url) ?? hostOf(sender.origin);
+  if (!own) return;
+  const top = sender.frameId === 0 ? own : hostOf(sender.tab?.url);
+
+  const [settings, meta, learned] = await Promise.all([
+    loadSettings(),
+    loadScriptletsMeta(),
+    loadLearnedHosts(),
+  ]);
+  const matched = dynamicBundlesFor(meta, settings, own, top).filter(
+    (bundle) => !learned.some(([id, host]) => id === bundle.id && host === own),
+  );
+  if (matched.length === 0) return;
+
+  const worlds: ScriptletWorld[] = ['MAIN', 'ISOLATED'];
+  const injections = worlds.map(async (world) => {
+    const files = matched.filter((b) => b.world === world).map((b) => b.file);
+    if (files.length === 0) return;
+    await chrome.scripting.executeScript({
+      target: { tabId, documentIds: [documentId] },
+      files,
+      world,
+      injectImmediately: true,
+    });
+  });
+  // Документ мог уже исчезнуть (переход, закрытие вкладки) — это не ошибка.
+  await Promise.allSettled(injections);
+
+  await schedule(async () => {
+    const current = await loadLearnedHosts();
+    const next = addLearnedHosts(
+      current,
+      matched.map((b) => b.id),
+      own,
+    );
+    if (next === current) return;
+    await chrome.storage.local.set({ [LEARNED_HOSTS_KEY]: next });
+    await reconcileScriptlets(await loadSettings());
+  });
 }

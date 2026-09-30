@@ -35,7 +35,7 @@ function tableOf(file: string): ScriptletTable {
 }
 
 describe('writeScriptletBundles', () => {
-  it('бандл на скриптлет и общий «all»; entity пока не собирается; исключения между списками', async () => {
+  it('бандл на скриптлет, общий «all», entity в «dyn-»; исключения между списками', async () => {
     const { meta, stats } = await writeScriptletBundles(
       dir,
       [
@@ -65,8 +65,19 @@ describe('writeScriptletBundles', () => {
       ['rvv-sl-ublock-main-set-constant', 'MAIN', ['a.com', 'b.com']],
       ['rvv-sl-ublock-isolated-remove-class', 'ISOLATED', ['a.com']],
     ]);
-    expect(stats.get('ublock')?.deferred).toEqual({ filters: 1, partial: 0 });
-    expect(existsSync(join(dir, 'scriptlets/ublock/main-dyn.js'))).toBe(false);
+    expect(stats.get('ublock')?.bundles).toEqual({ all: 1, hosts: 3, dynamic: 1 });
+    // Правило с entity — в отдельном бандле, который внедряет service worker.
+    expect(meta.dynamic).toEqual([
+      {
+        id: 'rvv-sl-ublock-main-dyn-set-constant',
+        list: 'ublock',
+        world: 'MAIN',
+        file: 'scriptlets/ublock/main-dyn-set-constant.js',
+        keys: ['site.*'],
+      },
+    ]);
+    expect(existsSync(join(dir, 'scriptlets/ublock/main-dyn-set-constant.js'))).toBe(true);
+    expect(tableOf('scriptlets/ublock/main-dyn-set-constant.js').args).toEqual(['z', '2']);
 
     const set = tableOf('scriptlets/ublock/main-set-constant.js');
     expect(set.calls).toHaveLength(1);

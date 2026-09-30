@@ -5,6 +5,7 @@ import { handleCosmeticRequest } from './cosmetic.ts';
 import { createSerialQueue } from './queue.ts';
 import { reconcile } from './reconcile.ts';
 import { handleUiRequest } from './rpc.ts';
+import { handleDynamicScriptlets } from './scriptlets.ts';
 import { hasStoredSettings, loadSettings, saveSettings } from './settings-store.ts';
 
 const queue = createSerialQueue();
@@ -33,9 +34,14 @@ function isCosmeticRequest(message: unknown): boolean {
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   if (isCosmeticRequest(message)) {
-    void handleCosmeticRequest(sender)
-      .catch((error: unknown) => console.error('Ошибка косметической фильтрации:', error))
-      .finally(() => sendResponse({ ok: true }));
+    // Косметика и скриптлеты entity / «host>>» — параллельно, каждое со своей обработкой ошибок.
+    const cosmetic = handleCosmeticRequest(sender).catch((error: unknown) =>
+      console.error('Ошибка косметической фильтрации:', error),
+    );
+    const scriptlets = handleDynamicScriptlets(sender, (task) => queue.run(task)).catch(
+      (error: unknown) => console.error('Ошибка внедрения скриптлетов:', error),
+    );
+    void Promise.all([cosmetic, scriptlets]).finally(() => sendResponse({ ok: true }));
     return true;
   }
   void handleUiRequest(message, sender, queue).then(sendResponse);

@@ -105,7 +105,10 @@ test.describe('продакшен-сборка', () => {
   test('бандлы скриптлетов на месте и не выполняют строки как код', () => {
     const meta = readJson<ScriptletsMeta>(join(DIST_PROD, 'scriptlets', 'meta.json'));
     expect(meta.bundles.length).toBeGreaterThan(50);
-    for (const bundle of meta.bundles) {
+    // Бандлы entity и «host>>» внедряет service worker: у каждого есть ключи.
+    expect(meta.dynamic.length).toBeGreaterThan(10);
+    for (const bundle of meta.dynamic) expect(bundle.keys.length, bundle.id).toBeGreaterThan(0);
+    for (const bundle of [...meta.bundles, ...meta.dynamic]) {
       const text = readFileSync(join(DIST_PROD, bundle.file), 'utf8');
       expect(text, bundle.file).toContain('runScriptlets');
       expect(/\beval\s*\(|\bnew\s+Function\b/.test(text), bundle.file).toBe(false);

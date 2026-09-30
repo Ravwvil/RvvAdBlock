@@ -20,6 +20,15 @@ const META: ScriptletsMeta = {
       hosts: ['ok.ru'],
     },
   ],
+  dynamic: [
+    {
+      id: 'rvv-sl-ublock-main-dyn-set-constant',
+      list: 'ublock',
+      world: 'MAIN',
+      file: 'scriptlets/ublock/main-dyn-set-constant.js',
+      keys: ['fmovies.*'],
+    },
+  ],
   excludedHosts: [],
 };
 
@@ -69,5 +78,50 @@ describe('reconcileScriptlets', () => {
       settings({ rulesets: { ...defaultSettings().rulesets, ublock: false } }),
     );
     expect(ids()).toEqual(['youtube-player-ads']);
+  });
+});
+
+describe('handleDynamicScriptlets', () => {
+  const sender = (url: string, frameId = 0, tabUrl = url): chrome.runtime.MessageSender =>
+    ({
+      tab: { id: 7, url: tabUrl },
+      frameId,
+      documentId: 'doc-1',
+      url,
+    }) as chrome.runtime.MessageSender;
+  const now = (task: () => Promise<void>): Promise<void> => task();
+
+  it('внедряет бандл entity, запоминает хост и регистрирует бандл на нём', async () => {
+    const { handleDynamicScriptlets } = await import('../../../src/background/scriptlets.ts');
+    await handleDynamicScriptlets(sender('https://www.fmovies.to/film'), now);
+    expect(mock.chrome.scripting.executeScript).toHaveBeenCalledWith({
+      target: { tabId: 7, documentIds: ['doc-1'] },
+      files: ['scriptlets/ublock/main-dyn-set-constant.js'],
+      world: 'MAIN',
+      injectImmediately: true,
+    });
+    expect(mock.state.storage.scriptletHosts).toEqual([
+      ['rvv-sl-ublock-main-dyn-set-constant', 'www.fmovies.to'],
+    ]);
+    expect(
+      mock.state.contentScripts.find((s) => s.id === 'rvv-sl-ublock-main-dyn-set-constant')
+        ?.matches,
+    ).toEqual(['*://*.www.fmovies.to/*']);
+
+    // Второй визит: бандл уже зарегистрирован на хосте и сработал сам.
+    mock.chrome.scripting.executeScript.mockClear();
+    await handleDynamicScriptlets(sender('https://www.fmovies.to/other'), now);
+    expect(mock.chrome.scripting.executeScript).not.toHaveBeenCalled();
+  });
+
+  it('без подходящих ключей и на сайте из белого списка ничего не внедряет', async () => {
+    const { handleDynamicScriptlets } = await import('../../../src/background/scriptlets.ts');
+    await handleDynamicScriptlets(sender('https://other.org/'), now);
+    await mock.chrome.storage.local.set({
+      settings: { ...defaultSettings(), allowlist: ['fmovies.to'] },
+    });
+    await handleDynamicScriptlets(sender('https://fmovies.to/'), now);
+    expect(mock.chrome.scripting.executeScript).not.toHaveBeenCalled();
+    expect(mock.state.storage.scriptletHosts).toBeUndefined();
   });
 });

@@ -9,9 +9,8 @@ import type { RulesetStats } from './ruleset.ts';
 export interface ScriptletReport {
   readonly calls: number;
   readonly hosts: number;
-  readonly bundles: { readonly all: number; readonly hosts: number };
+  readonly bundles: { readonly all: number; readonly hosts: number; readonly dynamic: number };
   readonly bytes: number;
-  readonly deferred: { readonly filters: number; readonly partial: number };
 }
 
 export interface ListReport {
@@ -74,13 +73,8 @@ export function formatReport(lists: readonly ListReport[], limits: LimitsResult)
         ? [
             `  ${''.padEnd(18)} вызовов ${list.scriptlets.calls} на ${list.scriptlets.hosts} хостах; ` +
               `бандлов: общих ${list.scriptlets.bundles.all}, по скриптлетам ` +
-              `${list.scriptlets.bundles.hosts}; ${(list.scriptlets.bytes / 1024).toFixed(0)} КБ`,
-            ...(list.scriptlets.deferred.filters + list.scriptlets.deferred.partial > 0
-              ? [
-                  `  ${''.padEnd(18)} с доменами site.* и host>> (пока не применяются): ` +
-                    `${list.scriptlets.deferred.filters}, частично — ${list.scriptlets.deferred.partial}`,
-                ]
-              : []),
+              `${list.scriptlets.bundles.hosts}, для site.* и host>> ${list.scriptlets.bundles.dynamic}; ` +
+              `${(list.scriptlets.bytes / 1024).toFixed(0)} КБ`,
           ]
         : []),
       ...(list.cosmetic

@@ -7,9 +7,8 @@
 // - по одному бандлу на скриптлет (например, main-set-constant) с правилами для конкретных
 //   хостов; регистрируются только на этих хостах. Исключения вызова всегда в бандле его
 //   скриптлета;
-// - «dyn» — entity («site.*») и «host>>»: в шаблоны регистрации они не выражаются, их будет
-//   внедрять service worker. Пока этого нет, такие бандлы не собираются, а правила только
-//   считаются в отчёте (deferred).
+// - «dyn-<скриптлет>» — правила с entity («site.*») и «host>>»: в шаблоны регистрации они не
+//   выражаются, такие бандлы внедряет service worker (src/background/scriptlets.ts).
 import { build } from 'esbuild';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -22,6 +21,7 @@ import {
   SCRIPTLETS_DIR,
   SCRIPTLETS_META_PATH,
   type ScriptletBundle,
+  type ScriptletDynamicBundle,
   type ScriptletsMeta,
   type ScriptletWorld,
 } from '../../src/shared/scriptlets.ts';
@@ -44,15 +44,10 @@ export interface ScriptletBundleStats {
   calls: number;
   /** Ключей-хостов в таблицах. */
   hosts: number;
-  /** Бандлов по видам. */
-  bundles: { all: number; hosts: number };
+  /** Бандлов по видам: общих, по скриптлетам, для entity и «host>>». */
+  bundles: { all: number; hosts: number; dynamic: number };
   /** Размер бандлов, байт. */
   bytes: number;
-  /**
-   * Правила с entity («site.*») и «host>>», которые пока не применяются: целиком (все домены
-   * такие) и частично (часть доменов обычные).
-   */
-  deferred: { filters: number; partial: number };
 }
 
 export interface ScriptletBuildOutput {
@@ -160,7 +155,7 @@ function tableFor(
 /** «set-constant.js» → «set-constant» (часть имени файла и id регистрации). */
 const bundleSuffix = (name: string): string => name.replace(/\.js$/, '').replace(/[^\w.-]/g, '_');
 
-/** Делит таблицу мира на бандлы «all», по бандлу на скриптлет и «dyn». */
+/** Делит таблицу мира на бандлы «all», по бандлу на скриптлет и «dyn-<скриптлет>». */
 function splitTable(source: WorldTable, offKeys: ReadonlySet<string>): BundlePart[] {
   const generic = [...source.generic].filter((i) => !source.disabled.has(i));
   const genericSet = new Set(generic);
@@ -168,14 +163,14 @@ function splitTable(source: WorldTable, offKeys: ReadonlySet<string>): BundlePar
   const off = [...offKeys];
 
   const all: BundlePart = { suffix: 'all', hosts: [ALL_HOSTS], entries: new Map(), generic, off };
-  const dyn: BundlePart = { suffix: 'dyn', hosts: [], entries: new Map(), generic: [], off };
   const byScriptlet = new Map<string, BundlePart>();
-  const partFor = (ref: number): BundlePart => {
+  const partFor = (ref: number, dynamic = false): BundlePart => {
     const name = source.calls[ref >= 0 ? ref : ~ref]?.name ?? '';
-    let part = byScriptlet.get(name);
+    const suffix = `${dynamic ? 'dyn-' : ''}${bundleSuffix(name)}`;
+    let part = byScriptlet.get(suffix);
     if (!part) {
-      part = { suffix: bundleSuffix(name), hosts: [], entries: new Map(), generic: [], off };
-      byScriptlet.set(name, part);
+      part = { suffix, hosts: [], entries: new Map(), generic: [], off };
+      byScriptlet.set(suffix, part);
     }
     return part;
   };
@@ -195,11 +190,11 @@ function splitTable(source: WorldTable, offKeys: ReadonlySet<string>): BundlePar
         continue;
       }
       if (isDynamicKey(key)) {
-        push(dyn, key, ref);
+        push(partFor(ref, true), key, ref);
       } else {
         push(partFor(ref), key, ref);
         // Исключения (~host) для правил entity и «host>>» тоже нужны бандлу dyn.
-        if (ref < 0) push(dyn, key, ref);
+        if (ref < 0) push(partFor(ref, true), key, ref);
       }
     }
   }
@@ -210,7 +205,7 @@ function splitTable(source: WorldTable, offKeys: ReadonlySet<string>): BundlePar
       .map(([key]) => key);
     (part.hosts as string[]).push(...hosts.sort());
   }
-  return [all, ...parts, dyn];
+  return [all, ...parts];
 }
 
 async function bundleSource(
@@ -268,23 +263,19 @@ export async function writeScriptletBundles(
   const offKeys = new Set(exceptions.filter((e) => e.scriptlet === null).flatMap((e) => e.include));
 
   const bundles: ScriptletBundle[] = [];
+  const dynamic: ScriptletDynamicBundle[] = [];
   const stats = new Map<FilterListId, ScriptletBundleStats>();
 
   for (const list of lists) {
     const listStats: ScriptletBundleStats = {
       calls: 0,
       hosts: 0,
-      bundles: { all: 0, hosts: 0 },
+      bundles: { all: 0, hosts: 0, dynamic: 0 },
       bytes: 0,
-      deferred: { filters: 0, partial: 0 },
     };
     const tables = new Map(WORLDS.map((w) => [w, new WorldTable()]));
     for (const filter of list.filters) {
       if (filter.exception || !filter.scriptlet) continue;
-      const deferredKeys = filter.include.filter(isDynamicKey).length;
-      if (deferredKeys > 0) {
-        listStats.deferred[deferredKeys === filter.include.length ? 'filters' : 'partial']++;
-      }
       const table = tables.get(filter.scriptlet.world);
       if (!table) continue;
       const i = table.call(filter.scriptlet.name, filter.args);
@@ -308,7 +299,6 @@ export async function writeScriptletBundles(
       listStats.calls += source.calls.length;
       listStats.hosts += source.hosts.size;
       for (const part of splitTable(source, offKeys)) {
-        if (part.suffix === 'dyn') continue;
         const built = tableFor(part, source);
         if (!built) continue;
         const name = `${world.toLowerCase()}-${part.suffix}`;
@@ -322,20 +312,28 @@ export async function writeScriptletBundles(
         mkdirSync(dirname(target), { recursive: true });
         writeFileSync(target, text);
         listStats.bytes += Buffer.byteLength(text);
-        bundles.push({
-          id: `${SCRIPTLET_SCRIPT_PREFIX}${list.id}-${name}`,
-          list: list.id,
-          world,
-          file,
-          hosts: part.hosts,
-        });
-        listStats.bundles[part.suffix === 'all' ? 'all' : 'hosts']++;
+        const id = `${SCRIPTLET_SCRIPT_PREFIX}${list.id}-${name}`;
+        if (part.suffix.startsWith('dyn-')) {
+          // Ключи, на которых бандл что-то выполняет (исключения внедрения не требуют).
+          const keys = built.table.hosts
+            .filter(([key, refs]) => isDynamicKey(key) && refs.some((ref) => ref >= 0))
+            .map(([key]) => key);
+          dynamic.push({ id, list: list.id, world, file, keys });
+          listStats.bundles.dynamic++;
+        } else {
+          bundles.push({ id, list: list.id, world, file, hosts: part.hosts });
+          listStats.bundles[part.suffix === 'all' ? 'all' : 'hosts']++;
+        }
       }
     }
     stats.set(list.id, listStats);
   }
 
-  const meta: ScriptletsMeta = { bundles, excludedHosts: [...options.excludedHosts].sort() };
+  const meta: ScriptletsMeta = {
+    bundles,
+    dynamic,
+    excludedHosts: [...options.excludedHosts].sort(),
+  };
   mkdirSync(join(outDir, SCRIPTLETS_DIR), { recursive: true });
   writeFileSync(join(outDir, SCRIPTLETS_META_PATH), JSON.stringify(meta));
   return { meta, stats };

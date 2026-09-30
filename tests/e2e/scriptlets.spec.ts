@@ -8,6 +8,7 @@ interface ScriptletResult {
   trustedOk?: string;
   trustedFlag?: string;
   genericFlag?: boolean;
+  entityFlag?: boolean;
   aopr: string;
   jsonParse: string[];
   vast: string;
@@ -111,5 +112,59 @@ test.describe('скриптлеты из списков (код uBO)', () => {
     await extension.stopServiceWorker();
     const { result } = await openScriptletsPage(extension, server, 'scriptlets.localhost');
     expect(result.adsEnabled).toBe(false);
+  });
+});
+
+test.describe('скриптлеты с доменами site.* и host>>', () => {
+  const registeredOn = async (extension: ExtensionHandle, pattern: string): Promise<boolean> =>
+    (await extension.evaluate(() => chrome.scripting.getRegisteredContentScripts(), 0)).some(
+      (s) => s.id.includes('-dyn-') && (s.matches ?? []).includes(pattern),
+    );
+
+  test('entity: первый визит — через service worker, со второго — до скриптов страницы', async ({
+    extension,
+    server,
+  }) => {
+    const first = await openScriptletsPage(extension, server, 'scriptlets.localhost');
+    // Первый визит: бандл внедряется по запросу content script — возможно, после скриптов страницы.
+    await expect
+      .poll(() => first.page.evaluate(() => (window as { entityFlag?: boolean }).entityFlag))
+      .toBe(true);
+    // Хост запомнен, и бандл зарегистрирован на нём.
+    await expect.poll(() => registeredOn(extension, '*://*.scriptlets.localhost/*')).toBe(true);
+    const second = await openScriptletsPage(extension, server, 'scriptlets.localhost');
+    expect(second.result.entityFlag).toBe(true);
+  });
+
+  test('entity не внедряется на сайте из белого списка', async ({ extension, server }) => {
+    await extension.rpc({ type: 'allowSite', host: 'scriptlets.localhost' });
+    const { page } = await openScriptletsPage(extension, server, 'scriptlets.localhost');
+    expect(await page.evaluate(() => (window as { entityFlag?: boolean }).entityFlag)).toBe(
+      undefined,
+    );
+    expect(await registeredOn(extension, '*://*.scriptlets.localhost/*')).toBe(false);
+  });
+
+  test('host>>: во фреймах страниц этого хоста, но не на самой странице и не под другим сайтом', async ({
+    extension,
+    server,
+  }) => {
+    const flag = () => (window as { frameFlag?: boolean }).frameFlag;
+    const page = await extension.context.newPage();
+    await page.goto(`${server.origin('frameparent.localhost')}/page.html`);
+    const frame = page.frame({ url: /frame\.localhost/ });
+    if (!frame) throw new Error('Фрейм не найден');
+    await expect.poll(() => frame.evaluate(flag)).toBe(true);
+    expect(await page.evaluate(flag)).toBeUndefined();
+    await expect.poll(() => registeredOn(extension, '*://*.frame.localhost/*')).toBe(true);
+
+    // Бандл зарегистрирован на frame.localhost, но под другим сайтом его правило не действует.
+    const other = await extension.context.newPage();
+    await other.goto(`${server.origin('site.localhost')}/page.html`);
+    const otherFrame = other.frame({ url: /frame\.localhost/ });
+    if (!otherFrame) throw new Error('Фрейм не найден');
+    await otherFrame.waitForLoadState('load');
+    await other.waitForTimeout(300);
+    expect(await otherFrame.evaluate(flag)).toBeUndefined();
   });
 });

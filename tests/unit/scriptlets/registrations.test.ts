@@ -30,6 +30,7 @@ const meta: ScriptletsMeta = {
       hosts: ['ok.ru'],
     },
   ],
+  dynamic: [],
   excludedHosts: ['youtube.com'],
 };
 

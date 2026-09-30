@@ -110,6 +110,9 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
     },
     scripting: {
       insertCSS: vi.fn((_injection: chrome.scripting.CSSInjection) => Promise.resolve()),
+      executeScript: vi.fn((_injection: chrome.scripting.ScriptInjection<unknown[], unknown>) =>
+        Promise.resolve([]),
+      ),
       // Как в Chrome: повторный id при регистрации и неизвестный id при обновлении/удалении — ошибка.
       getRegisteredContentScripts: vi.fn((filter?: chrome.scripting.ContentScriptFilter) =>
         Promise.resolve(
@@ -179,7 +182,7 @@ export function servePackageFiles(files: ReadonlyMap<string, unknown>): void {
   );
 }
 
-export const EMPTY_SCRIPTLETS_META = { bundles: [], excludedHosts: [] };
+export const EMPTY_SCRIPTLETS_META = { bundles: [], dynamic: [], excludedHosts: [] };
 
 /** Подменяет глобальный chrome и сбрасывает кэш модулей, чтобы они подхватили мок. */
 export async function installChromeMock(options: ChromeMockOptions = {}): Promise<ChromeMock> {

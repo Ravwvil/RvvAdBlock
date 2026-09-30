@@ -2,8 +2,14 @@
 // Бандл — код скриптлетов uBO и таблица вызовов для части хостов одного списка в одном мире
 // (MAIN — мир страницы, ISOLATED — изолированный мир расширения). Chrome внедряет его на
 // document_start, до скриптов страницы, только на хостах бандла.
+//
+// Правила с entity («site.*») и «host>>» в шаблоны регистрации не выражаются. Их бандлы (dynamic)
+// service worker внедряет по запросу content script, когда хост документа подходит, и
+// запоминает хост: со следующего визита бандл зарегистрирован и на нём (LearnedHosts).
+import { findAllowlistEntry } from './allowlist.ts';
 import { isIPv4 } from './domain.ts';
 import type { FilterListId } from './filter-lists.ts';
+import { hostnameChain, lookupKeys } from './scriptlet-keys.ts';
 import type { Settings } from './settings.ts';
 
 export const SCRIPTLETS_DIR = 'scriptlets';
@@ -27,10 +33,56 @@ export interface ScriptletBundle {
   readonly hosts: readonly string[];
 }
 
+/** Бандл правил с entity («site.*») и «host>>»: внедряется service worker. */
+export interface ScriptletDynamicBundle {
+  /** id регистрации для запомненных хостов: rvv-sl-<список>-<мир>-dyn-<скриптлет>. */
+  readonly id: string;
+  readonly list: FilterListId;
+  readonly world: ScriptletWorld;
+  readonly file: string;
+  /** Ключи «site.*», «host>>», «site.*>>», для которых в бандле есть вызовы. */
+  readonly keys: readonly string[];
+}
+
 export interface ScriptletsMeta {
   readonly bundles: readonly ScriptletBundle[];
+  readonly dynamic: readonly ScriptletDynamicBundle[];
   /** Где скриптлеты не нужны вовсе: @@…$document из списков, домены собственного скрипта. */
   readonly excludedHosts: readonly string[];
+}
+
+/** Запомненные хосты бандлов entity и «host>>»: [id бандла, хост], от старых к новым. */
+export type LearnedHosts = readonly (readonly [string, string])[];
+
+/** Ключ chrome.storage.local для LearnedHosts. */
+export const LEARNED_HOSTS_KEY = 'scriptletHosts';
+/** Больше не храним: самые старые записи вытесняются. */
+export const MAX_LEARNED_HOSTS = 500;
+
+/** Добавляет хост к бандлам; при переполнении вытесняет самые старые записи. */
+export function addLearnedHosts(
+  learned: LearnedHosts,
+  bundleIds: readonly string[],
+  host: string,
+): LearnedHosts {
+  const fresh = bundleIds.filter((id) => !learned.some(([b, h]) => b === id && h === host));
+  if (fresh.length === 0) return learned;
+  const next = [...learned, ...fresh.map((id) => [id, host] as const)];
+  return next.slice(Math.max(0, next.length - MAX_LEARNED_HOSTS));
+}
+
+/** Проверка данных из хранилища: повреждённые записи отбрасываются. */
+export function normalizeLearnedHosts(raw: unknown): LearnedHosts {
+  if (!Array.isArray(raw)) return [];
+  return (raw as unknown[])
+    .filter(
+      (entry): entry is [string, string] =>
+        Array.isArray(entry) &&
+        entry.length === 2 &&
+        typeof entry[0] === 'string' &&
+        typeof entry[1] === 'string',
+    )
+    .slice(-MAX_LEARNED_HOSTS);
 }
 
 /** Шаблоны адресов для хостов (включая поддомены). Отсортированы, как их возвращает Chrome. */
@@ -72,15 +124,31 @@ function relevantExclusions(hosts: readonly string[], excluded: readonly string[
  * Регистрации бандлов для текущих настроек: только включённые списки, пока включены защита
  * и скриптлеты. Белый список, как и для скрипта YouTube, проверяется по адресу документа
  * (excludeMatches): фрейм другого сайта на странице из белого списка обрабатывается.
+ * Бандлы entity и «host>>» регистрируются на запомненных хостах (learned).
  */
 export function scriptletRegistrations(
   meta: ScriptletsMeta,
   settings: Settings,
+  learned: LearnedHosts = [],
 ): chrome.scripting.RegisteredContentScript[] {
   if (!settings.enabled || !settings.scriptlets) return [];
   const excluded = [...new Set([...settings.allowlist, ...meta.excludedHosts])];
-  return meta.bundles
-    .filter((bundle) => settings.rulesets[bundle.list])
+  const learnedByBundle = new Map<string, string[]>();
+  for (const [id, host] of learned) {
+    learnedByBundle.set(id, [...(learnedByBundle.get(id) ?? []), host]);
+  }
+  const targets: ScriptletBundle[] = [
+    ...meta.bundles,
+    ...meta.dynamic.map(({ id, list, world, file }) => ({
+      id,
+      list,
+      world,
+      file,
+      hosts: learnedByBundle.get(id) ?? [],
+    })),
+  ];
+  return targets
+    .filter((bundle) => settings.rulesets[bundle.list] && bundle.hosts.length > 0)
     .map((bundle) => {
       const relevant = bundle.hosts.includes(ALL_HOSTS)
         ? excluded
@@ -97,4 +165,25 @@ export function scriptletRegistrations(
         persistAcrossSessions: true,
       };
     });
+}
+
+/**
+ * Бандлы entity и «host>>», которые нужно внедрить в документ с хостом own во вкладке с хостом
+ * top: включённые списки, ключи подходят, сайт не в белом списке и не исключён. Для фрейма
+ * известен только предок верхнего уровня; точный выбор по всем предкам делает сам бандл.
+ */
+export function dynamicBundlesFor(
+  meta: ScriptletsMeta,
+  settings: Settings,
+  own: string,
+  top: string | null,
+): ScriptletDynamicBundle[] {
+  if (!settings.enabled || !settings.scriptlets || own === '') return [];
+  if (findAllowlistEntry(own, settings.allowlist)) return [];
+  const excluded = new Set(meta.excludedHosts);
+  if (hostnameChain(own).some((host) => excluded.has(host))) return [];
+  const keys = new Set(lookupKeys(own, top && top !== own ? [top] : []));
+  return meta.dynamic.filter(
+    (bundle) => settings.rulesets[bundle.list] && bundle.keys.some((key) => keys.has(key)),
+  );
 }

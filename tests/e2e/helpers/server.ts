@@ -296,6 +296,7 @@ window.__early = {
   trustedOk: window.trustedOk,
   trustedFlag: window.trustedFlag,
   genericFlag: window.genericFlag,
+  entityFlag: window.entityFlag,
 };
 try { void window.adBlockDetected; window.__early.aopr = 'no-throw'; } catch { window.__early.aopr = 'threw'; }
 </script>`,

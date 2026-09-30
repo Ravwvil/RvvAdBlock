@@ -33,3 +33,6 @@ sub.scriptlets.localhost#@#+js(set, adsEnabled, false)
 off.scriptlets.localhost#@#+js()
 ! Общее правило для всех сайтов — кроме домена собственного скрипта (YouTube).
 ##+js(set, genericFlag, true)
+! Скриптлеты с entity и «host>>»: первый визит — через service worker, дальше — регистрация.
+scriptlets.*##+js(set, entityFlag, true)
+frameparent.localhost>>##+js(set, frameFlag, true)
