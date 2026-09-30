@@ -160,10 +160,32 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
 
 export type ChromeMock = ReturnType<typeof createChromeMock>;
 
+/**
+ * Раздаёт через fetch файлы «пакета» по путям вида chrome-extension://test-extension-id/<path>.
+ * По умолчанию в пакете только пустой scriptlets/meta.json.
+ */
+export function servePackageFiles(files: ReadonlyMap<string, unknown>): void {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      const path = url.replace('chrome-extension://test-extension-id/', '');
+      const body = files.get(path);
+      return Promise.resolve(
+        body === undefined
+          ? new Response('', { status: 404 })
+          : new Response(JSON.stringify(body), { status: 200 }),
+      );
+    }),
+  );
+}
+
+export const EMPTY_SCRIPTLETS_META = { bundles: [], excludedHosts: [] };
+
 /** Подменяет глобальный chrome и сбрасывает кэш модулей, чтобы они подхватили мок. */
 export async function installChromeMock(options: ChromeMockOptions = {}): Promise<ChromeMock> {
   const mock = createChromeMock(options);
   vi.stubGlobal('chrome', mock.chrome);
+  servePackageFiles(new Map([['scriptlets/meta.json', EMPTY_SCRIPTLETS_META]]));
   vi.resetModules();
   return Promise.resolve(mock);
 }

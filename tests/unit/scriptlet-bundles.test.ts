@@ -1,0 +1,88 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { compileList } from '../../src/converter/compile.ts';
+import type { ScriptletTable } from '../../src/scriptlets/runner.ts';
+import { writeScriptletBundles } from '../../scripts/lib/scriptlet-bundles.ts';
+import { loadScriptletLibrary, type ScriptletLibrary } from '../../scripts/lib/ubo-vendor.ts';
+
+let library: ScriptletLibrary;
+let dir: string;
+
+beforeAll(async () => {
+  library = await loadScriptletLibrary();
+  dir = mkdtempSync(join(tmpdir(), 'rvv-sl-'));
+});
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+const filters = (text: string) =>
+  compileList(text, { scriptlets: { catalog: library.catalog, trusted: true } }).scriptlets;
+
+/**
+ * Таблица вызовов из готового бандла: строковый литерал в runScriptlets(…, JSON.parse('…')).
+ * Кавычки литерала выбирает esbuild, поэтому значение литерала вычисляет node:vm.
+ */
+function tableOf(file: string): ScriptletTable {
+  const text = readFileSync(join(dir, file), 'utf8');
+  const literal =
+    /runScriptlets\(\[[^\]]*\], JSON\.parse\(('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\)\)/.exec(
+      text,
+    )?.[1];
+  if (!literal) throw new Error(`Не найдена таблица в ${file}`);
+  return JSON.parse(String(runInNewContext(literal))) as ScriptletTable;
+}
+
+describe('writeScriptletBundles', () => {
+  it('бандл на скриптлет и общий «all»; entity пока не собирается; исключения между списками', async () => {
+    const { meta, stats } = await writeScriptletBundles(
+      dir,
+      [
+        {
+          id: 'ublock',
+          filters: filters(
+            [
+              'a.com,b.com##+js(set, x, 1)',
+              'a.com##+js(aopr, y)',
+              '##+js(nowoif)',
+              'site.*##+js(set, z, 2)',
+              'a.com##+js(rc, ad, .b)',
+            ].join('\n'),
+          ),
+        },
+        // Исключение из другого списка действует на вызов из ublock.
+        { id: 'adguardru', filters: filters('sub.b.com#@#+js(set, x, 1)\nbank.com#@#+js()') },
+      ],
+      library,
+      { excludedHosts: ['youtube.com'], uboVersion: 'test' },
+    );
+
+    expect(meta.excludedHosts).toEqual(['youtube.com']);
+    expect(meta.bundles.map((b) => [b.id, b.world, b.hosts])).toEqual([
+      ['rvv-sl-ublock-main-all', 'MAIN', ['*']],
+      ['rvv-sl-ublock-main-abort-on-property-read', 'MAIN', ['a.com']],
+      ['rvv-sl-ublock-main-set-constant', 'MAIN', ['a.com', 'b.com']],
+      ['rvv-sl-ublock-isolated-remove-class', 'ISOLATED', ['a.com']],
+    ]);
+    expect(stats.get('ublock')?.deferred).toEqual({ filters: 1, partial: 0 });
+    expect(existsSync(join(dir, 'scriptlets/ublock/main-dyn.js'))).toBe(false);
+
+    const set = tableOf('scriptlets/ublock/main-set-constant.js');
+    expect(set.calls).toHaveLength(1);
+    expect(set.args).toEqual(['x', '1']);
+    expect(Object.fromEntries(set.hosts)).toEqual({
+      'a.com': [0],
+      'b.com': [0],
+      'sub.b.com': [~0],
+    });
+    expect(set.off).toEqual(['bank.com']);
+
+    const all = tableOf('scriptlets/ublock/main-all.js');
+    expect(all.generic).toEqual([0]);
+    const code = readFileSync(join(dir, 'scriptlets/ublock/main-all.js'), 'utf8');
+    expect(code).toContain('function noWindowOpenIf(');
+    // Код других скриптлетов в общий бандл не попадает.
+    expect(code).not.toContain('function setConstant(');
+  });
+});

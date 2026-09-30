@@ -1,0 +1,153 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { compileList } from '../../../src/converter/compile.ts';
+import { isSkip } from '../../../src/converter/reasons.ts';
+import {
+  parseScriptletFilter,
+  type ScriptletFilter,
+  type ScriptletParseOptions,
+} from '../../../src/converter/scriptlet.ts';
+import { loadScriptletLibrary, type ScriptletLibrary } from '../../../scripts/lib/ubo-vendor.ts';
+
+let library: ScriptletLibrary;
+let options: ScriptletParseOptions;
+
+beforeAll(async () => {
+  library = await loadScriptletLibrary();
+  options = { catalog: library.catalog, trusted: true, excludedDomains: ['youtube.com'] };
+});
+
+function parse(line: string, overrides: Partial<ScriptletParseOptions> = {}): ScriptletFilter {
+  const result = parseScriptletFilter(line, { ...options, ...overrides });
+  if (result === null || isSkip(result)) {
+    throw new Error(`Ожидался скриптлет «${line}», получено ${JSON.stringify(result)}`);
+  }
+  return result;
+}
+
+const skipOf = (line: string, overrides: Partial<ScriptletParseOptions> = {}) =>
+  parseScriptletFilter(line, { ...options, ...overrides });
+
+describe('разбор скриптлетов', () => {
+  it('uBO: псевдоним → каноническое имя, мир, аргументы', () => {
+    expect(parse('example.com,~sub.example.com##+js(set, adsEnabled, false)')).toEqual({
+      exception: false,
+      include: ['example.com'],
+      exclude: ['sub.example.com'],
+      scriptlet: { name: 'set-constant.js', world: 'MAIN', requiresTrust: false },
+      args: ['adsEnabled', 'false'],
+    });
+    expect(parse('example.com##+js(rc, ad, .banner)').scriptlet?.world).toBe('ISOLATED');
+  });
+
+  it('аргументы разбираются парсером uBO: экранированная запятая, кавычки, пустые', () => {
+    expect(parse('a.com##+js(rmnt, script, /a\\,b/)').args).toEqual(['script', '/a,b/']);
+    expect(parse("a.com##+js(set, x, 'a, b')").args).toEqual(['x', 'a, b']);
+    expect(parse('a.com##+js(xml-prune, VAST > Ad, , /tserver)').args).toEqual([
+      'VAST > Ad',
+      '',
+      '/tserver',
+    ]);
+  });
+
+  it('AdGuard //scriptlet(…) → скриптлет uBO, кавычки обязательны, префикс ubo-', () => {
+    expect(parse("vk.com#%#//scriptlet('set-constant', 'noAdsAtAll', 'true')")).toMatchObject({
+      include: ['vk.com'],
+      scriptlet: { name: 'set-constant.js' },
+      args: ['noAdsAtAll', 'true'],
+    });
+    expect(parse("a.com#%#//scriptlet('abort-current-inline-script', 'x')").scriptlet?.name).toBe(
+      'abort-current-script.js',
+    );
+    expect(parse("a.com#%#//scriptlet('ubo-nostif.js', 'ad')").scriptlet?.name).toBe(
+      'prevent-setTimeout.js',
+    );
+    expect(skipOf("a.com#%#//scriptlet('set-constant', x, 'true')")).toEqual({
+      skip: 'invalid-scriptlet',
+    });
+  });
+
+  it('заглушки-скрипты uBO тоже внедряются через +js', () => {
+    expect(parse('a.com##+js(nofab)').scriptlet).toEqual({
+      name: 'nofab.js',
+      world: 'MAIN',
+      requiresTrust: false,
+    });
+    expect(parse("a.com#%#//scriptlet('google-ima3')").scriptlet?.name).toBe('google-ima.js');
+  });
+
+  it('домены: entity, «>>», общий «*», IDN в punycode', () => {
+    expect(parse('site.*,player.com>>,пример.рф##+js(nowoif)').include).toEqual([
+      'site.*',
+      'player.com>>',
+      'xn--e1afmkfd.xn--p1ai',
+    ]);
+    const generic = parse('*,~edu,~bank.com##+js(nowoif)');
+    expect(generic.include).toEqual(['*']);
+    // На домены собственного скрипта (YouTube) общее правило не попадает.
+    expect(generic.exclude).toEqual(['bank.com', 'edu', 'youtube.com']);
+  });
+
+  it('исключения: с аргументами и «#@#+js()» — отключить все', () => {
+    expect(parse('a.com#@#+js(set, x, 1)')).toMatchObject({ exception: true, include: ['a.com'] });
+    expect(parse('a.com#@#+js()')).toMatchObject({ exception: true, scriptlet: null, args: [] });
+    expect(skipOf('a.com##+js()')).toEqual({ skip: 'invalid-scriptlet' });
+  });
+
+  it('trusted-* — только из доверенного списка (исключения — всегда)', () => {
+    expect(parse('a.com##+js(trusted-set, x, 1)').scriptlet?.requiresTrust).toBe(true);
+    expect(skipOf('a.com##+js(trusted-set, x, 1)', { trusted: false })).toEqual({
+      skip: 'scriptlet-untrusted',
+      detail: 'trusted-set-constant',
+    });
+    expect(parse('a.com#@#+js(trusted-set, x, 1)', { trusted: false }).exception).toBe(true);
+  });
+
+  it('YouTube пропускается целиком или убирается из списка доменов', () => {
+    expect(skipOf('www.youtube.com##+js(set, a, 1)')).toEqual({ skip: 'scriptlet-own-script' });
+    expect(parse('youtube.com,vk.com##+js(set, a, 1)').include).toEqual(['vk.com']);
+  });
+
+  it('неизвестные, JS-вставки AdGuard и домены-regex пропускаются', () => {
+    expect(skipOf('a.com##+js(nope-scriptlet)')).toEqual({
+      skip: 'scriptlet-unknown',
+      detail: 'nope-scriptlet',
+    });
+    expect(skipOf('a.com#%#window.ads = false;')).toEqual({ skip: 'js-injection' });
+    expect(skipOf('/^www\\.a\\d\\.com$/##+js(nowoif)')).toEqual({
+      skip: 'scriptlet-domain-syntax',
+    });
+    // Обычная косметика — не скриптлет.
+    expect(skipOf('a.com##.ad')).toBeNull();
+  });
+});
+
+describe('compileList со скриптлетами', () => {
+  it('считает скриптлеты отдельной категорией', () => {
+    const { stats, scriptlets, cosmetic } = compileList(
+      ['a.com##+js(set, x, 1)', 'a.com##+js(nope)', 'a.com##.ad', 'a.com#%#alert(1)'].join('\n'),
+      { scriptlets: options },
+    );
+    expect(stats.scriptlet).toEqual({
+      total: 3,
+      converted: 1,
+      skipped: { 'scriptlet-unknown:nope': 1, 'js-injection': 1 },
+    });
+    expect(scriptlets).toHaveLength(1);
+    expect(cosmetic).toHaveLength(1);
+  });
+
+  it('без таблицы скриптлетов строка +js пропускается как раньше', () => {
+    expect(compileList('a.com##+js(set, x, 1)').stats.cosmetic.skipped).toEqual({ scriptlet: 1 });
+  });
+});
+
+describe('код скриптлетов uBO', () => {
+  it('функция вместе со всеми зависимостями, каждая один раз', () => {
+    const code = library.source(['set-constant.js', 'abort-on-property-read.js']);
+    expect(code).toContain('function setConstant(');
+    expect(code).toContain('function setConstantFn(');
+    expect(code).toContain('function safeSelf(');
+    expect(code.match(/function safeSelf\(/g)).toHaveLength(1);
+    expect(library.functionName('set-constant.js')).toBe('setConstant');
+  });
+});

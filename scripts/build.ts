@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { dirname, extname, join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
-import { runConversion } from './lib/convert-lists.ts';
+import { E2E_YOUTUBE_DOMAINS, runConversion } from './lib/convert-lists.ts';
 import {
   buildManifest,
   referencedFiles,
@@ -49,7 +49,7 @@ const ENTRIES: readonly { src: string; out: string; format: 'esm' | 'iife' }[] =
  * к доменам YouTube, чтобы проверять скрипт без реального сайта.
  */
 const DEFINE: Record<string, string> = {
-  RVV_E2E_YOUTUBE_DOMAINS: profile === 'e2e' ? JSON.stringify(['youtube.localhost']) : 'undefined',
+  RVV_E2E_YOUTUBE_DOMAINS: profile === 'e2e' ? JSON.stringify(E2E_YOUTUBE_DOMAINS) : 'undefined',
 };
 
 /** Расширения статических файлов из src/, которые копируются как есть. */

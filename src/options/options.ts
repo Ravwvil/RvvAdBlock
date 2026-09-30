@@ -26,6 +26,7 @@ const ATTRIBUTION_FILE = 'ATTRIBUTION.md';
 
 const globalToggle = byId<HTMLButtonElement>('global-toggle');
 const youtubeToggle = byId<HTMLButtonElement>('youtube-toggle');
+const scriptletsToggle = byId<HTMLButtonElement>('scriptlets-toggle');
 const protectionStatus = byId('protection-status');
 const form = byId<HTMLFormElement>('allowlist-form');
 const input = byId<HTMLInputElement>('allowlist-input');
@@ -125,6 +126,7 @@ function renderLists(): void {
 function render(): void {
   setSwitch(globalToggle, settings.enabled);
   setSwitch(youtubeToggle, settings.youtubeAds);
+  setSwitch(scriptletsToggle, settings.scriptlets);
   renderAllowlist();
   // Чекбоксы списков обновляем на месте, чтобы не терять фокус.
   for (const list of filtersMeta.lists) {
@@ -202,6 +204,11 @@ globalToggle.addEventListener('click', () => {
 youtubeToggle.addEventListener('click', () => {
   protectionStatus.textContent = '';
   void apply({ type: 'setYoutubeAds', enabled: !isSwitchOn(youtubeToggle) }, protectionStatus);
+});
+
+scriptletsToggle.addEventListener('click', () => {
+  protectionStatus.textContent = '';
+  void apply({ type: 'setScriptlets', enabled: !isSwitchOn(scriptletsToggle) }, protectionStatus);
 });
 
 input.addEventListener('input', () => showInputError(null));

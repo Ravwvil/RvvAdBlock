@@ -19,3 +19,17 @@
 $removeparam=utm_source
 ||site.localhost^*/csp.html$csp=script-src 'none'
 ||player.localhost^*/beacon$xhr,method=post
+! Скриптлеты uBO: в мире страницы (до её скриптов) и в изолированном мире расширения.
+scriptlets.localhost##+js(set, adsEnabled, false)
+scriptlets.localhost##+js(aopr, adBlockDetected)
+scriptlets.localhost##+js(json-prune, ads)
+scriptlets.localhost##+js(xml-prune, VAST > Ad, , /vast.xml)
+scriptlets.localhost##+js(m3u-prune, /ad-segment/, .m3u8)
+scriptlets.localhost##+js(json-prune-fetch-response, ads, , propsToMatch, /api/feed)
+scriptlets.localhost##+js(rc, ad-class, .banner, stay)
+scriptlets.localhost##+js(trusted-set, trustedOk, {"value": "ok"})
+! Исключение одного вызова на поддомене и отключение всех скриптлетов на другом.
+sub.scriptlets.localhost#@#+js(set, adsEnabled, false)
+off.scriptlets.localhost#@#+js()
+! Общее правило для всех сайтов — кроме домена собственного скрипта (YouTube).
+##+js(set, genericFlag, true)

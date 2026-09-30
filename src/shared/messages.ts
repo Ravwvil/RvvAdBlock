@@ -14,7 +14,9 @@ export type UiRequest =
   | { readonly type: 'removeAllowlistEntry'; readonly host: string }
   | { readonly type: 'setRulesetEnabled'; readonly id: FilterListId; readonly enabled: boolean }
   /** Включить или выключить скрипт для рекламы в плеере YouTube. */
-  | { readonly type: 'setYoutubeAds'; readonly enabled: boolean };
+  | { readonly type: 'setYoutubeAds'; readonly enabled: boolean }
+  /** Включить или выключить скриптлеты из встроенных списков. */
+  | { readonly type: 'setScriptlets'; readonly enabled: boolean };
 
 /** Запрос от content script: применить косметику к документу-отправителю. */
 export interface CosmeticRequest {

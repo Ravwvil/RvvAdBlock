@@ -17,6 +17,8 @@ export interface Settings {
   readonly rulesets: Readonly<Record<FilterListId, boolean>>;
   /** Убирать рекламу из плеера YouTube встроенным скриптом (src/youtube/). */
   readonly youtubeAds: boolean;
+  /** Выполнять скриптлеты из встроенных списков (код uBO, src/scriptlets/). */
+  readonly scriptlets: boolean;
 }
 
 export function defaultSettings(): Settings {
@@ -29,6 +31,7 @@ export function defaultSettings(): Settings {
       boolean
     >,
     youtubeAds: true,
+    scriptlets: true,
   };
 }
 
@@ -71,6 +74,7 @@ export function normalizeSettings(raw: unknown): Settings {
 
   // Поле появилось позже: в старых настройках его нет — значит, действует значение по умолчанию.
   const youtubeAds = typeof raw.youtubeAds === 'boolean' ? raw.youtubeAds : defaults.youtubeAds;
+  const scriptlets = typeof raw.scriptlets === 'boolean' ? raw.scriptlets : defaults.scriptlets;
 
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
@@ -78,5 +82,6 @@ export function normalizeSettings(raw: unknown): Settings {
     allowlist: [...allowlist].sort(),
     rulesets,
     youtubeAds,
+    scriptlets,
   };
 }

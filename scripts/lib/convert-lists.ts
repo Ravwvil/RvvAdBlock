@@ -22,7 +22,14 @@ import type { RulesetResource } from './manifest.ts';
 import { ROOT } from './paths.ts';
 import { readRawList } from './raw-lists.ts';
 import { readRegexSupport, regexKey, type RegexCheck } from './regex-support.ts';
-import { loadRedirectCatalog, UBO_DIR, verifyUboVendor } from './ubo-vendor.ts';
+import { writeScriptletBundles } from './scriptlet-bundles.ts';
+import {
+  loadRedirectCatalog,
+  loadScriptletLibrary,
+  UBO_DIR,
+  verifyUboVendor,
+} from './ubo-vendor.ts';
+import { YOUTUBE_DOMAINS } from '../../src/shared/youtube.ts';
 
 export type BuildProfile = 'prod' | 'e2e';
 
@@ -86,11 +93,22 @@ function usedRedirectFiles(rulesets: readonly (readonly DnrRule[])[]): string[] 
   return [...files].sort();
 }
 
+/**
+ * Домены собственного скрипта расширения (YouTube): скриптлеты списков там не выполняются.
+ * Сборка e2e добавляет хост тестовой страницы (см. RVV_E2E_YOUTUBE_DOMAINS в scripts/build.ts).
+ */
+export const E2E_YOUTUBE_DOMAINS: readonly string[] = ['youtube.localhost'];
+export function ownScriptDomains(profile: BuildProfile): readonly string[] {
+  return profile === 'e2e' ? [...YOUTUBE_DOMAINS, ...E2E_YOUTUBE_DOMAINS] : YOUTUBE_DOMAINS;
+}
+
 export async function runConversion(options: ConversionOptions): Promise<ConversionResult> {
   const rawDir = rawListsDir(options.profile);
   const verifyRegex = regexVerifierFromFile(rawDir);
-  verifyUboVendor();
+  const ubo = verifyUboVendor();
   const redirects = await loadRedirectCatalog();
+  const scriptletLibrary = await loadScriptletLibrary();
+  const ownDomains = ownScriptDomains(options.profile);
   const reports: ListReport[] = [];
   const raws = FILTER_LISTS.map((list) => ({ list, raw: readRawList(rawDir, list.id) }));
 
@@ -104,8 +122,24 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
       verifyRegex,
       resolveRedirect: redirects.resolve,
       badfilters,
+      scriptlets: {
+        catalog: scriptletLibrary.catalog,
+        trusted: list.trusted,
+        excludedDomains: ownDomains,
+      },
     }),
   }));
+
+  // Скриптлеты: где они не нужны вовсе — @@…$document из списков и домены собственного скрипта.
+  const documentHosts = compiledLists.flatMap((c) =>
+    c.compiled.hostExceptions.filter((e) => e.document).flatMap((e) => e.domains),
+  );
+  const scriptlets = await writeScriptletBundles(
+    options.outDir,
+    compiledLists.map((c) => ({ id: c.list.id, filters: c.compiled.scriptlets })),
+    scriptletLibrary,
+    { excludedHosts: [...new Set([...documentHosts, ...ownDomains])], uboVersion: ubo.version },
+  );
   const modifierExceptions = compiledLists.flatMap((c) => c.compiled.modifierExceptions);
   const built = compiledLists.map((c) => ({
     ...c,
@@ -121,6 +155,7 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
   );
   for (const { list, raw, compiled, ruleset } of built) {
     const cosmeticStats = cosmetic.stats.get(list.id);
+    const scriptletStats = scriptlets.stats.get(list.id);
     reports.push({
       id: list.id,
       title: list.title,
@@ -128,6 +163,7 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
       stats: compiled.stats,
       ruleset: ruleset.stats,
       ...(cosmeticStats ? { cosmetic: cosmeticStats } : {}),
+      ...(scriptletStats ? { scriptlets: scriptletStats } : {}),
     });
   }
 

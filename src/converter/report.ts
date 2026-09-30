@@ -5,6 +5,15 @@ import type { LimitsResult } from './limits.ts';
 import { SKIP_REASONS, type SkipReason } from './reasons.ts';
 import type { RulesetStats } from './ruleset.ts';
 
+/** Итог сборки бандлов скриптлетов списка (scripts/lib/scriptlet-bundles.ts). */
+export interface ScriptletReport {
+  readonly calls: number;
+  readonly hosts: number;
+  readonly bundles: { readonly all: number; readonly hosts: number };
+  readonly bytes: number;
+  readonly deferred: { readonly filters: number; readonly partial: number };
+}
+
 export interface ListReport {
   readonly id: string;
   readonly title: string;
@@ -12,6 +21,7 @@ export interface ListReport {
   readonly stats: ListStats;
   readonly ruleset: RulesetStats;
   readonly cosmetic?: CosmeticListStats;
+  readonly scriptlets?: ScriptletReport;
 }
 
 const percent = (part: number, total: number): string =>
@@ -57,6 +67,22 @@ export function formatReport(lists: readonly ListReport[], limits: LimitsResult)
       `  ${''.padEnd(18)} слито ${r.mergedFilters} фильтров «||host^» в ${r.mergedRules} правил ` +
         `с requestDomains; избыточных доменов ${r.redundantDomains}, дублей ${r.duplicates}`,
       categoryLine('Косметика:', list.stats.cosmetic),
+      ...(list.stats.scriptlet.total > 0
+        ? [categoryLine('Скриптлеты:', list.stats.scriptlet)]
+        : []),
+      ...(list.scriptlets && list.scriptlets.calls > 0
+        ? [
+            `  ${''.padEnd(18)} вызовов ${list.scriptlets.calls} на ${list.scriptlets.hosts} хостах; ` +
+              `бандлов: общих ${list.scriptlets.bundles.all}, по скриптлетам ` +
+              `${list.scriptlets.bundles.hosts}; ${(list.scriptlets.bytes / 1024).toFixed(0)} КБ`,
+            ...(list.scriptlets.deferred.filters + list.scriptlets.deferred.partial > 0
+              ? [
+                  `  ${''.padEnd(18)} с доменами site.* и host>> (пока не применяются): ` +
+                    `${list.scriptlets.deferred.filters}, частично — ${list.scriptlets.deferred.partial}`,
+                ]
+              : []),
+          ]
+        : []),
       ...(list.cosmetic
         ? [
             `  ${''.padEnd(18)} общих ${list.cosmetic.generic} (+ ${list.cosmetic.conditional} с исключениями), ` +
@@ -72,6 +98,7 @@ export function formatReport(lists: readonly ListReport[], limits: LimitsResult)
         : []),
       ...skippedLines('сетевые', list.stats.network),
       ...skippedLines('косметика', list.stats.cosmetic),
+      ...skippedLines('скриптлеты', list.stats.scriptlet),
     );
   }
   out.push('', 'Лимиты DNR (все rulesets вместе):');

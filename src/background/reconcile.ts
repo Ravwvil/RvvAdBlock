@@ -1,10 +1,12 @@
-// Приведение состояния declarativeNetRequest, скрипта YouTube и значка в соответствие с настройками.
+// Приведение состояния declarativeNetRequest, скрипта YouTube, скриптлетов и значка в соответствие
+// с настройками.
 // Идемпотентно: можно вызывать сколько угодно раз, лишних вызовов API не делается.
 // Вызывается при установке/обновлении (набор включённых rulesets не переживает обновление
 // расширения), при старте браузера и после каждого изменения настроек.
 import { FILTER_LIST_IDS } from '../shared/filter-lists.ts';
 import type { Settings } from '../shared/settings.ts';
 import { YOUTUBE_SCRIPT_ID, youtubeScript } from '../shared/youtube.ts';
+import { reconcileScriptlets } from './scriptlets.ts';
 
 const BADGE_BACKGROUND = '#b71c1c';
 const BADGE_TEXT = '#ffffff';
@@ -133,5 +135,6 @@ export async function reconcile(settings: Settings): Promise<void> {
   await reconcileRulesets(settings);
   await reconcileAllowlist(settings);
   await reconcileYoutube(settings);
+  await reconcileScriptlets(settings);
   await reconcileAction(settings);
 }

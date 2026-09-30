@@ -15,6 +15,11 @@ export interface FilterListDefinition {
   /** Файлы из каталога licenses/ с текстами лицензий. */
   readonly licenseFiles: readonly string[];
   readonly enabledByDefault: boolean;
+  /**
+   * Список проекта, чьи скриптлеты считаются доверенными (uBO, AdGuard): только в таких
+   * разрешены trusted-* скриптлеты — так делают и сами uBO и AdGuard.
+   */
+  readonly trusted: boolean;
 }
 
 export const FILTER_LISTS: readonly FilterListDefinition[] = [
@@ -27,6 +32,7 @@ export const FILTER_LISTS: readonly FilterListDefinition[] = [
     license: 'GPL-3.0-or-later OR CC-BY-SA-3.0',
     licenseFiles: ['GPL-3.0.txt', 'CC-BY-SA-3.0.txt'],
     enabledByDefault: true,
+    trusted: false,
   },
   {
     id: 'easyprivacy',
@@ -37,6 +43,7 @@ export const FILTER_LISTS: readonly FilterListDefinition[] = [
     license: 'GPL-3.0-or-later OR CC-BY-SA-3.0',
     licenseFiles: ['GPL-3.0.txt', 'CC-BY-SA-3.0.txt'],
     enabledByDefault: true,
+    trusted: false,
   },
   {
     id: 'ruadlist',
@@ -48,6 +55,7 @@ export const FILTER_LISTS: readonly FilterListDefinition[] = [
     license: 'CC-BY-3.0',
     licenseFiles: ['CC-BY-3.0.txt'],
     enabledByDefault: true,
+    trusted: false,
   },
   {
     id: 'adguardru',
@@ -60,6 +68,7 @@ export const FILTER_LISTS: readonly FilterListDefinition[] = [
     license: 'GPL-3.0-only',
     licenseFiles: ['GPL-3.0.txt'],
     enabledByDefault: true,
+    trusted: true,
   },
   {
     id: 'ublock',
@@ -71,6 +80,7 @@ export const FILTER_LISTS: readonly FilterListDefinition[] = [
     license: 'GPL-3.0-only',
     licenseFiles: ['GPL-3.0.txt'],
     enabledByDefault: true,
+    trusted: true,
   },
   {
     id: 'ublockfixes',
@@ -81,6 +91,7 @@ export const FILTER_LISTS: readonly FilterListDefinition[] = [
     license: 'GPL-3.0-only',
     licenseFiles: ['GPL-3.0.txt'],
     enabledByDefault: true,
+    trusted: true,
   },
 ];
 

@@ -34,6 +34,11 @@
     "message": "A built-in script removes ads from videos on youtube.com and in YouTube videos embedded on other sites, and gets around the player block for ad blocker users. It only works while protection is on; to turn it off on YouTube, add youtube.com to the allowlist."
   },
 
+  "optionsScriptletsToggle": { "message": "Anti-ad scripts from filter lists" },
+  "optionsScriptletsHelp": {
+    "message": "Runs scriptlets from the built-in filter lists — uBlock Origin code bundled in the extension. They remove ads in video players and on sites where ads can't be blocked by address, popups and anti-adblock walls. Not applied on allowlisted sites or on YouTube (it has its own script)."
+  },
+
   "allowlistTitle": { "message": "Allowlist" },
   "allowlistHelp": {
     "message": "The extension doesn't block or hide anything on allowlisted sites. An entry also covers all subdomains."

@@ -8,6 +8,11 @@ import { dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ResourceType } from '../../src/converter/dnr-types.ts';
 import type { RedirectResolver, RedirectTarget } from '../../src/converter/network.ts';
+import type {
+  ScriptletCatalog,
+  ScriptletInfo,
+  ScriptletWorld,
+} from '../../src/converter/scriptlet.ts';
 import { ROOT } from './paths.ts';
 
 export const UBO_DIR = join(ROOT, 'vendor', 'ubo');
@@ -215,6 +220,123 @@ export interface RedirectCatalog {
   readonly resolve: RedirectResolver;
   /** Файлы заглушек (относительно vendor/ubo/web_accessible_resources). */
   readonly files: readonly string[];
+}
+
+/** Запись реестра скриптлетов uBO (builtinScriptlets в js/resources/scriptlets.js). */
+interface UboScriptletDetails {
+  readonly name: string;
+  readonly aliases?: readonly string[];
+  readonly fn: { readonly name: string; toString(): string };
+  readonly dependencies?: readonly string[];
+  readonly world?: string;
+  readonly requiresTrust?: boolean;
+}
+
+/** ArglistParser uBO (js/arglist-parser.js): разбор аргументов через запятую с кавычками. */
+interface UboArglistParser {
+  mustQuote: boolean;
+  nextArg(
+    pattern: string,
+    beg?: number,
+  ): { argBeg: number; argEnd: number; separatorEnd: number; transform: boolean; failed: boolean };
+  normalizeArg(s: string, char?: string): string;
+}
+
+export interface ScriptletLibrary {
+  readonly catalog: ScriptletCatalog;
+  /** Имя JS-функции скриптлета («set-constant.js» → «setConstant»). */
+  functionName(name: string): string;
+  /** Исходный код функций и всех их зависимостей — каждая ровно один раз, в стабильном порядке. */
+  source(names: Iterable<string>): string;
+}
+
+/**
+ * Таблица скриптлетов uBO. Аргументы разбираются так же, как это делает статический парсер uBO
+ * (static-filtering-parser.js, parseExtPatternScriptletArgs): для AdGuard кавычки обязательны.
+ */
+export async function loadScriptletLibrary(): Promise<ScriptletLibrary> {
+  const { builtinScriptlets } = (await importVendored('js/resources/scriptlets.js')) as {
+    builtinScriptlets: readonly UboScriptletDetails[];
+  };
+  const { ArglistParser } = (await importVendored('js/arglist-parser.js')) as {
+    ArglistParser: new (separator: string, mustQuote?: boolean) => UboArglistParser;
+  };
+  const byName = new Map<string, UboScriptletDetails>();
+  const aliases = new Map<string, string>();
+  for (const details of builtinScriptlets) {
+    byName.set(details.name, details);
+    for (const alias of details.aliases ?? []) aliases.set(alias, details.name);
+  }
+  // Заглушки-скрипты с «data: 'text'» uBO тоже внедряет через +js(…) (например, +js(nofab)):
+  // это самодостаточные IIFE, их код оборачивается в функцию без аргументов.
+  const resources = (await importVendored('js/redirect-resources.js')) as {
+    default: ReadonlyMap<string, RedirectResourceDetails & { readonly data?: string }>;
+  };
+  for (const [file, details] of resources.default) {
+    if (!file.endsWith('.js') || details.data !== 'text' || byName.has(file)) continue;
+    const path = join(UBO_DIR, WAR_DIR, file);
+    if (!existsSync(path)) continue;
+    const fnName = `uboResource_${file.replace(/\W/g, '_')}`;
+    const body = readFileSync(path, 'utf8');
+    byName.set(file, {
+      name: file,
+      fn: { name: fnName, toString: () => `function ${fnName}() {\n${body}\n}` },
+      ...(details.requiresTrust ? { requiresTrust: true } : {}),
+    });
+    const list = typeof details.alias === 'string' ? [details.alias] : (details.alias ?? []);
+    for (const alias of list) aliases.set(alias.endsWith('.js') ? alias : `${alias}.js`, file);
+  }
+
+  const parseArgs = (body: string, adguard: boolean): string[] | null => {
+    const parser = new ArglistParser(',');
+    parser.mustQuote = adguard;
+    const out: string[] = [];
+    for (let i = 0; ;) {
+      if (i >= body.length) break;
+      const d = parser.nextArg(body, i);
+      if (d.failed) return null;
+      const arg = body.slice(d.argBeg, d.argEnd);
+      out.push(d.transform ? parser.normalizeArg(arg) : arg);
+      if (d.separatorEnd <= i) return null;
+      i = d.separatorEnd;
+    }
+    return out;
+  };
+
+  const resolve = (raw: string): ScriptletInfo | null => {
+    const token = raw.endsWith('.js') ? raw : `${raw}.js`;
+    const name = aliases.get(token) ?? token;
+    const details = byName.get(name);
+    // «*.fn» — вспомогательные функции, а не скриптлеты.
+    if (!details || name.endsWith('.fn')) return null;
+    const world: ScriptletWorld = details.world === 'ISOLATED' ? 'ISOLATED' : 'MAIN';
+    return { name, world, requiresTrust: details.requiresTrust === true };
+  };
+
+  const functionName = (name: string): string => {
+    const details = byName.get(name);
+    if (!details) throw new Error(`Нет скриптлета ${name} в vendor/ubo`);
+    return details.fn.name;
+  };
+
+  const source = (names: Iterable<string>): string => {
+    const code = new Map<string, string>();
+    const queue = [...names];
+    while (queue.length > 0) {
+      const name = queue.shift() ?? '';
+      const details = byName.get(name);
+      if (!details) throw new Error(`Нет скриптлета или зависимости ${name} в vendor/ubo`);
+      if (code.has(details.fn.name)) continue;
+      code.set(details.fn.name, details.fn.toString());
+      queue.push(...(details.dependencies ?? []));
+    }
+    return [...code.entries()]
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([, text]) => text)
+      .join('\n\n');
+  };
+
+  return { catalog: { parseArgs, resolve }, functionName, source };
 }
 
 /** Таблица заглушек uBO: имя и псевдонимы → файл в пакете. */

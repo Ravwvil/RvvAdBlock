@@ -1,0 +1,73 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { defaultSettings, type Settings } from '../../../src/shared/settings.ts';
+import type { ScriptletsMeta } from '../../../src/shared/scriptlets.ts';
+import { installChromeMock, servePackageFiles, type ChromeMock } from '../helpers/chrome-mock.ts';
+
+const META: ScriptletsMeta = {
+  bundles: [
+    {
+      id: 'rvv-sl-ublock-main-set-constant',
+      list: 'ublock',
+      world: 'MAIN',
+      file: 'scriptlets/ublock/main-set-constant.js',
+      hosts: ['vk.com'],
+    },
+    {
+      id: 'rvv-sl-ublock-isolated-remove-class',
+      list: 'ublock',
+      world: 'ISOLATED',
+      file: 'scriptlets/ublock/isolated-remove-class.js',
+      hosts: ['ok.ru'],
+    },
+  ],
+  excludedHosts: [],
+};
+
+let mock: ChromeMock;
+let reconcileScriptlets: (settings: Settings) => Promise<void>;
+
+beforeEach(async () => {
+  mock = await installChromeMock();
+  servePackageFiles(new Map([['scriptlets/meta.json', META]]));
+  ({ reconcileScriptlets } = await import('../../../src/background/scriptlets.ts'));
+});
+
+const settings = (patch: Partial<Settings> = {}): Settings => ({ ...defaultSettings(), ...patch });
+const ids = () => mock.state.contentScripts.map((s) => s.id).sort();
+
+describe('reconcileScriptlets', () => {
+  it('регистрирует бандлы включённых списков и идемпотентен', async () => {
+    await reconcileScriptlets(settings());
+    expect(ids()).toEqual([
+      'rvv-sl-ublock-isolated-remove-class',
+      'rvv-sl-ublock-main-set-constant',
+    ]);
+    mock.chrome.scripting.registerContentScripts.mockClear();
+    await reconcileScriptlets(settings());
+    expect(mock.chrome.scripting.registerContentScripts).not.toHaveBeenCalled();
+    expect(mock.chrome.scripting.updateContentScripts).not.toHaveBeenCalled();
+  });
+
+  it('белый список обновляет только затронутые регистрации', async () => {
+    await reconcileScriptlets(settings());
+    await reconcileScriptlets(settings({ allowlist: ['vk.com'] }));
+    expect(mock.chrome.scripting.updateContentScripts).toHaveBeenCalledTimes(1);
+    const updated = mock.chrome.scripting.updateContentScripts.mock.calls[0]?.[0] ?? [];
+    expect(updated.map((s) => s.id)).toEqual(['rvv-sl-ublock-main-set-constant']);
+    expect(
+      mock.state.contentScripts.find((s) => s.id.endsWith('set-constant'))?.excludeMatches,
+    ).toEqual(['*://*.vk.com/*']);
+  });
+
+  it('снимает регистрации при выключении, не трогая чужие скрипты', async () => {
+    mock.state.contentScripts.push({ id: 'youtube-player-ads', js: ['youtube.js'], matches: [] });
+    await reconcileScriptlets(settings());
+    await reconcileScriptlets(settings({ scriptlets: false }));
+    expect(ids()).toEqual(['youtube-player-ads']);
+    await reconcileScriptlets(settings());
+    await reconcileScriptlets(
+      settings({ rulesets: { ...defaultSettings().rulesets, ublock: false } }),
+    );
+    expect(ids()).toEqual(['youtube-player-ads']);
+  });
+});

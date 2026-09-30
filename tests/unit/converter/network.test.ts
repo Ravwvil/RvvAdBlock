@@ -106,7 +106,9 @@ describe('исключения @@', () => {
       action: { type: 'allowAllRequests' },
       condition: { urlFilter: '||example.com^', resourceTypes: ['main_frame', 'sub_frame'] },
     });
-    expect(result.hostExceptions).toEqual([{ kind: 'elemhide', domains: ['example.com'] }]);
+    expect(result.hostExceptions).toEqual([
+      { kind: 'elemhide', domains: ['example.com'], document: true },
+    ]);
   });
 
   it('@@…$document,script → allowAllRequests и отдельное allow для скриптов', () => {

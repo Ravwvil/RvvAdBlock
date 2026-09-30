@@ -23,8 +23,15 @@ export const SKIP_REASONS = {
   'regex-unverified': 'regex не проверен в Chromium (выполните npm run filters:update)',
   'cosmetic-option-in-block': '$elemhide/$generichide допустимы только в исключениях @@',
   'unsupported-elemhide-pattern': 'для $elemhide/$generichide не удалось выделить домен',
+  // Скриптлеты
+  scriptlet: 'скриптлет: сборка без таблицы скриптлетов uBO (vendor/ubo)',
+  'js-injection': 'произвольный JavaScript из списка (#%# без //scriptlet) не выполняется',
+  'scriptlet-unknown': 'такого скриптлета нет в uBlock Origin',
+  'scriptlet-untrusted': 'trusted-скриптлет разрешён только в списках uBO и AdGuard',
+  'scriptlet-own-script': 'на этом сайте работает собственный скрипт расширения (YouTube)',
+  'scriptlet-domain-syntax': 'скриптлет с regex или путём вместо домена',
+  'invalid-scriptlet': 'некорректная запись скриптлета',
   // Косметические фильтры
-  scriptlet: 'scriptlet / внедрение JS (вне рамок проекта)',
   snippet: 'сниппеты #$# (вне рамок проекта)',
   procedural: 'процедурный косметический фильтр (вне рамок проекта)',
   'html-filter': 'HTML-фильтрация ($$, ##^) не поддерживается',

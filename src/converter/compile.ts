@@ -10,6 +10,11 @@ import {
 } from './network.ts';
 import { preprocessLines } from './preprocess.ts';
 import { isSkip, skip, skipKey, type Skip } from './reasons.ts';
+import {
+  parseScriptletFilter,
+  type ScriptletFilter,
+  type ScriptletParseOptions,
+} from './scriptlet.ts';
 
 export interface CategoryStats {
   /** Сколько строк относится к категории. */
@@ -28,6 +33,7 @@ export interface ListStats {
   conditionalExcluded: number;
   network: CategoryStats;
   cosmetic: CategoryStats;
+  scriptlet: CategoryStats;
 }
 
 export interface CompiledList {
@@ -36,12 +42,15 @@ export interface CompiledList {
   /** Исключения модификаторов (@@…$redirect, @@…$removeparam…) — действуют на все списки. */
   readonly modifierExceptions: ModifierException[];
   readonly cosmetic: CosmeticFilter[];
+  readonly scriptlets: ScriptletFilter[];
   readonly stats: ListStats;
 }
 
 export interface CompileOptions extends NetworkConversionOptions {
   /** $badfilter из всех встроенных списков (они отменяют фильтры и в других списках). */
   readonly badfilters?: BadfilterIndex;
+  /** Без таблицы скриптлетов uBO скриптлеты пропускаются как косметика. */
+  readonly scriptlets?: ScriptletParseOptions;
 }
 
 const emptyCategory = (): CategoryStats => ({ total: 0, converted: 0, skipped: {} });
@@ -68,12 +77,14 @@ export function compileList(text: string, options: CompileOptions = {}): Compile
   const hostExceptions: HostException[] = [];
   const modifierExceptions: ModifierException[] = [];
   const cosmetic: CosmeticFilter[] = [];
+  const scriptlets: ScriptletFilter[] = [];
   const stats: ListStats = {
     lines: 0,
     ignored: 0,
     conditionalExcluded: 0,
     network: emptyCategory(),
     cosmetic: emptyCategory(),
+    scriptlet: emptyCategory(),
   };
 
   const { lines, total, excluded } = filterLines(text);
@@ -86,6 +97,20 @@ export function compileList(text: string, options: CompileOptions = {}): Compile
     const line = rawLine.trim();
     if (isCommentLine(line)) {
       stats.ignored++;
+      continue;
+    }
+
+    const scriptletResult = options.scriptlets
+      ? parseScriptletFilter(line, options.scriptlets)
+      : null;
+    if (scriptletResult !== null) {
+      stats.scriptlet.total++;
+      if (isSkip(scriptletResult)) {
+        countSkip(stats.scriptlet, scriptletResult);
+      } else {
+        stats.scriptlet.converted++;
+        scriptlets.push(scriptletResult);
+      }
       continue;
     }
 
@@ -117,7 +142,7 @@ export function compileList(text: string, options: CompileOptions = {}): Compile
       modifierExceptions.push(...networkResult.modifierExceptions);
     }
   }
-  return { network, hostExceptions, modifierExceptions, cosmetic, stats };
+  return { network, hostExceptions, modifierExceptions, cosmetic, scriptlets, stats };
 }
 
 /** Собирает $badfilter из текста списка в общий индекс (первый проход сборки). */

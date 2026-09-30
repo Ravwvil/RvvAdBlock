@@ -1,0 +1,342 @@
+// Сборка бандлов скриптлетов: для каждого списка и мира (MAIN / ISOLATED) — самодостаточные IIFE
+// с кодом нужных скриптлетов uBlock Origin как есть (vendor/ubo) и таблицей «хост → вызовы».
+// Выбор вызовов в рантайме — src/scriptlets/runner.ts, регистрация — src/background/scriptlets.ts.
+//
+// Бандлы делятся так, чтобы на страницу попадал только код нужных скриптлетов:
+// - «all» — правила без доменов («##+js(…)»), регистрируются на всех сайтах;
+// - по одному бандлу на скриптлет (например, main-set-constant) с правилами для конкретных
+//   хостов; регистрируются только на этих хостах. Исключения вызова всегда в бандле его
+//   скриптлета;
+// - «dyn» — entity («site.*») и «host>>»: в шаблоны регистрации они не выражаются, их будет
+//   внедрять service worker. Пока этого нет, такие бандлы не собираются, а правила только
+//   считаются в отчёте (deferred).
+import { build } from 'esbuild';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import type { ScriptletFilter } from '../../src/converter/scriptlet.ts';
+import type { ScriptletTable } from '../../src/scriptlets/runner.ts';
+import type { FilterListId } from '../../src/shared/filter-lists.ts';
+import {
+  ALL_HOSTS,
+  SCRIPTLET_SCRIPT_PREFIX,
+  SCRIPTLETS_DIR,
+  SCRIPTLETS_META_PATH,
+  type ScriptletBundle,
+  type ScriptletsMeta,
+  type ScriptletWorld,
+} from '../../src/shared/scriptlets.ts';
+import { SRC_DIR } from './paths.ts';
+import type { ScriptletLibrary } from './ubo-vendor.ts';
+
+const RUNNER_PATH = join(SRC_DIR, 'scriptlets', 'runner.ts').replaceAll('\\', '/');
+const WORLDS: readonly ScriptletWorld[] = ['MAIN', 'ISOLATED'];
+
+/** Код, выполняющий строки, в бандле недопустим (проверка сборки). */
+const DYNAMIC_CODE_RE = /\beval\s*\(|\bnew\s+Function\b|(?<![.\w$])Function\s*\(/;
+
+export interface ScriptletListInput {
+  readonly id: FilterListId;
+  readonly filters: readonly ScriptletFilter[];
+}
+
+export interface ScriptletBundleStats {
+  /** Разных вызовов (скриптлет + аргументы). */
+  calls: number;
+  /** Ключей-хостов в таблицах. */
+  hosts: number;
+  /** Бандлов по видам. */
+  bundles: { all: number; hosts: number };
+  /** Размер бандлов, байт. */
+  bytes: number;
+  /**
+   * Правила с entity («site.*») и «host>>», которые пока не применяются: целиком (все домены
+   * такие) и частично (часть доменов обычные).
+   */
+  deferred: { filters: number; partial: number };
+}
+
+export interface ScriptletBuildOutput {
+  readonly meta: ScriptletsMeta;
+  readonly stats: ReadonlyMap<FilterListId, ScriptletBundleStats>;
+}
+
+interface Call {
+  readonly name: string;
+  readonly args: readonly string[];
+}
+
+/** Таблица одного списка в одном мире до разбиения на бандлы. */
+class WorldTable {
+  readonly calls: Call[] = [];
+  private readonly index = new Map<string, number>();
+  readonly hosts = new Map<string, Set<number>>();
+  readonly generic = new Set<number>();
+  /** Вызовы, отключённые общим исключением без доменов. */
+  readonly disabled = new Set<number>();
+
+  call(name: string, args: readonly string[]): number {
+    const key = JSON.stringify([name, ...args]);
+    let i = this.index.get(key);
+    if (i === undefined) {
+      i = this.calls.length;
+      this.calls.push({ name, args });
+      this.index.set(key, i);
+    }
+    return i;
+  }
+
+  find(name: string, args: readonly string[]): number | undefined {
+    return this.index.get(JSON.stringify([name, ...args]));
+  }
+
+  ref(key: string, ref: number): void {
+    let set = this.hosts.get(key);
+    if (!set) this.hosts.set(key, (set = new Set()));
+    set.add(ref);
+  }
+}
+
+const isDynamicKey = (key: string): boolean => key.endsWith('>>') || key.endsWith('.*');
+
+/** Часть таблицы для одного бандла: вызовы перенумерованы, лишние ссылки убраны. */
+interface BundlePart {
+  readonly suffix: string;
+  readonly hosts: readonly string[];
+  readonly entries: Map<string, number[]>;
+  readonly generic: number[];
+  readonly off: string[];
+}
+
+function tableFor(
+  part: BundlePart,
+  source: WorldTable,
+): { table: ScriptletTable; names: string[] } | null {
+  const used = new Set<number>(part.generic);
+  for (const refs of part.entries.values()) for (const ref of refs) if (ref >= 0) used.add(ref);
+  if (used.size === 0) return null;
+  const order = [...used].sort((a, b) => a - b);
+  const renumber = new Map(order.map((old, i) => [old, i]));
+  const names = [...new Set(order.map((i) => source.calls[i]?.name ?? ''))].sort();
+  const fnIndex = new Map(names.map((n, i) => [n, i]));
+  const args: string[] = [];
+  const argIndex = new Map<string, number>();
+  const calls = order.map((old) => {
+    const call = source.calls[old] ?? { name: '', args: [] };
+    return [
+      fnIndex.get(call.name) ?? 0,
+      ...call.args.map((arg) => {
+        let i = argIndex.get(arg);
+        if (i === undefined) {
+          i = args.length;
+          args.push(arg);
+          argIndex.set(arg, i);
+        }
+        return i;
+      }),
+    ];
+  });
+  const mapRef = (ref: number): number | null => {
+    const target = renumber.get(ref >= 0 ? ref : ~ref);
+    if (target === undefined) return null;
+    return ref >= 0 ? target : ~target;
+  };
+  const hosts: [string, number[]][] = [];
+  for (const [key, refs] of [...part.entries].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const mapped = refs.map(mapRef).filter((r): r is number => r !== null);
+    if (mapped.length > 0) hosts.push([key, [...new Set(mapped)].sort((a, b) => a - b)]);
+  }
+  return {
+    table: {
+      args,
+      calls,
+      hosts,
+      generic: part.generic.map((r) => renumber.get(r) ?? -1).filter((r) => r >= 0),
+      off: [...part.off].sort(),
+    },
+    names,
+  };
+}
+
+/** «set-constant.js» → «set-constant» (часть имени файла и id регистрации). */
+const bundleSuffix = (name: string): string => name.replace(/\.js$/, '').replace(/[^\w.-]/g, '_');
+
+/** Делит таблицу мира на бандлы «all», по бандлу на скриптлет и «dyn». */
+function splitTable(source: WorldTable, offKeys: ReadonlySet<string>): BundlePart[] {
+  const generic = [...source.generic].filter((i) => !source.disabled.has(i));
+  const genericSet = new Set(generic);
+  const isLive = (ref: number): boolean => !source.disabled.has(ref >= 0 ? ref : ~ref);
+  const off = [...offKeys];
+
+  const all: BundlePart = { suffix: 'all', hosts: [ALL_HOSTS], entries: new Map(), generic, off };
+  const dyn: BundlePart = { suffix: 'dyn', hosts: [], entries: new Map(), generic: [], off };
+  const byScriptlet = new Map<string, BundlePart>();
+  const partFor = (ref: number): BundlePart => {
+    const name = source.calls[ref >= 0 ? ref : ~ref]?.name ?? '';
+    let part = byScriptlet.get(name);
+    if (!part) {
+      part = { suffix: bundleSuffix(name), hosts: [], entries: new Map(), generic: [], off };
+      byScriptlet.set(name, part);
+    }
+    return part;
+  };
+  const push = (part: BundlePart, key: string, ref: number): void => {
+    const list = part.entries.get(key) ?? [];
+    list.push(ref);
+    part.entries.set(key, list);
+  };
+
+  for (const [key, refs] of source.hosts) {
+    for (const ref of refs) {
+      if (!isLive(ref)) continue;
+      const target = ref >= 0 ? ref : ~ref;
+      if (genericSet.has(target)) {
+        // Общее правило уже действует везде: на хостах нужны только его исключения.
+        if (ref < 0) push(all, key, ref);
+        continue;
+      }
+      if (isDynamicKey(key)) {
+        push(dyn, key, ref);
+      } else {
+        push(partFor(ref), key, ref);
+        // Исключения (~host) для правил entity и «host>>» тоже нужны бандлу dyn.
+        if (ref < 0) push(dyn, key, ref);
+      }
+    }
+  }
+  const parts = [...byScriptlet.values()].sort((a, b) => (a.suffix < b.suffix ? -1 : 1));
+  for (const part of parts) {
+    const hosts = [...part.entries]
+      .filter(([, refs]) => refs.some((ref) => ref >= 0))
+      .map(([key]) => key);
+    (part.hosts as string[]).push(...hosts.sort());
+  }
+  return [all, ...parts, dyn];
+}
+
+async function bundleSource(
+  names: readonly string[],
+  table: ScriptletTable,
+  library: ScriptletLibrary,
+  header: string,
+): Promise<string> {
+  const functions = names.map((name) => library.functionName(name));
+  const entry = [
+    `// ${header}`,
+    `import { runScriptlets } from ${JSON.stringify(RUNNER_PATH)};`,
+    // Скриптлеты uBO обмениваются данными через scriptletGlobals (как в uBO Lite — пустой объект).
+    'const scriptletGlobals = {};',
+    library.source(names),
+    // Таблица — строкой JSON: JSON.parse быстрее разбора такого же литерала JS, а на
+    // document_start он ещё родной (скриптлеты вроде json-prune перехватывают его позже).
+    `runScriptlets([${functions.join(', ')}], JSON.parse(${JSON.stringify(JSON.stringify(table))}));`,
+  ].join('\n\n');
+  const result = await build({
+    stdin: {
+      contents: entry,
+      loader: 'js',
+      resolveDir: SRC_DIR,
+      sourcefile: 'scriptlets-entry.js',
+    },
+    bundle: true,
+    format: 'iife',
+    platform: 'browser',
+    target: 'chrome120',
+    charset: 'utf8',
+    minify: false,
+    write: false,
+    logLevel: 'error',
+    legalComments: 'inline',
+  });
+  const text = result.outputFiles[0]?.text ?? '';
+  if (DYNAMIC_CODE_RE.test(text)) {
+    throw new Error(`В бандле скриптлетов найден код, выполняющий строки: ${header}`);
+  }
+  return text;
+}
+
+/**
+ * Собирает бандлы всех списков в outDir/scriptlets/ и meta.json. Исключения (#@#+js) действуют
+ * между списками, как в uBO.
+ */
+export async function writeScriptletBundles(
+  outDir: string,
+  lists: readonly ScriptletListInput[],
+  library: ScriptletLibrary,
+  options: { readonly excludedHosts: readonly string[]; readonly uboVersion: string },
+): Promise<ScriptletBuildOutput> {
+  const exceptions = lists.flatMap((l) => l.filters.filter((f) => f.exception));
+  const offKeys = new Set(exceptions.filter((e) => e.scriptlet === null).flatMap((e) => e.include));
+
+  const bundles: ScriptletBundle[] = [];
+  const stats = new Map<FilterListId, ScriptletBundleStats>();
+
+  for (const list of lists) {
+    const listStats: ScriptletBundleStats = {
+      calls: 0,
+      hosts: 0,
+      bundles: { all: 0, hosts: 0 },
+      bytes: 0,
+      deferred: { filters: 0, partial: 0 },
+    };
+    const tables = new Map(WORLDS.map((w) => [w, new WorldTable()]));
+    for (const filter of list.filters) {
+      if (filter.exception || !filter.scriptlet) continue;
+      const deferredKeys = filter.include.filter(isDynamicKey).length;
+      if (deferredKeys > 0) {
+        listStats.deferred[deferredKeys === filter.include.length ? 'filters' : 'partial']++;
+      }
+      const table = tables.get(filter.scriptlet.world);
+      if (!table) continue;
+      const i = table.call(filter.scriptlet.name, filter.args);
+      if (filter.include.length === 0 || filter.include.includes(ALL_HOSTS)) table.generic.add(i);
+      for (const key of filter.include) if (key !== ALL_HOSTS) table.ref(key, i);
+      for (const key of filter.exclude) table.ref(key, ~i);
+    }
+    // Исключения из всех списков — к вызовам этого списка с тем же скриптлетом и аргументами.
+    for (const e of exceptions) {
+      if (!e.scriptlet) continue;
+      const table = tables.get(e.scriptlet.world);
+      const i = table?.find(e.scriptlet.name, e.args);
+      if (!table || i === undefined) continue;
+      if (e.include.length === 0) table.disabled.add(i);
+      for (const key of e.include) table.ref(key, ~i);
+    }
+
+    for (const world of WORLDS) {
+      const source = tables.get(world);
+      if (!source || source.calls.length === 0) continue;
+      listStats.calls += source.calls.length;
+      listStats.hosts += source.hosts.size;
+      for (const part of splitTable(source, offKeys)) {
+        if (part.suffix === 'dyn') continue;
+        const built = tableFor(part, source);
+        if (!built) continue;
+        const name = `${world.toLowerCase()}-${part.suffix}`;
+        const file = `${SCRIPTLETS_DIR}/${list.id}/${name}.js`;
+        const header =
+          `Скриптлеты списка ${list.id} (${world}, ${part.suffix}). Сгенерировано ` +
+          `scripts/lib/scriptlet-bundles.ts. Код скриптлетов — uBlock Origin ${options.uboVersion} ` +
+          '(GPL-3.0-or-later), vendor/ubo/js/resources.';
+        const text = await bundleSource(built.names, built.table, library, header);
+        const target = join(outDir, file);
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, text);
+        listStats.bytes += Buffer.byteLength(text);
+        bundles.push({
+          id: `${SCRIPTLET_SCRIPT_PREFIX}${list.id}-${name}`,
+          list: list.id,
+          world,
+          file,
+          hosts: part.hosts,
+        });
+        listStats.bundles[part.suffix === 'all' ? 'all' : 'hosts']++;
+      }
+    }
+    stats.set(list.id, listStats);
+  }
+
+  const meta: ScriptletsMeta = { bundles, excludedHosts: [...options.excludedHosts].sort() };
+  mkdirSync(join(outDir, SCRIPTLETS_DIR), { recursive: true });
+  writeFileSync(join(outDir, SCRIPTLETS_META_PATH), JSON.stringify(meta));
+  return { meta, stats };
+}

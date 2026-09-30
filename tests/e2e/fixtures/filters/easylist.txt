@@ -10,3 +10,5 @@
 ##.excepted-ad
 site.localhost#@#.excepted-ad
 site.localhost##.site-only-ad
+! trusted-скриптлет в недоверенном списке не выполняется.
+scriptlets.localhost##+js(trusted-set, trustedFlag, {"value": "yes"})

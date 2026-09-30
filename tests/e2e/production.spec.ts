@@ -5,6 +5,7 @@ import type { DnrRule } from '../../src/converter/dnr-types.ts';
 import type { CosmeticMeta, Shard } from '../../src/shared/cosmetic-format.ts';
 import { HIDE_DECLARATION } from '../../src/shared/cosmetic-format.ts';
 import { FILTER_LISTS } from '../../src/shared/filter-lists.ts';
+import { SCRIPTLET_SCRIPT_PREFIX, type ScriptletsMeta } from '../../src/shared/scriptlets.ts';
 import { YOUTUBE_SCRIPT_ID } from '../../src/shared/youtube.ts';
 import {
   DIST_PROD,
@@ -75,20 +76,40 @@ test.describe('продакшен-сборка', () => {
     );
 
     // Скрипт для рекламы в плеере YouTube зарегистрирован только для доменов YouTube.
-    const scripts = await extension().evaluate(
-      () => chrome.scripting.getRegisteredContentScripts(),
-      0,
+    const registered = () =>
+      extension().evaluate(() => chrome.scripting.getRegisteredContentScripts(), 0);
+    const meta = readJson<ScriptletsMeta>(join(DIST_PROD, 'scriptlets', 'meta.json'));
+    // Бандлы скриптлетов регистрируются все (все списки включены), каждый — на своих хостах.
+    await expect
+      .poll(async () => (await registered()).length, { timeout: 30_000 })
+      .toBe(meta.bundles.length + 1);
+    const scripts = await registered();
+    expect(scripts.find((s) => s.id === YOUTUBE_SCRIPT_ID)).toMatchObject({
+      js: ['youtube.js'],
+      matches: ['*://*.youtube-nocookie.com/*', '*://*.youtube.com/*'],
+      world: 'MAIN',
+      runAt: 'document_start',
+      allFrames: true,
+    });
+    const scriptlets = scripts.filter((s) => s.id.startsWith(SCRIPTLET_SCRIPT_PREFIX));
+    expect(scriptlets.map((s) => s.id).sort()).toEqual(meta.bundles.map((b) => b.id).sort());
+    for (const script of scriptlets) {
+      expect(script, script.id).toMatchObject({ runAt: 'document_start', allFrames: true });
+      expect(script.matches?.length, script.id).toBeGreaterThan(0);
+    }
+    expect(scriptlets.reduce((sum, s) => sum + (s.matches?.length ?? 0), 0)).toBeGreaterThan(
+      20_000,
     );
-    expect(scripts).toMatchObject([
-      {
-        id: YOUTUBE_SCRIPT_ID,
-        js: ['youtube.js'],
-        matches: ['*://*.youtube-nocookie.com/*', '*://*.youtube.com/*'],
-        world: 'MAIN',
-        runAt: 'document_start',
-        allFrames: true,
-      },
-    ]);
+  });
+
+  test('бандлы скриптлетов на месте и не выполняют строки как код', () => {
+    const meta = readJson<ScriptletsMeta>(join(DIST_PROD, 'scriptlets', 'meta.json'));
+    expect(meta.bundles.length).toBeGreaterThan(50);
+    for (const bundle of meta.bundles) {
+      const text = readFileSync(join(DIST_PROD, bundle.file), 'utf8');
+      expect(text, bundle.file).toContain('runScriptlets');
+      expect(/\beval\s*\(|\bnew\s+Function\b/.test(text), bundle.file).toBe(false);
+    }
   });
 
   test('все regex-правила проходят isRegexSupported', async () => {

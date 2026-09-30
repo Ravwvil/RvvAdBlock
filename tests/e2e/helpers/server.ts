@@ -270,6 +270,50 @@ function playerAdsPage(o: (host: string) => string): string {
 /** Страница, к ответу которой расширение добавляет CSP (правило $csp в фикстуре). */
 const CSP_PAGE = html('', '<script>window.__inlineRan = true;</script>');
 
+/** HLS-плейлист с рекламным сегментом (m3u-prune в фикстуре убирает ad-segment). */
+const PLAYLIST = [
+  '#EXTM3U',
+  '#EXT-X-VERSION:3',
+  '#EXTINF:5.0,',
+  'content-1.ts',
+  '#EXTINF:5.0,',
+  'ad-segment-1.ts',
+  '#EXTINF:5.0,',
+  'content-2.ts',
+  '#EXT-X-ENDLIST',
+  '',
+].join('\n');
+
+/**
+ * Страница для скриптлетов (правила — в фикстурах ublock.txt, easylist.txt, adguardru.txt).
+ * Первый скрипт страницы читает то, что скриптлеты должны были подготовить до него.
+ */
+const SCRIPTLETS_PAGE = html(
+  `<script>
+window.__early = {
+  adsEnabled: window.adsEnabled,
+  adguardFlag: window.adguardFlag,
+  trustedOk: window.trustedOk,
+  trustedFlag: window.trustedFlag,
+  genericFlag: window.genericFlag,
+};
+try { void window.adBlockDetected; window.__early.aopr = 'no-throw'; } catch { window.__early.aopr = 'threw'; }
+</script>`,
+  `<div id="banner" class="banner ad-class">banner</div>
+<script>
+(async () => {
+  const result = { ...window.__early };
+  result.jsonParse = Object.keys(JSON.parse('{"ads":[1],"content":2}'));
+  result.vast = await (await fetch('/vast.xml')).text();
+  result.m3u = await (await fetch('/playlist.m3u8')).text();
+  result.feed = Object.keys(await (await fetch('/api/feed')).json());
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  result.bannerClass = document.getElementById('banner').className;
+  window.__result = result;
+})();
+</script>`,
+);
+
 function watchPage(scenario: string | null): string {
   if (scenario === 'guards') return guardsPage();
   if (scenario === 'wall' || scenario === 'ssap') return playerPage(scenario);
@@ -295,6 +339,15 @@ export async function startServer(): Promise<TestServer> {
     } else if (path === '/csp.html') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(CSP_PAGE);
+    } else if (path === '/scriptlets.html') {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end(SCRIPTLETS_PAGE);
+    } else if (path === '/playlist.m3u8') {
+      res.setHeader('content-type', 'application/vnd.apple.mpegurl');
+      res.end(PLAYLIST);
+    } else if (path === '/api/feed') {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ ads: [{ id: 'ad' }], items: [1, 2] }));
     } else if (path === '/vast.xml') {
       res.setHeader('content-type', 'text/xml');
       res.end(AD_VAST);

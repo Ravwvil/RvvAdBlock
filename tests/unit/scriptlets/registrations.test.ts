@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { defaultSettings, type Settings } from '../../../src/shared/settings.ts';
+import {
+  hostPatterns,
+  scriptletRegistrations,
+  type ScriptletsMeta,
+} from '../../../src/shared/scriptlets.ts';
+
+const meta: ScriptletsMeta = {
+  bundles: [
+    {
+      id: 'rvv-sl-ublock-main-all',
+      list: 'ublock',
+      world: 'MAIN',
+      file: 'scriptlets/ublock/main-all.js',
+      hosts: ['*'],
+    },
+    {
+      id: 'rvv-sl-ublock-main-set-constant',
+      list: 'ublock',
+      world: 'MAIN',
+      file: 'scriptlets/ublock/main-set-constant.js',
+      hosts: ['vk.com', 'rutube.ru', '1.2.3.4'],
+    },
+    {
+      id: 'rvv-sl-adguardru-isolated-remove-class',
+      list: 'adguardru',
+      world: 'ISOLATED',
+      file: 'scriptlets/adguardru/isolated-remove-class.js',
+      hosts: ['ok.ru'],
+    },
+  ],
+  excludedHosts: ['youtube.com'],
+};
+
+const settings = (patch: Partial<Settings> = {}): Settings => ({ ...defaultSettings(), ...patch });
+
+describe('шаблоны хостов', () => {
+  it('хост с поддоменами, IPv4 без маски, «*» — все http/https', () => {
+    expect(hostPatterns(['vk.com', '1.2.3.4'])).toEqual(['*://*.vk.com/*', '*://1.2.3.4/*']);
+    expect(hostPatterns(['*'])).toEqual(['http://*/*', 'https://*/*']);
+    expect(hostPatterns([])).toEqual([]);
+  });
+});
+
+describe('scriptletRegistrations', () => {
+  it('регистрация: document_start, все фреймы, мир бандла, переживает перезапуск', () => {
+    const [all, set] = scriptletRegistrations(meta, settings());
+    expect(set).toEqual({
+      id: 'rvv-sl-ublock-main-set-constant',
+      js: ['scriptlets/ublock/main-set-constant.js'],
+      matches: ['*://*.rutube.ru/*', '*://*.vk.com/*', '*://1.2.3.4/*'],
+      excludeMatches: [],
+      runAt: 'document_start',
+      allFrames: true,
+      matchOriginAsFallback: true,
+      world: 'MAIN',
+      persistAcrossSessions: true,
+    });
+    // Общий бандл не работает на доменах собственного скрипта.
+    expect(all?.excludeMatches).toEqual(['*://*.youtube.com/*']);
+  });
+
+  it('белый список исключается только из бандлов, которых он касается', () => {
+    const regs = scriptletRegistrations(meta, settings({ allowlist: ['m.vk.com', 'other.org'] }));
+    const byId = new Map(regs.map((r) => [r.id, r]));
+    expect(byId.get('rvv-sl-ublock-main-set-constant')?.excludeMatches).toEqual([
+      '*://*.m.vk.com/*',
+    ]);
+    expect(byId.get('rvv-sl-adguardru-isolated-remove-class')?.excludeMatches).toEqual([]);
+    expect(byId.get('rvv-sl-ublock-main-all')?.excludeMatches).toEqual([
+      '*://*.m.vk.com/*',
+      '*://*.other.org/*',
+      '*://*.youtube.com/*',
+    ]);
+    // Запись белого списка для родительского домена тоже исключает хост бандла.
+    const parent = scriptletRegistrations(meta, settings({ allowlist: ['ru'] }));
+    expect(parent.find((r) => r.id.endsWith('remove-class'))?.excludeMatches).toEqual([
+      '*://*.ru/*',
+    ]);
+  });
+
+  it('выключенный список, выключенные скриптлеты и глобальное выключение', () => {
+    const noUblock = scriptletRegistrations(
+      meta,
+      settings({ rulesets: { ...defaultSettings().rulesets, ublock: false } }),
+    );
+    expect(noUblock.map((r) => r.id)).toEqual(['rvv-sl-adguardru-isolated-remove-class']);
+    expect(scriptletRegistrations(meta, settings({ scriptlets: false }))).toEqual([]);
+    expect(scriptletRegistrations(meta, settings({ enabled: false }))).toEqual([]);
+  });
+});

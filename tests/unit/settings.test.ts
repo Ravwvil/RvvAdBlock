@@ -9,13 +9,14 @@ import {
 const allLists = (value: boolean) => Object.fromEntries(FILTER_LIST_IDS.map((id) => [id, value]));
 
 describe('defaultSettings', () => {
-  it('защита включена, белый список пуст, все встроенные списки и скрипт YouTube включены', () => {
+  it('защита включена, белый список пуст, все списки, скрипт YouTube и скриптлеты включены', () => {
     expect(defaultSettings()).toEqual({
       schemaVersion: 1,
       enabled: true,
       allowlist: [],
       rulesets: allLists(true),
       youtubeAds: true,
+      scriptlets: true,
     });
   });
 });
@@ -36,6 +37,7 @@ describe('normalizeSettings', () => {
         allowlist: ['b.com', 'a.com'],
         rulesets,
         youtubeAds: false,
+        scriptlets: false,
       }),
     ).toEqual({
       schemaVersion: 1,
@@ -43,10 +45,11 @@ describe('normalizeSettings', () => {
       allowlist: ['a.com', 'b.com'],
       rulesets,
       youtubeAds: false,
+      scriptlets: false,
     });
   });
 
-  it('настройки старой версии: новые списки и скрипт YouTube включаются по умолчанию', () => {
+  it('настройки старой версии: новые списки, скрипт YouTube и скриптлеты включаются', () => {
     const settings = normalizeSettings({
       schemaVersion: 1,
       enabled: true,
@@ -55,6 +58,7 @@ describe('normalizeSettings', () => {
     });
     expect(settings.rulesets).toEqual({ ...allLists(true), easyprivacy: false });
     expect(settings.youtubeAds).toBe(true);
+    expect(settings.scriptlets).toBe(true);
   });
 
   it('нормализует белый список: регистр, www., IDN, повторы, мусор', () => {
@@ -71,6 +75,7 @@ describe('normalizeSettings', () => {
         enabled: 'yes',
         rulesets: { easylist: 'no', unknown: false },
         youtubeAds: 'no',
+        scriptlets: 1,
       }),
     ).toEqual(defaultSettings());
   });

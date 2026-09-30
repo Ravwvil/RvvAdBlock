@@ -23,6 +23,8 @@ export type HostExceptionKind = 'elemhide' | 'generichide';
 export interface HostException {
   readonly kind: HostExceptionKind;
   readonly domains: readonly string[];
+  /** Из @@…$document: на странице не работают и скриптлеты. */
+  readonly document?: true;
 }
 
 /** Модификаторы, которые меняют запрос, а не блокируют его. У них свои исключения. */
@@ -866,7 +868,7 @@ export function convertNetworkFilter(
       // $document отключает на странице и сетевую, и косметическую фильтрацию.
       const kind: HostExceptionKind =
         options.elemhide || options.document ? 'elemhide' : 'generichide';
-      hostExceptions.push({ kind, domains });
+      hostExceptions.push(options.document ? { kind, domains, document: true } : { kind, domains });
     } else if (!options.document && positive.length === 0) {
       return skip('unsupported-elemhide-pattern');
     }
