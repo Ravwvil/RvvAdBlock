@@ -10,7 +10,7 @@ import { checkStaticLimits, manifestEnabled } from '../../src/converter/limits.t
 import { formatReport, type ListReport } from '../../src/converter/report.ts';
 import type { RegexVerifier } from '../../src/converter/network.ts';
 import { skip } from '../../src/converter/reasons.ts';
-import { buildRuleset } from '../../src/converter/ruleset.ts';
+import { blockedHosts, buildRuleset } from '../../src/converter/ruleset.ts';
 import { FILTER_LISTS } from '../../src/shared/filter-lists.ts';
 import {
   FILTERS_META_PATH,
@@ -141,9 +141,12 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
     { excludedHosts: [...new Set([...documentHosts, ...ownDomains])], uboVersion: ubo.version },
   );
   const modifierExceptions = compiledLists.flatMap((c) => c.compiled.modifierExceptions);
+  // $redirect-rule («подменить, если заблокировано») остаётся только для хостов, которые
+  // блокируются всегда — по фильтрам всех списков.
+  const blocked = blockedHosts(compiledLists.map((c) => c.compiled.network));
   const built = compiledLists.map((c) => ({
     ...c,
-    ruleset: buildRuleset(c.compiled.network, { modifierExceptions }),
+    ruleset: buildRuleset(c.compiled.network, { modifierExceptions, blockedHosts: blocked }),
   }));
 
   const cosmetic = buildCosmetic(

@@ -60,6 +60,9 @@ function page(o: (host: string) => string): string {
 <script src="${o('lists.localhost')}/adguardmobile.js"></script>
 <script src="${o('lists.localhost')}/adguardbase.js"></script>
 <script src="${o('other-platform.localhost')}/ok.js"></script>
+<img id="sprite" src="${o('cdn.localhost')}/sprite.svg#icon" alt="">
+<script src="${o('rr-free.localhost')}/lib.js"></script>
+<script src="${o('rr-blocked.localhost')}/tag.js"></script>
 <iframe id="frame" src="${o('frame.localhost')}/frame.html"></iframe>
 </body>
 </html>`;

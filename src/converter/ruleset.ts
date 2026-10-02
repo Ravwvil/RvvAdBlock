@@ -2,6 +2,7 @@
 // слияние $removeparam с одинаковым условием, дедупликация, присвоение id.
 import { isBlockingRule, type DnrCondition, type DnrRule, type DnrRuleDraft } from './dnr-types.ts';
 import { applyModifierExceptions, type ModifierExceptionStats } from './modifier-exceptions.ts';
+import { hostnameChain } from '../shared/domain.ts';
 import type { ConvertedRule, ModifierException } from './network.ts';
 
 export interface RulesetStats {
@@ -25,6 +26,8 @@ export interface RulesetStats {
   duplicates: number;
   /** Правила-модификаторы, удалённые или суженные исключениями (@@…$redirect и т. п.). */
   modifierExceptions: ModifierExceptionStats;
+  /** Правила $redirect-rule, отброшенные, потому что запросы к их хосту не блокируются всегда. */
+  redirectRuleDropped: number;
 }
 
 export interface BuiltRuleset {
@@ -37,9 +40,72 @@ export interface BuiltRuleset {
   readonly stats: RulesetStats;
 }
 
+/** Когда запросы к хосту блокируются всегда: любые или только с других сайтов. */
+export type BlockedHosts = ReadonlyMap<string, 'any' | 'thirdParty'>;
+
 export interface BuildRulesetOptions {
   /** Исключения модификаторов из всех встроенных списков. */
   readonly modifierExceptions?: readonly ModifierException[];
+  /** Хосты, которые блокируются всегда (blockedHosts по всем спискам) — для $redirect-rule. */
+  readonly blockedHosts?: BlockedHosts;
+}
+
+/**
+ * Хосты, запросы к которым блокируются всегда: фильтр «||host^» без условий или только с
+ * $third-party. Собирается по всем спискам: $redirect-rule одного списка рассчитан на
+ * блокировки из других.
+ */
+export function blockedHosts(lists: readonly (readonly ConvertedRule[])[]): BlockedHosts {
+  const hosts = new Map<string, 'any' | 'thirdParty'>();
+  for (const rules of lists) {
+    for (const { rule, mergeHost } of rules) {
+      if (mergeHost === null || rule.action.type !== 'block') continue;
+      const { urlFilter, domainType, ...rest } = rule.condition;
+      if (urlFilter === undefined || Object.keys(rest).length > 0) continue;
+      if (domainType === 'firstParty') continue;
+      const scope = domainType === 'thirdParty' ? 'thirdParty' : 'any';
+      if (scope === 'any' || !hosts.has(mergeHost)) hosts.set(mergeHost, scope);
+    }
+  }
+  return hosts;
+}
+
+/**
+ * $redirect-rule означает «подменить, только если запрос заблокирован». В DNR это выразимо лишь
+ * там, где блокировка безусловна: хост правила (или его родительский домен) блокируется всегда.
+ * Тогда подмена срабатывает ровно на тех же запросах, что и в uBO. Остальные правила
+ * отбрасываются: без блокирующего фильтра они подменяли бы обычные ресурсы сайтов.
+ */
+export function resolveRedirectRules(
+  rules: readonly ConvertedRule[],
+  blocked: BlockedHosts,
+): { rules: ConvertedRule[]; dropped: number } {
+  const out: ConvertedRule[] = [];
+  let dropped = 0;
+  for (const item of rules) {
+    if (item.onlyIfBlocked === undefined) {
+      out.push(item);
+      continue;
+    }
+    const scope = hostnameChain(item.onlyIfBlocked)
+      .map((host) => blocked.get(host))
+      .find((value) => value !== undefined);
+    const domainType = item.rule.condition.domainType;
+    if (scope === undefined || (scope === 'thirdParty' && domainType === 'firstParty')) {
+      dropped++;
+      continue;
+    }
+    // Хост блокируется только для запросов с других сайтов — подмена ограничивается ими же.
+    out.push(
+      scope === 'thirdParty' && domainType === undefined
+        ? {
+            ...item,
+            rule: { ...item.rule, condition: { ...item.rule.condition, domainType: 'thirdParty' } },
+          }
+        : item,
+    );
+  }
+  return { rules: out, dropped };
 }
 
 /** JSON с отсортированными ключами — ключ для группировки и дедупликации. */
@@ -124,9 +190,12 @@ export function buildRuleset(
     redundantDomains: 0,
     duplicates: 0,
     modifierExceptions: { dropped: 0, narrowed: 0 },
+    redirectRuleDropped: 0,
   };
+  const resolved = resolveRedirectRules(input, options.blockedHosts ?? new Map());
+  stats.redirectRuleDropped = resolved.dropped;
   const converted = applyModifierExceptions(
-    input,
+    resolved.rules,
     options.modifierExceptions ?? [],
     stats.modifierExceptions,
   );

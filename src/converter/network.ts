@@ -65,6 +65,12 @@ export interface ConvertedRule {
    * и @@…$redirect отменяет только подмену.
    */
   readonly fallback?: DnrRuleDraft;
+  /**
+   * Правило из $redirect-rule: «подменить, только если запрос заблокирован». DNR так не умеет,
+   * поэтому правило остаётся в сборке, только если запросы к этому хосту блокируются всегда
+   * (см. resolveRedirectRules); иначе оно подменяло бы и обычные ресурсы сайта.
+   */
+  readonly onlyIfBlocked?: string;
 }
 
 export interface NetworkConversion {
@@ -590,10 +596,13 @@ function redirectRules(
   if (!redirect || redirect.name === NO_VALUE) return skip('redirect-unknown');
   const target = conversionOptions.resolveRedirect?.(redirect.name) ?? null;
   if (!target) return skip('redirect-unknown', redirect.name);
-  // «Перенаправить, только если запрос заблокирован» DNR не умеет. Для фильтра с конкретным
-  // адресом это почти всегда рекламный ресурс, который и так блокируется, — перенаправляем
-  // его всегда. Без адреса (*$script,redirect-rule=…) подменились бы все запросы — пропуск.
-  if (redirect.ruleOnly && !ctx.hasUrl) return skip('redirect-rule-generic');
+  // «Перенаправить, только если запрос заблокирован» DNR не умеет. Безусловная подмена ломает
+  // сайты: «*.svg#$image,redirect-rule=1x1.gif» заменил бы пустой картинкой все значки вида
+  // sprite.svg#name, «||site.com^$image,1p,redirect-rule=…» — все картинки сайта. Поэтому
+  // правило годится, только если известен хост и запросы к нему блокируются всегда: это
+  // проверяется при сборке ruleset, когда собраны блокировки всех списков.
+  const ruleHost = redirect.ruleOnly ? patternHost(ctx.urlFilter) : null;
+  if (redirect.ruleOnly && ruleHost === null) return skip('redirect-rule-generic');
 
   const allowed = new Set(target.types);
   const types =
@@ -615,6 +624,7 @@ function redirectRules(
       },
       mergeHost: ctx.mergeHost,
       modifier,
+      ...(ruleHost !== null ? { onlyIfBlocked: ruleHost } : {}),
       // Без типов в фильтре блокирующее правило для всех типов создаётся ниже и так.
       ...(!redirect.ruleOnly && ctx.positive.length > 0
         ? { fallback: { priority: blockPriority, action: { type: 'block' }, condition } }

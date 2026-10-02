@@ -27,6 +27,8 @@ test.describe('сетевая блокировка', () => {
       ['lists.localhost', '/adguardurltracking.js'],
       ['lists.localhost', '/adguardmobile.js'],
       ['lists.localhost', '/adguardbase.js'],
+      // Хост заблокирован всегда: $redirect-rule подменяет скрипт заглушкой, запроса нет.
+      ['rr-blocked.localhost', '/tag.js'],
     ];
     // Проходят: сама страница, фрейм, обычный скрипт, исключение @@ из списка и правило
     // из ветви !#else (для других платформ).
@@ -36,6 +38,10 @@ test.describe('сетевая блокировка', () => {
       ['cdn.localhost', '/ok.js'],
       ['ads.localhost', '/allowed-by-list.js'],
       ['other-platform.localhost', '/ok.js'],
+      // $redirect-rule без блокировки ничего не подменяет: ни значок вида sprite.svg#name
+      // (правило «*.svg#» из списка uBO), ни скрипт с хоста, который никто не блокирует.
+      ['cdn.localhost', '/sprite.svg'],
+      ['rr-free.localhost', '/lib.js'],
     ];
     for (const [host, path] of blocked) {
       expect(server.requested(host, path), `${host}${path} должен быть заблокирован`).toBe(false);
@@ -48,6 +54,7 @@ test.describe('сетевая блокировка', () => {
       'ads.localhost/allowed-by-list.js',
       'cdn.localhost/ok.js',
       'other-platform.localhost/ok.js',
+      'rr-free.localhost/lib.js',
     ]);
   });
 

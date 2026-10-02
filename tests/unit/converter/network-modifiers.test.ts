@@ -87,14 +87,27 @@ describe('$redirect — подмена на заглушку', () => {
     });
   });
 
-  it('$redirect-rule с адресом — только перенаправление, без блокировки', () => {
-    expect(rules('||a.com/ad.js$redirect-rule=noopjs')).toHaveLength(1);
+  it('$redirect-rule с хостом — подмена без блокировки, с пометкой «только если заблокировано»', () => {
+    const converted = convert('||a.com/ad.js$redirect-rule=noopjs').rules;
+    expect(converted).toHaveLength(1);
+    expect(converted[0]).toMatchObject({
+      rule: { action: { type: 'redirect' } },
+      onlyIfBlocked: 'a.com',
+    });
+    // У обычного $redirect пометки нет: он блокирует сам.
+    expect(convert('||a.com/ad.js$script,redirect=noopjs').rules[0]?.onlyIfBlocked).toBeUndefined();
   });
 
-  it('$redirect-rule без адреса пропускается: DNR не умеет «только если заблокировано»', () => {
-    expect(skipped('*$script,redirect-rule=noopjs,domain=a.com').skip).toBe(
-      'redirect-rule-generic',
-    );
+  it('$redirect-rule без хоста в шаблоне пропускается: иначе подменялись бы ресурсы сайтов', () => {
+    for (const line of [
+      '*$script,redirect-rule=noopjs,domain=a.com',
+      // Из списка uBO: безусловная подмена ломала значки вида sprite.svg#name на всех сайтах.
+      '*.svg#$image,redirect-rule=empty',
+      '/images/ads.$image,redirect-rule=empty',
+      '||www.*.com^$script,3p,redirect-rule=noopjs',
+    ]) {
+      expect(skipped(line).skip, line).toBe('redirect-rule-generic');
+    }
   });
 
   it('неизвестная заглушка и неподходящий тип пропускаются', () => {

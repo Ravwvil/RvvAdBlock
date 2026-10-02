@@ -14,6 +14,12 @@
 ! Исключение отменяет подмену, но запрос остаётся заблокированным.
 ||player.localhost^*/excepted.js$script,redirect=noopjs
 @@||player.localhost^*/excepted.js$redirect
+! $redirect-rule — «подменить, если запрос заблокирован». Действует, только если хост блокируется
+! всегда; иначе правило подменяло бы обычные ресурсы сайтов (значки sprite.svg#name и т. п.).
+*.svg#$image,redirect-rule=1x1.gif
+||rr-free.localhost^$script,redirect-rule=noopjs
+||rr-blocked.localhost^
+||rr-blocked.localhost^$script,redirect-rule=noopjs
 ! Удаление параметров из адреса, CSP для страницы, блокировка только POST.
 ! «^*/» вместо «/» — из-за порта тестового сервера в адресе.
 $removeparam=utm_source

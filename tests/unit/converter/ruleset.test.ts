@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compileList } from '../../../src/converter/compile.ts';
-import { buildRuleset, stableStringify } from '../../../src/converter/ruleset.ts';
+import { blockedHosts, buildRuleset, stableStringify } from '../../../src/converter/ruleset.ts';
 
 const build = (text: string) => buildRuleset(compileList(text).network);
 
@@ -109,6 +109,68 @@ describe('buildRuleset: модификаторы', () => {
         redirect: { transform: { queryTransform: { removeParams: ['gclid'] } } },
       },
     ]);
+  });
+
+  describe('$redirect-rule — только там, где хост блокируется всегда', () => {
+    const buildAll = (text: string) => {
+      const compiled = compileList(text, { resolveRedirect });
+      return buildRuleset(compiled.network, { blockedHosts: blockedHosts([compiled.network]) });
+    };
+    const redirects = (text: string) =>
+      buildAll(text).rules.filter((r) => r.action.type === 'redirect');
+
+    it('хост или его родительский домен заблокирован без условий — подмена остаётся', () => {
+      expect(
+        redirects('||ads.com^\n||ads.com/tag.js$script,redirect-rule=noopjs')[0]?.condition,
+      ).toEqual({ urlFilter: '||ads.com/tag.js', resourceTypes: ['script'] });
+      expect(redirects('||ads.com^\n||cdn.ads.com^$script,redirect-rule=noopjs')).toHaveLength(1);
+    });
+
+    it('блокировки нет или она условная — правило отбрасывается', () => {
+      for (const text of [
+        '||site.com^$script,1p,redirect-rule=noopjs',
+        '||ads.com^$domain=a.com\n||ads.com^$script,redirect-rule=noopjs',
+        '||ads.com^$script\n||ads.com^$script,redirect-rule=noopjs',
+        '||ads.com/path/\n||ads.com^$script,redirect-rule=noopjs',
+        '@@||ads.com^\n||ads.com^$script,redirect-rule=noopjs',
+      ]) {
+        const built = buildAll(text);
+        expect(
+          built.rules.filter((r) => r.action.type === 'redirect'),
+          text,
+        ).toEqual([]);
+        expect(built.stats.redirectRuleDropped, text).toBe(1);
+      }
+    });
+
+    it('хост заблокирован только для других сайтов — подмена ограничена ими же', () => {
+      expect(
+        redirects('||ads.com^$third-party\n||ads.com^$script,redirect-rule=noopjs')[0]?.condition
+          .domainType,
+      ).toBe('thirdParty');
+      expect(
+        redirects('||ads.com^$third-party\n||ads.com^$script,1p,redirect-rule=noopjs'),
+      ).toEqual([]);
+    });
+
+    it('без сведений о блокировках правило не попадает в ruleset', () => {
+      const compiled = compileList('||ads.com^\n||ads.com^$script,redirect-rule=noopjs', {
+        resolveRedirect,
+      });
+      const built = buildRuleset(compiled.network);
+      expect(built.rules.map((r) => r.action.type)).toEqual(['block']);
+    });
+
+    it('блокировка из другого списка тоже считается', () => {
+      const blocking = compileList('||ads.com^', { resolveRedirect });
+      const redirecting = compileList('||ads.com^$script,redirect-rule=noopjs', {
+        resolveRedirect,
+      });
+      const built = buildRuleset(redirecting.network, {
+        blockedHosts: blockedHosts([blocking.network, redirecting.network]),
+      });
+      expect(built.rules.map((r) => r.action.type)).toEqual(['redirect']);
+    });
   });
 
   it('исключения модификаторов применяются до слияния', () => {

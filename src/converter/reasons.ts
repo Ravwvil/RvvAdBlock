@@ -9,7 +9,7 @@ export const SKIP_REASONS = {
   'badfilter-cancelled': 'отменён фильтром $badfilter',
   'redirect-unknown': 'заглушки для $redirect с таким именем нет',
   'redirect-rule-generic':
-    '$redirect-rule без адреса: DNR не умеет «перенаправить, только если заблокировано»',
+    '$redirect-rule без хоста в шаблоне: DNR не умеет «перенаправить, только если заблокировано»',
   'redirect-type-mismatch': 'тип запроса не подходит к заглушке $redirect',
   'invalid-option-value': 'некорректное значение модификатора',
   'entity-domain':

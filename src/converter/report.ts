@@ -63,6 +63,12 @@ export function formatReport(lists: readonly ListReport[], limits: LimitsResult)
       `  ${''.padEnd(18)} заглушки ${r.redirect}, удаление параметров ${r.removeparam}, ` +
         `заголовки ${r.modifyHeaders}; исключениями модификаторов удалено ` +
         `${r.modifierExceptions.dropped}, сужено ${r.modifierExceptions.narrowed}`,
+      ...(r.redirectRuleDropped > 0
+        ? [
+            `  ${''.padEnd(18)} $redirect-rule без безусловной блокировки хоста: отброшено ` +
+              `${r.redirectRuleDropped}`,
+          ]
+        : []),
       `  ${''.padEnd(18)} слито ${r.mergedFilters} фильтров «||host^» в ${r.mergedRules} правил ` +
         `с requestDomains; избыточных доменов ${r.redundantDomains}, дублей ${r.duplicates}`,
       categoryLine('Косметика:', list.stats.cosmetic),
