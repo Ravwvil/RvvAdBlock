@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { loadRedirectCatalog, verifyUboVendor } from '../../scripts/lib/ubo-vendor.ts';
+import {
+  ADGUARD_REDIRECT_NAMES,
+  loadRedirectCatalog,
+  verifyUboVendor,
+} from '../../scripts/lib/ubo-vendor.ts';
 
 describe('код uBO в vendor/ubo', () => {
   it('файлы совпадают с meta.json', () => {
@@ -21,5 +25,23 @@ describe('код uBO в vendor/ubo', () => {
     expect(resolve('click2load.html')).toBeNull();
     expect(resolve('nope.js')).toBeNull();
     expect(files).toContain('noop-1s.mp4');
+  });
+
+  it('имена заглушек AdGuard, которых нет в uBO, ведут на файлы uBO', async () => {
+    const { resolve, files } = await loadRedirectCatalog();
+    expect(resolve('google-analytics')?.path).toBe(
+      '/web_accessible_resources/google-analytics_analytics.js',
+    );
+    expect(resolve('amazon-apstag')?.path).toBe('/web_accessible_resources/amazon_apstag.js');
+    expect(resolve('noopcss')?.types).toContain('stylesheet');
+    expect(resolve('prevent-fab-3.2.0')?.path).toBe('/web_accessible_resources/nofab.js');
+    // Каждое имя таблицы ведёт на существующий файл и не перекрывает псевдоним uBO.
+    for (const [name, file] of Object.entries(ADGUARD_REDIRECT_NAMES)) {
+      expect(files, name).toContain(file);
+      expect(resolve(name)?.path, name).toBe(`/web_accessible_resources/${file}`);
+    }
+    // У этих заглушек AdGuard аналога в uBO нет.
+    expect(resolve('metrika-yandex-tag')).toBeNull();
+    expect(resolve('gemius')).toBeNull();
   });
 });

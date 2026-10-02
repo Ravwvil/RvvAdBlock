@@ -339,7 +339,29 @@ export async function loadScriptletLibrary(): Promise<ScriptletLibrary> {
   return { catalog: { parseArgs, resolve }, functionName, source };
 }
 
-/** Таблица заглушек uBO: имя и псевдонимы → файл в пакете. */
+/**
+ * Имена заглушек AdGuard, которых нет среди псевдонимов uBO, → файл uBO. Источник — таблица
+ * совместимости AdGuard (github.com/AdguardTeam/Scriptlets, wiki/compatibility-table.md, раздел
+ * «Redirects»), сверено 02.10.2026. Заглушек AdGuard без аналога в uBO (metrika-yandex-tag,
+ * gemius, ati-smarttag и др.) здесь нет: фильтры с ними по-прежнему пропускаются.
+ */
+export const ADGUARD_REDIRECT_NAMES: Readonly<Record<string, string>> = {
+  'amazon-apstag': 'amazon_apstag.js',
+  fingerprintjs2: 'fingerprint2.js',
+  fingerprintjs3: 'fingerprint3.js',
+  'google-analytics': 'google-analytics_analytics.js',
+  'google-analytics-ga': 'google-analytics_ga.js',
+  noeval: 'noeval-silent.js',
+  noopcss: 'noop.css',
+  'prebid-ads': 'prebid-ads.js',
+  'prevent-bab2': 'nobab2.js',
+  'prevent-fab-3.2.0': 'nofab.js',
+  'prevent-popads-net': 'popads.js',
+  'scorecardresearch-beacon': 'scorecardresearch_beacon.js',
+  'set-popads-dummy': 'popads-dummy.js',
+};
+
+/** Таблица заглушек uBO: имя и псевдонимы (uBO, AdGuard, ABP) → файл в пакете. */
 export async function loadRedirectCatalog(): Promise<RedirectCatalog> {
   const module = (await importVendored('js/redirect-resources.js')) as {
     default: ReadonlyMap<string, RedirectResourceDetails>;
@@ -355,6 +377,11 @@ export async function loadRedirectCatalog(): Promise<RedirectCatalog> {
     const aliases =
       typeof details.alias === 'string' ? [details.alias] : [...(details.alias ?? [])];
     for (const name of [file, ...aliases]) targets.set(name, target);
+  }
+  // Псевдонимы самого uBO важнее: имя из таблицы AdGuard добавляется, только если оно свободно.
+  for (const [name, file] of Object.entries(ADGUARD_REDIRECT_NAMES)) {
+    const target = targets.get(file);
+    if (target && !targets.has(name)) targets.set(name, target);
   }
   return { resolve: (name) => targets.get(name) ?? null, files: files.sort() };
 }

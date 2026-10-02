@@ -293,6 +293,9 @@ const PROCEDURAL_PAGE = html(
 <div class="banner" id="banner-buy">Купить сейчас</div>
 <div class="banner" id="banner-ok">Новости</div>
 <div class="excepted-proc" id="excepted">Реклама, но с исключением</div>
+<div class="path-ad" id="path-ad">реклама раздела</div>
+<div class="path-style" id="path-style">стиль раздела</div>
+<div class="path-main" id="path-main">только на главной</div>
 <script>
 setTimeout(() => {
   const late = document.createElement('div');

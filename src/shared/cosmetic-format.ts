@@ -4,6 +4,7 @@
 // cosmetic/<list>.generic.css     — общие селекторы списка без исключений (файл для insertCSS)
 // cosmetic/<list>/sNN.json        — Shard: доменные селекторы и исключения, разбитые по хешу домена
 import { hostnameChain } from './domain.ts';
+import { entityKeys } from './scriptlet-keys.ts';
 import type { FilterListId } from './filter-lists.ts';
 import type { ProceduralFilter } from './procedural.ts';
 
@@ -63,13 +64,13 @@ export function genericCssPath(listId: FilterListId): string {
 }
 
 /**
- * Ключи поиска для хоста: сам хост, все родительские домены и entity-ключи.
- * «www.google.co.uk» → www.google.co.uk, google.co.uk, co.uk, uk, www.*, google.*, co.*, uk.*
+ * Ключи поиска для хоста: сам хост, все родительские домены и entity-ключи — те же, что у
+ * скриптлетов. «www.google.co.uk» → www.google.co.uk, google.co.uk, co.uk, uk, www.google.co.*,
+ * www.google.*, www.*, google.co.*, google.*, co.*
  */
 export function lookupKeys(host: string): string[] {
   const chain = hostnameChain(host);
-  const entities = chain.map((domain) => `${domain.split('.', 1)[0] ?? domain}.*`);
-  return [...new Set([...chain, ...entities])];
+  return [...new Set([...chain, ...entityKeys(chain)])];
 }
 
 /** true, если хост или один из его родительских доменов входит в набор. */

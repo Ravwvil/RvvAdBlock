@@ -131,8 +131,24 @@ describe('исключения @@', () => {
     ]);
   });
 
+  it('$generichide и $elemhide для entity «||site.*^» — исключение по ключу «site.*»', () => {
+    expect(convert('@@||upvid.*^$ghide')).toEqual({
+      rules: [],
+      hostExceptions: [{ kind: 'generichide', domains: ['upvid.*'] }],
+      modifierExceptions: [],
+    });
+    expect(convert('@@||www.google.*^$elemhide').hostExceptions).toEqual([
+      { kind: 'elemhide', domains: ['www.google.*'] },
+    ]);
+    // Для $document entity в исключение косметики не попадает: остаётся сетевое правило.
+    const document = convert('@@||upvid.*^$document');
+    expect(document.hostExceptions).toEqual([]);
+    expect(document.rules.map((r) => r.rule.action.type)).toEqual(['allowAllRequests']);
+  });
+
   it('$generichide без выделяемого домена пропускается', () => {
     expect(skipped('@@://10.0.0.$generichide').skip).toBe('unsupported-elemhide-pattern');
+    expect(skipped('@@||yandex.*/search$generichide').skip).toBe('unsupported-elemhide-pattern');
   });
 
   it('$elemhide в блокирующем фильтре пропускается', () => {
@@ -153,6 +169,25 @@ describe('модификаторы', () => {
     const { condition } = single('/ad.js$domain=b.com|a.com|~sub.a.com|пример.рф').rule;
     expect(condition.initiatorDomains).toEqual(['a.com', 'b.com', 'xn--e1afmkfd.xn--p1ai']);
     expect(condition.excludedInitiatorDomains).toEqual(['sub.a.com']);
+  });
+
+  it('entity в $domain=: рядом с обычными доменами отбрасывается, иначе фильтр пропускается', () => {
+    // Правило сужается до обычных доменов — это безопаснее, чем потерять его целиком.
+    expect(
+      single('/ad.js$domain=yandex.*|yandex.ru|ya.ru').rule.condition.initiatorDomains,
+    ).toEqual(['ya.ru', 'yandex.ru']);
+    expect(
+      single('@@/ad.js$xhr,domain=yandex.*|yandex.ru').rule.condition.initiatorDomains,
+    ).toEqual(['yandex.ru']);
+    expect(single('/ad.js$to=cdn.*|cdn.example.com').rule.condition.requestDomains).toEqual([
+      'cdn.example.com',
+    ]);
+    // Одни entity, исключаемая entity, $denyallow: без них правило стало бы шире.
+    expect(skipped('/ad.js$domain=yandex.*|ya.*').skip).toBe('entity-domain');
+    expect(skipped('/ad.js$domain=a.com|~sub.a.*').skip).toBe('entity-domain');
+    expect(skipped('*$script,3p,denyallow=cdn.*|cdn.example.com,domain=a.com').skip).toBe(
+      'entity-domain',
+    );
   });
 
   it.each([

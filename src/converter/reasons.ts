@@ -12,7 +12,8 @@ export const SKIP_REASONS = {
     '$redirect-rule без адреса: DNR не умеет «перенаправить, только если заблокировано»',
   'redirect-type-mismatch': 'тип запроса не подходит к заглушке $redirect',
   'invalid-option-value': 'некорректное значение модификатора',
-  'entity-domain': 'домен вида site.* (entity) не поддерживается DNR',
+  'entity-domain':
+    'домен вида site.* (entity) не поддерживается DNR, а отбросить его нельзя: других доменов нет или это ~site.*',
   'invalid-domain': 'некорректный домен',
   'invalid-pattern': 'некорректный шаблон URL',
   'too-broad': 'шаблон без ограничений заблокировал бы всё',
@@ -40,7 +41,8 @@ export const SKIP_REASONS = {
   'style-invalid': 'стиль с недопустимыми или некорректными объявлениями (url(), @, скобки…)',
   'generic-procedural': 'стиль или процедурный фильтр без доменов (как и uBO, не применяется)',
   'html-filter': 'HTML-фильтрация ($$, ##^) не поддерживается',
-  'adguard-modifier': 'модификаторы AdGuard [$…] не поддерживаются',
+  'adguard-modifier':
+    'модификатор AdGuard [$…] не поддерживается (кроме $path и $domain со списком доменов)',
   'cosmetic-domain-syntax': 'косметика с regex- или путём вместо домена (синтаксис uBO)',
   'invalid-selector': 'некорректный CSS-селектор',
   'unsupported-pseudo': 'нестандартный псевдокласс или псевдоэлемент',

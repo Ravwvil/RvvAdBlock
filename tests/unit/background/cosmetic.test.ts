@@ -15,6 +15,9 @@ const LISTS: Record<FilterListId, string> = {
     'example.com##.ad-specific',
     '~sub.example.com##.ad-not-on-sub',
     'google.*##.ad-entity',
+    'mail.yandex.*##.ad-sub-entity',
+    '@@||upvid.*^$ghide',
+    'upvid.*##.ad-specific-upvid',
     '@@||nohide.com^$elemhide',
     '@@||nogeneric.com^$generichide',
     'nogeneric.com##.ad-specific-nogeneric',
@@ -107,6 +110,26 @@ describe('planCosmetics', () => {
     expect((await cosmetic.planCosmetics('notgoogle.com', null, ALL))?.css).not.toContain(
       '.ad-entity',
     );
+  });
+
+  it('entity из нескольких частей «mail.yandex.*» — только этот поддомен', async () => {
+    for (const host of ['mail.yandex.ru', 'mail.yandex.com.tr', 'x.mail.yandex.kz']) {
+      expect((await cosmetic.planCosmetics(host, null, ALL))?.css, host).toContain(
+        '.ad-sub-entity',
+      );
+    }
+    for (const host of ['yandex.ru', 'disk.yandex.ru', 'mail.ru']) {
+      expect((await cosmetic.planCosmetics(host, null, ALL))?.css, host).not.toContain(
+        '.ad-sub-entity',
+      );
+    }
+  });
+
+  it('$generichide для entity «||upvid.*^» действует на любом домене верхнего уровня', async () => {
+    const plan = await cosmetic.planCosmetics('www.upvid.co', null, ALL);
+    expect(plan?.files).toEqual([]);
+    expect(plan?.css).toBe('.ad-specific-upvid{display:none!important}\n');
+    expect((await cosmetic.planCosmetics('notupvid.co', null, ALL))?.files).not.toEqual([]);
   });
 
   it('$elemhide отключает всю косметику, в том числе во фреймах такой страницы', async () => {

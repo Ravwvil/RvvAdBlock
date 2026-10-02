@@ -31,6 +31,32 @@ test.describe('процедурная косметика и стили', () => {
     // Элемент, добавленный позже, скрывается при пересчёте (MutationObserver).
     await expect.poll(() => exists('#late')).toBe(true);
     await expect.poll(() => displayOf(page, '#late')).toBe('none');
+    // AdGuard [$path=…]: на этой странице действует только правило для точного пути.
+    expect(await displayOf(page, '#path-main')).toBe('none');
+    expect(await displayOf(page, '#path-ad')).not.toBe('none');
+    expect(await style('#path-style', 'opacity')).toBe('1');
+  });
+
+  test('AdGuard [$path=…]: правило действует только на подходящих страницах сайта', async ({
+    extension,
+    server,
+  }) => {
+    const page = await extension.context.newPage();
+    await page.goto(`${server.origin('procedural.localhost')}/procedural.html?tab=promo`);
+    const opacity = () => page.$eval('#path-style', (el) => getComputedStyle(el).opacity);
+
+    await expect.poll(() => displayOf(page, '#path-ad')).toBe('none');
+    expect(await opacity()).toBe('0.25');
+    // «|/procedural.html|» — путь целиком, без параметров.
+    expect(await displayOf(page, '#path-main')).not.toBe('none');
+
+    // Одностраничный сайт: адрес сменился без перезагрузки — правила пересчитываются.
+    await page.evaluate(() => {
+      history.pushState(null, '', '/procedural.html?tab=news');
+      document.body.appendChild(document.createElement('p'));
+    });
+    await expect.poll(() => displayOf(page, '#path-ad')).not.toBe('none');
+    await expect.poll(opacity).toBe('1');
   });
 
   test('на сайте из белого списка процедурные фильтры не работают', async ({

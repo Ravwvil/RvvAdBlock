@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseCosmeticFilter, type CosmeticFilter } from '../../../src/converter/cosmetic.ts';
+import {
+  adguardPathPattern,
+  parseCosmeticFilter,
+  type CosmeticFilter,
+} from '../../../src/converter/cosmetic.ts';
 import { isSkip } from '../../../src/converter/reasons.ts';
 
 function parsed(line: string): CosmeticFilter {
@@ -105,7 +109,15 @@ describe('пропуск неподдерживаемого', () => {
     ['example.com##.nav {background: url(x.png)}', 'style-invalid'],
     ['example.com##.a /* comment */', 'unsafe-selector'],
     ['example.com##.a}body{display:none', 'unsafe-selector'],
-    ['[$path=/page]example.com##.ad', 'adguard-modifier'],
+    ['[$app=org.example.app]example.com##.ad', 'adguard-modifier'],
+    ['[$url=||example.com/page]##.ad', 'adguard-modifier'],
+    ['[$domain=/example\\d+\\.com/]##.ad', 'adguard-modifier'],
+    // Домены задаются либо слева от «##», либо модификатором — не обоими способами.
+    ['[$domain=example.org]example.com##.ad', 'adguard-modifier'],
+    ['[$path=/page]example.com#@#.ad', 'adguard-modifier'],
+    ['[$path=/(/]example.com##.ad', 'adguard-modifier'],
+    ['[$path=/page]##.ad', 'generic-procedural'],
+    ['[$path=/page', 'adguard-modifier'],
   ])('%s → %s', (line, expected) => {
     expect(reason(line)).toBe(expected);
   });
@@ -123,5 +135,102 @@ describe('пропуск неподдерживаемого', () => {
     expect(reason('/^www\\.example[a-z]+\\.xyz$/##.banner')).toBe('cosmetic-domain-syntax');
     expect(reason('example.de/community/#@#img')).toBe('cosmetic-domain-syntax');
     expect(reason('/ads/#foo##bar')).toBe('cosmetic-domain-syntax');
+  });
+});
+
+describe('модификаторы AdGuard [$path=…] и [$domain=…]', () => {
+  /** Проверяет шаблон пути так же, как content script: «/re/i» по pathname + search. */
+  function pathMatches(pattern: string, path: string): boolean {
+    const result = adguardPathPattern(pattern);
+    if (typeof result !== 'string') throw new Error(`Шаблон «${pattern}» не принят`);
+    const m = /^\/(.+)\/([a-z]*)$/.exec(result);
+    return new RegExp(m?.[1] ?? '', m?.[2] ?? '').test(path);
+  }
+
+  // Примеры из документации AdGuard (раздел «$path» для некосметических… правил).
+  it.each([
+    ['page.html', '/page.html', true],
+    ['page.html', '/page.html?query', true],
+    ['page.html', '/sub/page.html', true],
+    ['page.html', '/another_page.html', true],
+    ['/page.html', '/sub/page.html', true],
+    ['/page.html', '/another_page.html', false],
+    ['|/page.html', '/page.html?query', true],
+    ['|/page.html', '/sub/page.html', false],
+    ['/page.html|', '/sub/page.html', true],
+    ['/page.html|', '/page.html?query', false],
+    ['/page*.html', '/page1.html', true],
+    ['/page*.html', '/pages/x.htm', false],
+    // Без значения — только главная страница.
+    ['', '/', true],
+    ['', '/page.html', false],
+    // «/…/» — регулярное выражение; регистр не учитывается.
+    ['/\\/(sub1|sub2)\\/page\\.html/', '/sub2/page.html', true],
+    ['/\\/(sub1|sub2)\\/page\\.html/', '/sub3/page.html', false],
+    ['/^\\/$|\\/\\?/', '/?utm=1', true],
+    ['/Search', '/search?text=a', true],
+    // «.» и «?» в обычном шаблоне — буквальные символы.
+    ['/a.b?c', '/a.b?c', true],
+    ['/a.b?c', '/aXb?c', false],
+  ])('шаблон «%s» и путь %s → %s', (pattern, path, expected) => {
+    expect(pathMatches(pattern, path)).toBe(expected);
+  });
+
+  it('обычное скрытие с $path — процедурный фильтр с проверкой пути', () => {
+    expect(parsed('[$path=/search]ya.ru,yandex.*##.AdvMedia')).toEqual({
+      exception: false,
+      include: ['ya.ru', 'yandex.*'],
+      exclude: [],
+      selector: '[$path=/search].AdvMedia',
+      kind: 'procedural',
+      procedural: {
+        selector: '.AdvMedia',
+        tasks: [['matches-path', '//search/i']],
+        action: ['hide'],
+      },
+    });
+  });
+
+  it('стиль и процедурный фильтр с $path', () => {
+    expect(parsed('[$path=/games]yandex.*#$#.game-root { width: 100% }').procedural).toEqual({
+      selector: '.game-root',
+      tasks: [['matches-path', '//games/i']],
+      action: ['style', 'width:100%!important'],
+    });
+    expect(parsed('[$path=/maps]yandex.*#?#.card:contains(Реклама)').procedural).toEqual({
+      selector: '.card',
+      tasks: [
+        ['matches-path', '//maps/i'],
+        ['has-text', 'Реклама'],
+      ],
+      action: ['hide'],
+    });
+  });
+
+  it('один селектор с разными путями — разные ключи', () => {
+    const a = parsed('[$path=/a/]example.com##.ad');
+    const b = parsed('[$path=/b/]example.com##.ad');
+    expect(a.selector).not.toBe(b.selector);
+  });
+
+  it('в значении экранируются «\\,», «\\[», «\\]» и «\\\\»', () => {
+    expect(
+      parsed('[$path=/\\\\/(movies|shows)\\\\/play\\\\/\\[a-z\\]{1\\,3}/]example.com##.ad')
+        .procedural?.tasks,
+    ).toEqual([['matches-path', '/\\/(movies|shows)\\/play\\/[a-z]{1,3}/i']]);
+  });
+
+  it('$domain задаёт домены вместо левой части правила', () => {
+    expect(parsed('[$domain=example.com|~sub.example.com]##.ad')).toEqual({
+      exception: false,
+      include: ['example.com'],
+      exclude: ['sub.example.com'],
+      selector: '.ad',
+      kind: 'hide',
+    });
+    expect(parsed('[$domain=example.com,path=/page.html]##.word')).toMatchObject({
+      include: ['example.com'],
+      kind: 'procedural',
+    });
   });
 });

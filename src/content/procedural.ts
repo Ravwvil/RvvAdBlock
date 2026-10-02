@@ -179,6 +179,11 @@ function applyTask(task: ProceduralTask, nodes: Context[]): Context[] {
 
 /** Выполняет выражение в контексте input; результат — элементы без повторов. */
 export function run(selector: ProceduralSelector, input: Context = document): Element[] {
+  // Путь страницы от элементов не зависит: если он не подходит, DOM можно не обходить.
+  const path = location.pathname + location.search;
+  for (const task of selector.tasks) {
+    if (task[0] === 'matches-path' && !textMatcher(task[1])(path)) return [];
+  }
   let nodes = prime(selector.selector, input);
   for (const task of selector.tasks) {
     if (nodes.length === 0) return [];

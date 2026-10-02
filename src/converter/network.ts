@@ -164,6 +164,8 @@ const OPTIONS_RE = /\$(~?[\w-]+(?:=(?:\\,|[^,])*)?(?:,~?[\w-]+(?:=(?:\\,|[^,])*)
 const PATTERN_HOST_RE = /^\|\|([^/^:?*|]+)/;
 const PLAIN_HOST_PATTERN_RE = /^\|\|([a-z0-9._-]+)\^$/;
 const HOST_EXCEPTION_PATTERN_RE = /^\|\|([a-z0-9._-]+)(?:\^|\/)?\|?$/;
+/** То же для entity: «||site.*^» — сайт на любом домене верхнего уровня. */
+const ENTITY_EXCEPTION_PATTERN_RE = /^\|\|([a-z0-9._-]+)\.\*(?:\^|\/)?\|?$/;
 /** «noopjs:5» — приоритет перенаправления в uBO; в DNR не нужен. */
 const REDIRECT_PRIORITY_SUFFIX_RE = /:-?\d+$/;
 
@@ -203,17 +205,32 @@ function splitList(value: string): string[] {
     .filter((item) => item !== '');
 }
 
-function parseDomainList(value: string): { include: string[]; exclude: string[] } | Skip {
+/**
+ * Список доменов модификатора. Entity («site.*») DNR не выражает. Если в списке «где действует»
+ * есть и обычные домены, entity отбрасываются: правило сужается до обычных доменов, а не
+ * пропадает целиком. Исключаемую entity («~site.*») и список из одних entity отбросить нельзя —
+ * правило стало бы шире, чем задумано.
+ */
+function parseDomainList(
+  value: string,
+  dropEntities = true,
+): { include: string[]; exclude: string[] } | Skip {
   const include = new Set<string>();
   const exclude = new Set<string>();
+  let dropped = 0;
   for (const item of splitList(value)) {
     const negated = item.startsWith('~');
     const name = negated ? item.slice(1) : item;
-    if (name.endsWith('.*')) return skip('entity-domain');
+    if (name.endsWith('.*')) {
+      if (negated || !dropEntities) return skip('entity-domain');
+      dropped++;
+      continue;
+    }
     const ascii = toAsciiHostname(name, { allowSingleLabel: true });
     if (!ascii) return skip('invalid-domain');
     (negated ? exclude : include).add(ascii);
   }
+  if (dropped > 0 && include.size === 0) return skip('entity-domain');
   return { include: [...include].sort(), exclude: [...exclude].sort() };
 }
 
@@ -330,7 +347,8 @@ function parseOptions(text: string): ParsedOptions | Skip {
       }
       case 'denyallow': {
         if (!value) return skip('invalid-domain');
-        const domains = parseDomainList(value);
+        // Здесь домены — исключения из правила: без entity оно блокировало бы больше.
+        const domains = parseDomainList(value, false);
         if ('skip' in domains) return domains;
         if (domains.exclude.length > 0) return skip('invalid-domain');
         options.requestExclude = [...new Set([...options.requestExclude, ...domains.include])];
@@ -445,12 +463,21 @@ function uniqueSorted<T extends string>(values: Iterable<T>): T[] {
   return [...new Set(values)].sort();
 }
 
-/** Домен для исключений косметики: из шаблона «||host^» или из $domain=, если шаблон пустой. */
+/**
+ * Домен для исключений косметики: из шаблона «||host^» или из $domain=, если шаблон пустой.
+ * Для $elemhide и $generichide годится и entity «||site.*^»: косметика ищет по ключу «site.*».
+ * Для $document — нет: скриптлеты отключаются по шаблонам адресов, а entity в них не выразить.
+ */
 function hostExceptionDomains(urlFilter: string | null, options: ParsedOptions): string[] | null {
   if (urlFilter === null) return options.includeDomains.length > 0 ? options.includeDomains : null;
-  const m = HOST_EXCEPTION_PATTERN_RE.exec(urlFilter.toLowerCase());
-  if (!m?.[1] || !isValidHostname(m[1], { allowSingleLabel: true })) return null;
-  return [m[1]];
+  const pattern = urlFilter.toLowerCase();
+  const m = HOST_EXCEPTION_PATTERN_RE.exec(pattern);
+  if (m?.[1] && isValidHostname(m[1], { allowSingleLabel: true })) return [m[1]];
+  const entity = options.document ? null : ENTITY_EXCEPTION_PATTERN_RE.exec(pattern);
+  if (entity?.[1] && isValidHostname(entity[1], { allowSingleLabel: true })) {
+    return [`${entity[1]}.*`];
+  }
+  return null;
 }
 
 /** Хост из начала шаблона «||host…» (для исключений модификаторов). */
