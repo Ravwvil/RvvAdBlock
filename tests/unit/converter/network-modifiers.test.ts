@@ -139,6 +139,7 @@ describe('$redirect — подмена на заглушку', () => {
       expect(convert(line)).toEqual({
         rules: [],
         hostExceptions: [],
+        popups: [],
         modifierExceptions: [
           {
             kind: 'redirect',

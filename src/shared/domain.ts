@@ -59,3 +59,45 @@ export function hostnameChain(host: string): string[] {
 export function isSameOrSubdomain(host: string, domain: string): boolean {
   return host === domain || host.endsWith('.' + domain);
 }
+
+/** Хост адреса http(s) без завершающей точки; null — адрес другого вида или некорректный. */
+export function httpHostOf(url: string | undefined): string | null {
+  if (!url) return null;
+  try {
+    const { protocol, hostname } = new URL(url);
+    return protocol === 'http:' || protocol === 'https:' ? hostname.replace(/\.$/, '') : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Вторые уровни национальных зон, под которыми регистрируют сайты: co.uk, com.tr, org.au… */
+const SHARED_SECOND_LEVELS = new Set([
+  'ac',
+  'co',
+  'com',
+  'edu',
+  'gov',
+  'mil',
+  'ne',
+  'net',
+  'nom',
+  'or',
+  'org',
+]);
+
+/**
+ * Сайт, к которому относится хост, — приближённо, без списка публичных суффиксов: два последних
+ * уровня домена, а в национальной зоне с общим вторым уровнем (co.uk, com.tr) — три. IP-адрес —
+ * сам себе сайт. Нужен, чтобы отличить «свой» адрес от «чужого» там, где этого не делает Chrome
+ * (фильтры $popup с $third-party). Ошибается на редких зонах и на хостингах вроде github.io.
+ */
+export function siteOf(host: string): string {
+  if (isIPv4(host) || host.includes(':')) return host;
+  const labels = host.split('.');
+  if (labels.length <= 2) return host;
+  const tld = labels[labels.length - 1] ?? '';
+  const second = labels[labels.length - 2] ?? '';
+  const size = tld.length === 2 && SHARED_SECOND_LEVELS.has(second) ? 3 : 2;
+  return labels.slice(-size).join('.');
+}

@@ -23,6 +23,8 @@ export interface MockState {
   icon: unknown;
   /** Динамически зарегистрированные content scripts (chrome.scripting.registerContentScripts). */
   contentScripts: chrome.scripting.RegisteredContentScript[];
+  /** Открытые вкладки для chrome.tabs.get: id → поля вкладки. */
+  tabs: Map<number, Partial<chrome.tabs.Tab>>;
 }
 
 export interface ChromeMockOptions {
@@ -43,6 +45,7 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
     actionOptions: null,
     icon: null,
     contentScripts: [],
+    tabs: new Map(),
   };
   const storageChanged = event();
   const scriptIndex = (id: string): number => state.contentScripts.findIndex((s) => s.id === id);
@@ -162,6 +165,21 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
         );
         return Promise.resolve();
       }),
+    },
+    // Как в Chrome: обращение к закрытой вкладке — ошибка.
+    tabs: {
+      onCreated: event(),
+      get: vi.fn((tabId: number) => {
+        const tab = state.tabs.get(tabId);
+        return tab
+          ? Promise.resolve({ id: tabId, ...tab } as chrome.tabs.Tab)
+          : Promise.reject(new Error(`No tab with id: ${tabId}.`));
+      }),
+      remove: vi.fn((tabId: number) =>
+        state.tabs.delete(tabId)
+          ? Promise.resolve()
+          : Promise.reject(new Error(`No tab with id: ${tabId}.`)),
+      ),
     },
     action: {
       setBadgeBackgroundColor: vi.fn(() => Promise.resolve()),

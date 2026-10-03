@@ -5,6 +5,9 @@
 //
 // Скрипт работает в каждом фрейме каждого сайта, поэтому сначала сам читает настройки и на
 // сайтах, где защита выключена, не делает ничего — даже не будит service worker.
+//
+// Ещё он запоминает последнее нажатие во фрейме — для закрытия всплывающих окон.
+import { CLICK_RECORD_KEY, type ClickRecord } from '../shared/popup-click.ts';
 import { isSiteProtected, type SiteScope } from '../shared/site-scope.ts';
 import type { CosmeticRequest } from '../shared/messages.ts';
 import type { ProceduralFilter } from '../shared/procedural.ts';
@@ -54,11 +57,35 @@ function scopeOf(raw: unknown): SiteScope {
   };
 }
 
+/**
+ * Запоминает последнее нажатие в этом фрейме. Service worker читает запись, когда страница
+ * открывает новую вкладку (src/background/popups.ts): по ней видно, из какого фрейма она открыта
+ * и не совпадает ли её адрес со ссылкой, на которую нажал пользователь, — такую вкладку закрывать
+ * нельзя. Запись лежит в изолированном мире расширения: странице она недоступна.
+ */
+function trackClicks(): void {
+  const remember = (event: Event): void => {
+    if (!event.isTrusted) return;
+    const target = event.composedPath()[0];
+    const link = target instanceof Element ? target.closest('a[href]') : null;
+    const record: ClickRecord = {
+      time: Date.now(),
+      href: link instanceof HTMLAnchorElement ? link.href : '',
+    };
+    (globalThis as Record<string, unknown>)[CLICK_RECORD_KEY] = record;
+  };
+  // mousedown — любая кнопка мыши (средняя, правая с меню «Открыть в новой вкладке»),
+  // click — ещё и нажатие с клавиатуры.
+  addEventListener('mousedown', remember, true);
+  addEventListener('click', remember, true);
+}
+
 async function start(): Promise<void> {
   // Ключ совпадает с SETTINGS_KEY (src/shared/settings.ts); сам модуль сюда не подключается,
   // чтобы content script оставался маленьким.
   const stored = await chrome.storage.local.get('settings');
   if (!isSiteProtected(scopeOf(stored.settings), tabHost())) return;
+  if ((stored.settings as { popups?: unknown } | undefined)?.popups !== false) trackClicks();
   onResponse(await chrome.runtime.sendMessage(request));
 }
 

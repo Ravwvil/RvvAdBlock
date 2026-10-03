@@ -169,3 +169,17 @@ describe('скрипт для рекламы в плеере YouTube', () => {
     expect(mock.state.contentScripts[0]?.matches).toEqual(['*://*.youtube-nocookie.com/*']);
   });
 });
+
+describe('закрытие всплывающих окон', () => {
+  it('переключатель сохраняется в настройках', async () => {
+    const settings = await settingsOf(handle({ type: 'setPopups', enabled: false }));
+    expect(settings.popups).toBe(false);
+    expect(stored().popups).toBe(false);
+    await handle({ type: 'setPopups', enabled: true });
+    expect(stored().popups).toBe(true);
+    await expect(handle({ type: 'setPopups' })).resolves.toEqual({
+      ok: false,
+      error: 'errorBadRequest',
+    });
+  });
+});

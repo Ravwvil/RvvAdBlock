@@ -60,6 +60,7 @@ const ATTRIBUTION_FILE = 'ATTRIBUTION.md';
 const globalToggle = byId<HTMLButtonElement>('global-toggle');
 const youtubeToggle = byId<HTMLButtonElement>('youtube-toggle');
 const scriptletsToggle = byId<HTMLButtonElement>('scriptlets-toggle');
+const popupsToggle = byId<HTMLButtonElement>('popups-toggle');
 const modeInputs = [...document.querySelectorAll<HTMLInputElement>('input[name="mode"]')];
 const protectionStatus = byId('protection-status');
 const form = byId<HTMLFormElement>('allowlist-form');
@@ -187,6 +188,7 @@ function render(): void {
   setSwitch(globalToggle, settings.enabled);
   setSwitch(youtubeToggle, settings.youtubeAds);
   setSwitch(scriptletsToggle, settings.scriptlets);
+  setSwitch(popupsToggle, settings.popups);
   for (const radio of modeInputs) radio.checked = radio.value === settings.mode;
   renderAllowlist();
   // Чекбоксы списков обновляем на месте, чтобы не терять фокус.
@@ -270,6 +272,11 @@ youtubeToggle.addEventListener('click', () => {
 scriptletsToggle.addEventListener('click', () => {
   protectionStatus.textContent = '';
   void apply({ type: 'setScriptlets', enabled: !isSwitchOn(scriptletsToggle) }, protectionStatus);
+});
+
+popupsToggle.addEventListener('click', () => {
+  protectionStatus.textContent = '';
+  void apply({ type: 'setPopups', enabled: !isSwitchOn(popupsToggle) }, protectionStatus);
 });
 
 for (const radio of modeInputs) {

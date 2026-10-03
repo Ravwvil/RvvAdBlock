@@ -2,6 +2,7 @@
 import type { CategoryStats, ListStats } from './compile.ts';
 import type { CosmeticListStats } from './cosmetic-build.ts';
 import type { LimitsResult } from './limits.ts';
+import type { PopupListStats } from './popup.ts';
 import { SKIP_REASONS, type SkipReason } from './reasons.ts';
 import type { RulesetStats } from './ruleset.ts';
 
@@ -19,6 +20,7 @@ export interface ListReport {
   readonly version: string | null;
   readonly stats: ListStats;
   readonly ruleset: RulesetStats;
+  readonly popups?: PopupListStats;
   readonly cosmetic?: CosmeticListStats;
   readonly scriptlets?: ScriptletReport;
 }
@@ -71,6 +73,12 @@ export function formatReport(lists: readonly ListReport[], limits: LimitsResult)
         : []),
       `  ${''.padEnd(18)} слито ${r.mergedFilters} фильтров «||host^» в ${r.mergedRules} правил ` +
         `с requestDomains; избыточных доменов ${r.redundantDomains}, дублей ${r.duplicates}`,
+      ...(list.popups && list.popups.hosts + list.popups.rules + list.popups.exceptions > 0
+        ? [
+            `  ${'Всплывающие окна:'.padEnd(18)} хостов ${list.popups.hosts}, фильтров с условиями ` +
+              `${list.popups.rules}, исключений ${list.popups.exceptions}`,
+          ]
+        : []),
       categoryLine('Косметика:', list.stats.cosmetic),
       ...(list.stats.scriptlet.total > 0
         ? [categoryLine('Скриптлеты:', list.stats.scriptlet)]

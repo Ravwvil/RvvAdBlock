@@ -1,4 +1,5 @@
-// Конвертация всех встроенных списков: rulesets DNR + filters-meta.json + отчёт.
+// Конвертация всех встроенных списков: rulesets DNR, косметика, скриптлеты, таблицы всплывающих
+// окон, filters-meta.json и отчёт.
 // Используется и `npm run build`, и `npm run filters:update` / `filters:convert`.
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -9,6 +10,7 @@ import type { DnrRule } from '../../src/converter/dnr-types.ts';
 import { checkStaticLimits, manifestEnabled } from '../../src/converter/limits.ts';
 import { formatReport, type ListReport } from '../../src/converter/report.ts';
 import type { RegexVerifier } from '../../src/converter/network.ts';
+import { buildPopupList } from '../../src/converter/popup.ts';
 import { skip } from '../../src/converter/reasons.ts';
 import { blockedHosts, buildRuleset } from '../../src/converter/ruleset.ts';
 import { FILTER_LISTS } from '../../src/shared/filter-lists.ts';
@@ -18,6 +20,7 @@ import {
   type FiltersMeta,
 } from '../../src/shared/filters-meta.ts';
 import { COSMETIC_DIR, COSMETIC_META_PATH, shardPath } from '../../src/shared/cosmetic-format.ts';
+import { POPUPS_DIR, popupListPath } from '../../src/shared/popups.ts';
 import type { RulesetResource } from './manifest.ts';
 import { ROOT } from './paths.ts';
 import { readRawList } from './raw-lists.ts';
@@ -147,6 +150,7 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
   const built = compiledLists.map((c) => ({
     ...c,
     ruleset: buildRuleset(c.compiled.network, { modifierExceptions, blockedHosts: blocked }),
+    popups: buildPopupList(c.compiled.popups),
   }));
 
   const cosmetic = buildCosmetic(
@@ -156,7 +160,7 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
       hostExceptions: b.compiled.hostExceptions,
     })),
   );
-  for (const { list, raw, compiled, ruleset } of built) {
+  for (const { list, raw, compiled, ruleset, popups } of built) {
     const cosmeticStats = cosmetic.stats.get(list.id);
     const scriptletStats = scriptlets.stats.get(list.id);
     reports.push({
@@ -165,6 +169,11 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
       version: raw.meta.version,
       stats: compiled.stats,
       ruleset: ruleset.stats,
+      popups: {
+        hosts: popups.hosts.length,
+        rules: popups.rules.length,
+        exceptions: popups.exceptions.length,
+      },
       ...(cosmeticStats ? { cosmetic: cosmeticStats } : {}),
       ...(scriptletStats ? { scriptlets: scriptletStats } : {}),
     });
@@ -228,6 +237,11 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
   const meta: FiltersMeta = { lists: metaLists };
   writeFileSync(join(options.outDir, FILTERS_META_PATH), JSON.stringify(meta, null, 2) + '\n');
   writeCosmetic(options.outDir, cosmetic);
+  // Таблица всплывающих окон — файл на список, даже пустой: service worker читает их по id.
+  mkdirSync(join(options.outDir, POPUPS_DIR), { recursive: true });
+  for (const { list, popups } of built) {
+    writeFileSync(join(options.outDir, popupListPath(list.id)), JSON.stringify(popups));
+  }
   const redirectFiles = usedRedirectFiles(built.map((b) => b.ruleset.rules));
   copyRedirectFiles(options.outDir, redirectFiles);
   return { rulesets, redirectFiles };

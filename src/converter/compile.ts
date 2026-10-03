@@ -8,6 +8,7 @@ import {
   type ModifierException,
   type NetworkConversionOptions,
 } from './network.ts';
+import type { PopupFilter } from './popup.ts';
 import { preprocessLines } from './preprocess.ts';
 import { isSkip, skip, skipKey, type Skip } from './reasons.ts';
 import {
@@ -41,6 +42,8 @@ export interface CompiledList {
   readonly hostExceptions: HostException[];
   /** Исключения модификаторов (@@…$redirect, @@…$removeparam…) — действуют на все списки. */
   readonly modifierExceptions: ModifierException[];
+  /** Фильтры $popup: таблица всплывающих окон (не правила DNR). */
+  readonly popups: PopupFilter[];
   readonly cosmetic: CosmeticFilter[];
   readonly scriptlets: ScriptletFilter[];
   readonly stats: ListStats;
@@ -76,6 +79,7 @@ export function compileList(text: string, options: CompileOptions = {}): Compile
   const network: ConvertedRule[] = [];
   const hostExceptions: HostException[] = [];
   const modifierExceptions: ModifierException[] = [];
+  const popups: PopupFilter[] = [];
   const cosmetic: CosmeticFilter[] = [];
   const scriptlets: ScriptletFilter[] = [];
   const stats: ListStats = {
@@ -140,9 +144,10 @@ export function compileList(text: string, options: CompileOptions = {}): Compile
       network.push(...networkResult.rules);
       hostExceptions.push(...networkResult.hostExceptions);
       modifierExceptions.push(...networkResult.modifierExceptions);
+      popups.push(...networkResult.popups);
     }
   }
-  return { network, hostExceptions, modifierExceptions, cosmetic, scriptlets, stats };
+  return { network, hostExceptions, modifierExceptions, popups, cosmetic, scriptlets, stats };
 }
 
 /** Собирает $badfilter из текста списка в общий индекс (первый проход сборки). */

@@ -15,6 +15,7 @@ import {
   type CosmeticMeta,
   type Shard,
 } from '../shared/cosmetic-format.ts';
+import { httpHostOf } from '../shared/domain.ts';
 import { FILTER_LIST_IDS, type FilterListId } from '../shared/filter-lists.ts';
 import { markerCss, PROCEDURAL_TOKEN_RE, type ProceduralFilter } from '../shared/procedural.ts';
 import type { Settings } from '../shared/settings.ts';
@@ -166,16 +167,6 @@ export function enabledLists(settings: Settings): FilterListId[] {
   return FILTER_LIST_IDS.filter((id) => settings.rulesets[id]);
 }
 
-function hostOf(url: string | undefined): string | null {
-  if (!url) return null;
-  try {
-    const { protocol, hostname } = new URL(url);
-    return protocol === 'http:' || protocol === 'https:' ? hostname.replace(/\.$/, '') : null;
-  } catch {
-    return null;
-  }
-}
-
 const NOTHING: CosmeticResponse = { procedural: [] };
 
 /**
@@ -196,11 +187,11 @@ export async function handleCosmeticRequest(
 
   // Защита включается и выключается для всей вкладки, включая фреймы, — как и правило
   // allowAllRequests: решает сайт вкладки (список включённых сайтов или белый список).
-  const topHost = sender.frameId === 0 ? hostOf(sender.url) : hostOf(sender.tab?.url);
+  const topHost = sender.frameId === 0 ? httpHostOf(sender.url) : httpHostOf(sender.tab?.url);
   if (!isSiteProtected(settings, topHost)) return NOTHING;
 
   // Для about:blank и подобных фреймов берём origin документа.
-  const frameHost = hostOf(sender.url) ?? hostOf(sender.origin);
+  const frameHost = httpHostOf(sender.url) ?? httpHostOf(sender.origin);
   if (!frameHost) return NOTHING;
 
   const scope = scopeFor(prepared, frameHost, topHost, enabledLists(settings));

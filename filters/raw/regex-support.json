@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-10-02T00:30:28.423Z",
+  "checkedAt": "2026-10-03T23:04:07.772Z",
   "browser": "Chromium 153.0.0.0",
   "results": {
     "ci:(?:com|net)\\/[0-9a-f]{12}\\.js$": {
@@ -479,6 +479,10 @@
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
+    "ci:^https:\\/\\/[a-z]{8}\\.(?:cfd|pro|xyz)\\/\\?params=aD[01][a-zA-Z0-9]{43}Z1c2VyPT[a-zA-Z0-9]{40}": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
     "ci:^https:\\/\\/[a-z]{8}\\.xyz\\/main\\.js$": {
       "supported": true
     },
@@ -620,6 +624,15 @@
     "ci:^https?:\\/\\/(?:[A-Za-z0-9-]+\\.)*[A-Za-z0-9-]+\\.ru\\/(?:[A-Za-z0-9_-]{2,12}\\/){0,5}[A-Za-z0-9_-]{2,12}\\?[A-Za-z0-9!;^%_]{50,}[A-Za-z0-9!;^%_]$": {
       "supported": false,
       "reason": "memoryLimitExceeded"
+    },
+    "ci:^https?:\\/\\/(?:ak\\.)?[a-z0-9]{5,15}\\.(?:com|net)\\/1\\/\\d{7}": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/(?:ak\\.)?[a-z0-9]{5,15}\\.(?:com|net)\\/4\\/\\d{7}": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/(?:ak\\.)?[a-z0-9]{5,15}\\.(?:com|net)\\/5\\/\\d{7}": {
+      "supported": true
     },
     "ci:^https?:\\/\\/(?:www\\.|[0-9a-z]{7,10}\\.)?[-0-9a-z]{5,}\\.(?:com|org)\\/\\/?(?:[0-9a-z]{2}\\/){2,3}[0-9a-f]{32}\\.js": {
       "supported": false,
@@ -1318,6 +1331,10 @@
       "supported": true
     },
     "cs:^https?:\\/\\/[-a-z]{6,}\\.(?:com?|info|pro|xyz)\\/[a-d][-.\\/A-Z_a-z][DHWXm][-.\\/A-Z_a-z][59FVZ][-.\\/A-Z_a-z][6swyz][-.\\/A-Z_a-z][-\\/0-9A-Z_a-z][-.\\/A-Z_a-z][-\\/0-9A-Z_a-z]{22,162}(?:$|\\?)": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:^https?:\\/\\/[-a-z]{6,}\\.com\\/b[\\/A-Z_a-z]3[.A-Za-z]V[.\\/A-Z_a-z]0[.\\/A-Z_a-z]P[.A-Za-z]3[-\\/0-9A-Z_a-z]{59}$": {
       "supported": false,
       "reason": "memoryLimitExceeded"
     },

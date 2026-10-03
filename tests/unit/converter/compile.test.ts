@@ -11,7 +11,7 @@ const LIST = `[Adblock Plus 2.0]
 ||ads.example.com^
 ||tracker.example.net^$third-party
 @@||example.com/ok.js
-/banner.gif$popup
+/banner.gif$popunder
 /x$header=via:1.1
 ##.ad
 example.com#@#.ad
@@ -27,7 +27,7 @@ describe('compileList', () => {
     expect(stats.network).toEqual({
       total: 5,
       converted: 3,
-      skipped: { popup: 1, 'unsupported-option:header': 1 },
+      skipped: { popunder: 1, 'unsupported-option:header': 1 },
     });
     expect(stats.cosmetic).toEqual({
       total: 4,
@@ -38,6 +38,22 @@ describe('compileList', () => {
     // «#?#div:-abp-has(.ad)» — обычный CSS :has().
     expect(cosmetic.map((c) => c.selector)).toEqual(['.ad', '.ad', 'div:has(.ad)']);
     expect(hostExceptions).toEqual([]);
+  });
+
+  it('фильтры $popup собираются отдельно от правил DNR', () => {
+    const { network, popups, stats } = compileList(
+      '||ad.example^$popup\n@@||ok.example^$popup\n||both.example^$document,popup\n',
+    );
+    expect(stats.network).toEqual({ total: 3, converted: 3, skipped: {} });
+    expect(popups).toEqual([
+      { exception: false, rule: { h: 'ad.example' } },
+      { exception: true, rule: { h: 'ok.example' } },
+      { exception: false, rule: { h: 'both.example' } },
+    ]);
+    // Правило DNR даёт только часть $document третьего фильтра.
+    expect(network.map((r) => r.rule.condition)).toEqual([
+      { urlFilter: '||both.example^', resourceTypes: ['main_frame'] },
+    ]);
   });
 
   it('принимает CRLF', () => {
@@ -54,7 +70,7 @@ describe('formatReport', () => {
       checkStaticLimits([{ id: 'test', rules: ruleset.rules }]),
     );
     expect(report).toContain('Test (test), версия 1');
-    expect(report).toMatch(/popup\s+1\s+\$popup/);
+    expect(report).toMatch(/popunder\s+1\s+\$popunder/);
     expect(report).toMatch(/unsupported-option:header\s+1/);
     expect(report).toMatch(/GUARANTEED_MINIMUM_STATIC_RULES\s+3 \/ 30000/);
   });

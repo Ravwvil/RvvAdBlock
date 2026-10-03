@@ -86,6 +86,55 @@ function embedPage(o: (host: string) => string): string {
 </body></html>`;
 }
 
+/**
+ * Страница, которая открывает новые вкладки и окна всеми способами (фильтры $popup — в фикстурах
+ * ublock.txt и easylist.txt). Кнопка — потому что без нажатия Chrome сам блокирует window.open.
+ */
+function popupsPage(o: (host: string) => string): string {
+  const ad = `${o('popad.localhost')}/landing.html`;
+  const plain = `${o('plain.localhost')}/landing.html`;
+  const buttons: Record<string, string> = {
+    'open-ad': `window.open('${ad}')`,
+    'open-plain': `window.open('${plain}')`,
+    'open-window': `window.open('${ad}', '_blank', 'width=300,height=200')`,
+    'open-noopener': `window.open('${ad}', '_blank', 'noopener')`,
+    'open-blank': `const w = window.open('about:blank'); setTimeout(() => { w.location = '${ad}'; }, 200)`,
+    'open-redirect': `window.open('${o('popad.localhost')}/redirect?to=' + encodeURIComponent('${plain}'))`,
+    'open-excepted': `window.open('${o('popad.localhost')}/allowed.html')`,
+    'open-3p': `window.open('${o('pop3p.localhost')}/landing.html')`,
+    'open-domain': `window.open('${o('plain.localhost')}/landing-ad.html')`,
+  };
+  return `<!doctype html>
+<html><head><meta charset="utf-8"><title>popups</title></head><body>
+${Object.keys(buttons)
+  .map((id) => `<button id="${id}">${id}</button>`)
+  .join('\n')}
+<a id="link-ad" href="${ad}" target="_blank">ad link</a>
+<iframe id="popframe" src="${o('popframe.localhost')}/popframe.html"></iframe>
+<script>
+${Object.entries(buttons)
+  .map(([id, code]) => `document.getElementById('${id}').onclick = () => { ${code}; };`)
+  .join('\n')}
+</script>
+</body></html>`;
+}
+
+/** Фрейм чужого сайта (как встроенный плеер), из которого открывается окно. */
+function popupFramePage(o: (host: string) => string): string {
+  return `<!doctype html>
+<html><head><meta charset="utf-8"></head><body>
+<button id="frame-open">frame-open</button>
+<script>
+document.getElementById('frame-open').onclick = () => {
+  window.open('${o('plain.localhost')}/landing.html');
+};
+</script>
+</body></html>`;
+}
+
+const LANDING_PAGE = `<!doctype html>
+<html><head><meta charset="utf-8"><title>landing</title></head><body><p id="landing">landing</p></body></html>`;
+
 /** Ответ плеера с рекламными полями, как у /youtubei/v1/player. */
 const PLAYER_RESPONSE = {
   videoDetails: { videoId: 'test-video' },
@@ -389,6 +438,26 @@ export async function startServer(): Promise<TestServer> {
     } else if (path === '/embed.html') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(embedPage(origin));
+    } else if (path === '/popups.html') {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end(popupsPage(origin));
+    } else if (path === '/popframe.html') {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end(popupFramePage(origin));
+    } else if (
+      path === '/landing.html' ||
+      path === '/landing-ad.html' ||
+      path === '/allowed.html'
+    ) {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end(LANDING_PAGE);
+    } else if (path === '/redirect') {
+      // Рекламная сеть: адрес сразу ведёт на сайт рекламодателя. Пауза — как сетевая задержка.
+      setTimeout(() => {
+        res.statusCode = 302;
+        res.setHeader('location', url.searchParams.get('to') ?? '/landing.html');
+        res.end();
+      }, 100);
     } else if (path === '/csp.html') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(CSP_PAGE);

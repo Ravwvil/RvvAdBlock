@@ -24,7 +24,9 @@ export type UiRequest =
   /** Включить или выключить скрипт для рекламы в плеере YouTube. */
   | { readonly type: 'setYoutubeAds'; readonly enabled: boolean }
   /** Включить или выключить скриптлеты из встроенных списков. */
-  | { readonly type: 'setScriptlets'; readonly enabled: boolean };
+  | { readonly type: 'setScriptlets'; readonly enabled: boolean }
+  /** Включить или выключить закрытие всплывающих окон с рекламой. */
+  | { readonly type: 'setPopups'; readonly enabled: boolean };
 
 /**
  * Запрос от content script: применить косметику к документу-отправителю. token — имя

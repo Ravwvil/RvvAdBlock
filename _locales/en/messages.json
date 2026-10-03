@@ -51,6 +51,10 @@
   "optionsScriptletsHelp": {
     "message": "Runs scriptlets from the built-in filter lists — uBlock Origin code bundled in the extension. They remove ads in video players and on sites where ads can't be blocked by address, popups and anti-adblock walls. Not applied on allowlisted sites or on YouTube (it has its own script)."
   },
+  "optionsPopupsToggle": { "message": "Close ad popups" },
+  "optionsPopupsHelp": {
+    "message": "Closes a tab or window opened by the site itself when its address matches the popup filters of the built-in lists. Tabs you open yourself — from the address bar, bookmarks or a link you clicked — are never closed. Only works on sites where protection is on."
+  },
 
   "allowlistTitle": { "message": "Allowlist" },
   "allowlistHelp": {

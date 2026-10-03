@@ -25,6 +25,8 @@ export interface Settings {
   readonly youtubeAds: boolean;
   /** Выполнять скриптлеты из встроенных списков (код uBO, src/scriptlets/). */
   readonly scriptlets: boolean;
+  /** Закрывать вкладки, открытые страницей, по фильтрам $popup встроенных списков. */
+  readonly popups: boolean;
 }
 
 export function defaultSettings(): Settings {
@@ -40,6 +42,7 @@ export function defaultSettings(): Settings {
     >,
     youtubeAds: true,
     scriptlets: true,
+    popups: true,
   };
 }
 
@@ -88,6 +91,7 @@ export function normalizeSettings(raw: unknown): Settings {
   // Поле появилось позже: в старых настройках его нет — значит, действует значение по умолчанию.
   const youtubeAds = typeof raw.youtubeAds === 'boolean' ? raw.youtubeAds : defaults.youtubeAds;
   const scriptlets = typeof raw.scriptlets === 'boolean' ? raw.scriptlets : defaults.scriptlets;
+  const popups = typeof raw.popups === 'boolean' ? raw.popups : defaults.popups;
 
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
@@ -98,5 +102,6 @@ export function normalizeSettings(raw: unknown): Settings {
     rulesets,
     youtubeAds,
     scriptlets,
+    popups,
   };
 }

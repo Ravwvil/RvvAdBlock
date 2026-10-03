@@ -39,6 +39,7 @@ function isUiRequest(message: unknown): message is UiRequest {
     case 'setEnabled':
     case 'setYoutubeAds':
     case 'setScriptlets':
+    case 'setPopups':
       return typeof m.enabled === 'boolean';
     case 'allowSite':
     case 'disallowSite':
@@ -107,6 +108,8 @@ function applyRequest(settings: Settings, request: UiRequest): Settings {
       return { ...settings, youtubeAds: request.enabled };
     case 'setScriptlets':
       return { ...settings, scriptlets: request.enabled };
+    case 'setPopups':
+      return { ...settings, popups: request.enabled };
   }
 }
 

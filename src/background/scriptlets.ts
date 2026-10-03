@@ -23,6 +23,7 @@ import {
   type ScriptletsMeta,
   type ScriptletWorld,
 } from '../shared/scriptlets.ts';
+import { httpHostOf } from '../shared/domain.ts';
 import type { Settings } from '../shared/settings.ts';
 import { isSiteProtected } from '../shared/site-scope.ts';
 import { loadSettings } from './settings-store.ts';
@@ -93,16 +94,6 @@ export async function reconcileScriptlets(settings: Settings): Promise<void> {
   if (toUpdate.length > 0) await chrome.scripting.updateContentScripts(toUpdate);
 }
 
-function hostOf(url: string | undefined): string | null {
-  if (!url) return null;
-  try {
-    const { protocol, hostname } = new URL(url);
-    return protocol === 'http:' || protocol === 'https:' ? hostname.replace(/\.$/, '') : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Последовательное выполнение изменений регистраций (та же очередь, что у настроек). */
 export type Schedule = (task: () => Promise<void>) => Promise<void>;
 
@@ -118,9 +109,9 @@ export async function handleDynamicScriptlets(
   const documentId = sender.documentId;
   if (tabId === undefined || tabId < 0 || !documentId) return;
   // Для about:blank и подобных фреймов берём origin документа.
-  const own = hostOf(sender.url) ?? hostOf(sender.origin);
+  const own = httpHostOf(sender.url) ?? httpHostOf(sender.origin);
   if (!own) return;
-  const top = sender.frameId === 0 ? own : hostOf(sender.tab?.url);
+  const top = sender.frameId === 0 ? own : httpHostOf(sender.tab?.url);
 
   const [settings, meta, learned] = await Promise.all([
     loadSettings(),

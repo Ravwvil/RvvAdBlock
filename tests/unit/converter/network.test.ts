@@ -122,6 +122,7 @@ describe('исключения @@', () => {
       rules: [],
       hostExceptions: [{ kind: 'generichide', domains: ['example.com'] }],
       modifierExceptions: [],
+      popups: [],
     });
     expect(convert('@@||example.com^$elemhide').hostExceptions).toEqual([
       { kind: 'elemhide', domains: ['example.com'] },
@@ -136,6 +137,7 @@ describe('исключения @@', () => {
       rules: [],
       hostExceptions: [{ kind: 'generichide', domains: ['upvid.*'] }],
       modifierExceptions: [],
+      popups: [],
     });
     expect(convert('@@||www.google.*^$elemhide').hostExceptions).toEqual([
       { kind: 'elemhide', domains: ['www.google.*'] },
@@ -296,8 +298,12 @@ describe('регулярные выражения', () => {
 
 describe('пропуск неподдерживаемого', () => {
   it.each([
-    ['||a.com^$popup', 'popup'],
-    ['*$popunder,domain=a.com', 'popup'],
+    ['*$popunder,domain=a.com', 'popunder'],
+    ['||a.com^$popunder,3p', 'popunder'],
+    ['|javascript:*setTimeout$popup', 'popup-scheme'],
+    ['|about:$popup,domain=a.com', 'popup-scheme'],
+    ['$popup', 'too-broad'],
+    ['*$popup,third-party', 'too-broad'],
     ['||a.com^$badfilter', 'badfilter'],
     ['||a.com^$header=via:1.1', 'unsupported-option'],
     ['||a.com^$urlskip=?url', 'unsupported-option'],

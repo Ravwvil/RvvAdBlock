@@ -10,5 +10,7 @@
 ##.excepted-ad
 site.localhost#@#.excepted-ad
 site.localhost##.site-only-ad
+! Исключение для всплывающих окон действует на фильтры всех списков.
+@@||popad.localhost^*/allowed.html$popup
 ! trusted-скриптлет в недоверенном списке не выполняется.
 scriptlets.localhost##+js(trusted-set, trustedFlag, {"value": "yes"})

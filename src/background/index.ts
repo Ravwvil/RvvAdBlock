@@ -3,6 +3,7 @@
 // мог «разбудить» остановленный service worker по событию. Состояние в памяти не хранится.
 import type { CosmeticRequest } from '../shared/messages.ts';
 import { handleCosmeticRequest } from './cosmetic.ts';
+import { handleTabCreated } from './popups.ts';
 import { createSerialQueue } from './queue.ts';
 import { reconcile } from './reconcile.ts';
 import { handleUiRequest } from './rpc.ts';
@@ -24,6 +25,13 @@ function syncState(reason: string): void {
 // поэтому восстанавливаем его из настроек.
 chrome.runtime.onInstalled.addListener(({ reason }) => syncState(`onInstalled:${reason}`));
 chrome.runtime.onStartup.addListener(() => syncState('onStartup'));
+
+// Вкладка, открытая страницей, может оказаться всплывающим окном с рекламой.
+chrome.tabs.onCreated.addListener((tab) => {
+  handleTabCreated(tab).catch((error: unknown) =>
+    console.error('Ошибка проверки всплывающего окна:', error),
+  );
+});
 
 function isCosmeticRequest(message: unknown): message is CosmeticRequest {
   if (typeof message !== 'object' || message === null) return false;

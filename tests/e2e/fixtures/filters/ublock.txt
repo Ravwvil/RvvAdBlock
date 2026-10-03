@@ -42,6 +42,12 @@ off.scriptlets.localhost#@#+js()
 ! Скриптлеты с entity и «host>>»: первый визит — через service worker, дальше — регистрация.
 scriptlets.*##+js(set, entityFlag, true)
 frameparent.localhost>>##+js(set, frameFlag, true)
+! Всплывающие окна: вкладка, открытая страницей на такой адрес, закрывается.
+||popad.localhost^$popup
+||pop3p.localhost^$popup,third-party
+/landing-ad.html$popup,domain=popsite.localhost
+! Окно из фрейма чужого сайта: $domain= сверяется с фреймом, в котором нажал пользователь.
+*$popup,third-party,domain=popframe.*
 ! Процедурная косметика и стили.
 procedural.localhost##.card:has-text(Реклама)
 procedural.localhost##.label:has-text(Спонсор):upward(2)

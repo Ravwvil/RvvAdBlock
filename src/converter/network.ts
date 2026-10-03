@@ -2,7 +2,8 @@
 // Поддерживаемое подмножество: ||, |, ^, *, @@, /regex/, $third-party/$~third-party, $domain=,
 // типы ресурсов (в т. ч. с ~), $important, $match-case, $document, $elemhide, $generichide,
 // $redirect/$redirect-rule (заглушки uBO), $removeparam, $csp, $permissions, $cookie,
-// $denyallow, $to, $method, $all, $strict3p.
+// $denyallow, $to, $method, $all, $strict3p. $popup даёт не правило DNR, а запись таблицы
+// всплывающих окон (src/converter/popup.ts).
 import { isIPv4, isValidHostname, toAsciiHostname } from '../shared/domain.ts';
 import {
   ALL_RESOURCE_TYPES,
@@ -15,7 +16,8 @@ import {
   type RequestMethod,
   type ResourceType,
 } from './dnr-types.ts';
-import { skip, type Skip } from './reasons.ts';
+import { popupFilter, type DomainList, type PopupFilter } from './popup.ts';
+import { isSkip, skip, type Skip } from './reasons.ts';
 
 export type HostExceptionKind = 'elemhide' | 'generichide';
 
@@ -77,6 +79,8 @@ export interface NetworkConversion {
   readonly rules: readonly ConvertedRule[];
   readonly hostExceptions: readonly HostException[];
   readonly modifierExceptions: readonly ModifierException[];
+  /** Записи таблицы всплывающих окон ($popup, $all). */
+  readonly popups: readonly PopupFilter[];
 }
 
 /**
@@ -181,6 +185,8 @@ interface ParsedOptions {
   types: Set<ResourceType>;
   notTypes: Set<ResourceType>;
   all: boolean;
+  popup: boolean;
+  popunder: boolean;
   document: boolean;
   elemhide: boolean;
   generichide: boolean;
@@ -191,6 +197,11 @@ interface ParsedOptions {
   excludeDomains: string[];
   requestInclude: string[];
   requestExclude: string[];
+  /** $domain= и $to= как в фильтре, вместе с entity («site.*»): для таблицы всплывающих окон. */
+  from: DomainList;
+  to: DomainList;
+  /** Почему из фильтра не получится правило DNR (entity в доменах); null — препятствий нет. */
+  dnrProblem: Skip | null;
   methods: Set<RequestMethod>;
   notMethods: Set<RequestMethod>;
   redirect: RedirectOption | null;
@@ -211,33 +222,48 @@ function splitList(value: string): string[] {
     .filter((item) => item !== '');
 }
 
-/**
- * Список доменов модификатора. Entity («site.*») DNR не выражает. Если в списке «где действует»
- * есть и обычные домены, entity отбрасываются: правило сужается до обычных доменов, а не
- * пропадает целиком. Исключаемую entity («~site.*») и список из одних entity отбросить нельзя —
- * правило стало бы шире, чем задумано.
- */
-function parseDomainList(
-  value: string,
-  dropEntities = true,
-): { include: string[]; exclude: string[] } | Skip {
+interface ParsedDomains {
+  /** Обычные домены. */
+  readonly include: string[];
+  readonly exclude: string[];
+  /** Entity («site.*» — сайт на любом домене верхнего уровня). */
+  readonly includeEntities: string[];
+  readonly excludeEntities: string[];
+}
+
+/** Список доменов модификатора: обычные домены и entity — отдельно. */
+function parseDomainList(value: string): ParsedDomains | Skip {
   const include = new Set<string>();
   const exclude = new Set<string>();
-  let dropped = 0;
+  const includeEntities = new Set<string>();
+  const excludeEntities = new Set<string>();
   for (const item of splitList(value)) {
     const negated = item.startsWith('~');
     const name = negated ? item.slice(1) : item;
-    if (name.endsWith('.*')) {
-      if (negated || !dropEntities) return skip('entity-domain');
-      dropped++;
-      continue;
-    }
-    const ascii = toAsciiHostname(name, { allowSingleLabel: true });
+    const entity = name.endsWith('.*');
+    const ascii = toAsciiHostname(entity ? name.slice(0, -2) : name, { allowSingleLabel: true });
     if (!ascii) return skip('invalid-domain');
-    (negated ? exclude : include).add(ascii);
+    if (entity) (negated ? excludeEntities : includeEntities).add(`${ascii}.*`);
+    else (negated ? exclude : include).add(ascii);
   }
-  if (dropped > 0 && include.size === 0) return skip('entity-domain');
-  return { include: [...include].sort(), exclude: [...exclude].sort() };
+  const sorted = (set: Set<string>): string[] => [...set].sort();
+  return {
+    include: sorted(include),
+    exclude: sorted(exclude),
+    includeEntities: sorted(includeEntities),
+    excludeEntities: sorted(excludeEntities),
+  };
+}
+
+/**
+ * Entity DNR не выражает. Если в списке «где действует» есть и обычные домены, entity
+ * отбрасываются: правило сужается до обычных доменов, а не пропадает целиком. Исключаемую entity
+ * («~site.*») и список из одних entity отбросить нельзя — правило стало бы шире, чем задумано.
+ */
+function entityProblem(domains: ParsedDomains, dropEntities = true): Skip | null {
+  if (domains.excludeEntities.length > 0) return skip('entity-domain');
+  if (domains.includeEntities.length === 0) return null;
+  return dropEntities && domains.include.length > 0 ? null : skip('entity-domain');
 }
 
 function parseMethods(value: string, options: ParsedOptions): Skip | null {
@@ -278,6 +304,8 @@ function parseOptions(text: string): ParsedOptions | Skip {
     types: new Set(),
     notTypes: new Set(),
     all: false,
+    popup: false,
+    popunder: false,
     document: false,
     elemhide: false,
     generichide: false,
@@ -288,6 +316,9 @@ function parseOptions(text: string): ParsedOptions | Skip {
     excludeDomains: [],
     requestInclude: [],
     requestExclude: [],
+    from: { include: [], exclude: [] },
+    to: { include: [], exclude: [] },
+    dnrProblem: null,
     methods: new Set(),
     notMethods: new Set(),
     redirect: null,
@@ -339,25 +370,42 @@ function parseOptions(text: string): ParsedOptions | Skip {
         if (!value) return skip('invalid-domain');
         const domains = parseDomainList(value);
         if ('skip' in domains) return domains;
+        options.dnrProblem ??= entityProblem(domains);
         options.includeDomains = domains.include;
         options.excludeDomains = domains.exclude;
+        options.from = {
+          include: [...domains.include, ...domains.includeEntities],
+          exclude: [...domains.exclude, ...domains.excludeEntities],
+        };
         break;
       }
       case 'to': {
         if (!value) return skip('invalid-domain');
         const domains = parseDomainList(value);
         if ('skip' in domains) return domains;
+        options.dnrProblem ??= entityProblem(domains);
         options.requestInclude = domains.include;
         options.requestExclude = [...new Set([...options.requestExclude, ...domains.exclude])];
+        options.to = {
+          include: [...domains.include, ...domains.includeEntities],
+          exclude: [...options.to.exclude, ...domains.exclude, ...domains.excludeEntities],
+        };
         break;
       }
       case 'denyallow': {
         if (!value) return skip('invalid-domain');
-        // Здесь домены — исключения из правила: без entity оно блокировало бы больше.
-        const domains = parseDomainList(value, false);
+        const domains = parseDomainList(value);
         if ('skip' in domains) return domains;
-        if (domains.exclude.length > 0) return skip('invalid-domain');
+        if (domains.exclude.length + domains.excludeEntities.length > 0) {
+          return skip('invalid-domain');
+        }
+        // Здесь домены — исключения из правила: без entity оно блокировало бы больше.
+        options.dnrProblem ??= entityProblem(domains, false);
         options.requestExclude = [...new Set([...options.requestExclude, ...domains.include])];
+        options.to = {
+          include: options.to.include,
+          exclude: [...options.to.exclude, ...domains.include, ...domains.includeEntities],
+        };
         break;
       }
       case 'method': {
@@ -414,8 +462,11 @@ function parseOptions(text: string): ParsedOptions | Skip {
         options.cookie = value ?? NO_VALUE;
         break;
       case 'popup':
+        if (!negated) options.popup = true;
+        break;
       case 'popunder':
-        return skip('popup');
+        if (!negated) options.popunder = true;
+        break;
       case 'badfilter':
         return skip('badfilter');
       default:
@@ -527,7 +578,24 @@ interface FilterContext {
   readonly withTypes: (condition: DnrCondition) => DnrCondition;
 }
 
-const empty = (): NetworkConversion => ({ rules: [], hostExceptions: [], modifierExceptions: [] });
+const empty = (): NetworkConversion => ({
+  rules: [],
+  hostExceptions: [],
+  modifierExceptions: [],
+  popups: [],
+});
+
+/** В фильтре названы типы запросов, к которым он относится (а не только $popup / $popunder). */
+function hasRequestTypes(options: ParsedOptions): boolean {
+  return (
+    options.types.size > 0 ||
+    options.notTypes.size > 0 ||
+    options.all ||
+    options.document ||
+    options.elemhide ||
+    options.generichide
+  );
+}
 
 /** Какой модификатор задан в фильтре (первый по старшинству). */
 function modifierOf(options: ParsedOptions): ModifierKind | null {
@@ -772,26 +840,70 @@ export function convertNetworkFilter(
   const parsed = optionsMatch?.[1] ? parseOptions(optionsMatch[1]) : parseOptions('');
   if ('skip' in parsed) return parsed;
   const options = parsed;
+  const modifier = modifierOf(options);
 
-  // Условие по URL.
+  // Фильтр только про всплывающие окна: правил DNR из него не получается. Закрывать исходную
+  // вкладку ($popunder) расширение не умеет.
+  const popupOnly =
+    (options.popup || options.popunder) && modifier === null && !hasRequestTypes(options);
+  if (popupOnly && !options.popup) return skip('popunder');
+
+  // Шаблон адреса: регулярное выражение или urlFilter.
   const isRegex = pattern.length > 2 && pattern.startsWith('/') && pattern.endsWith('/');
-  let urlCondition: DnrCondition;
+  const regexBody = isRegex ? pattern.slice(1, -1) : null;
   let urlFilter: string | null = null;
-  if (isRegex) {
-    const body = pattern.slice(1, -1);
-    const regex = convertRegex(body);
-    if ('skip' in regex) return regex;
-    const problem = conversionOptions.verifyRegex?.(body, options.matchCase) ?? null;
-    if (problem) return problem;
-    urlCondition = regex;
-  } else {
+  if (regexBody === null) {
     const converted = convertUrlPattern(pattern);
     if ('skip' in converted) return converted;
     urlFilter = converted.urlFilter;
+  }
+
+  // $all в uBO — это все типы запросов и всплывающие окна.
+  let popups: PopupFilter[] = [];
+  if ((options.popup || options.all) && modifier === null) {
+    const popup = popupFilter({
+      exception,
+      urlFilter,
+      regex: regexBody,
+      matchCase: options.matchCase,
+      domainType: options.domainType,
+      from: options.from,
+      to: options.to,
+    });
+    if (!isSkip(popup)) popups = [popup];
+    else if (popupOnly) return popup;
+  }
+  if (popupOnly) return { ...empty(), popups };
+
+  // Остальные типы запросов — правилами DNR. Если правило не получилось (например, regex не
+  // годится для RE2), от фильтра остаётся запись таблицы всплывающих окон.
+  const dnr = convertToDnr(exception, options, regexBody, urlFilter, conversionOptions);
+  if (isSkip(dnr)) return popups.length > 0 ? { ...empty(), popups } : dnr;
+  return popups.length > 0 ? { ...dnr, popups } : dnr;
+}
+
+function convertToDnr(
+  exception: boolean,
+  options: ParsedOptions,
+  regexBody: string | null,
+  urlFilter: string | null,
+  conversionOptions: NetworkConversionOptions,
+): NetworkConversion | Skip {
+  if (options.dnrProblem) return options.dnrProblem;
+
+  // Условие по URL.
+  let urlCondition: DnrCondition;
+  if (regexBody !== null) {
+    const regex = convertRegex(regexBody);
+    if ('skip' in regex) return regex;
+    const problem = conversionOptions.verifyRegex?.(regexBody, options.matchCase) ?? null;
+    if (problem) return problem;
+    urlCondition = regex;
+  } else {
     urlCondition = urlFilter === null ? {} : { urlFilter };
   }
 
-  const hasUrl = isRegex || urlFilter !== null;
+  const hasUrl = regexBody !== null || urlFilter !== null;
   const modifier = modifierOf(options);
 
   const base: DnrCondition = { ...urlCondition };
@@ -927,5 +1039,5 @@ export function convertNetworkFilter(
       mergeHost,
     });
   }
-  return { rules, hostExceptions, modifierExceptions: [] };
+  return { rules, hostExceptions, modifierExceptions: [], popups: [] };
 }

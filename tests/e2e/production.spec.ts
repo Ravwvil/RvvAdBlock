@@ -197,6 +197,40 @@ test.describe('продакшен-сборка', () => {
     expect([...declared].sort()).toEqual([...targets].sort());
   });
 
+  test('таблицы всплывающих окон: есть у каждого списка, выражения компилируются', async () => {
+    if (!ext) throw new Error('Расширение не запущено');
+    const result = await ext.evaluate(
+      async (ids) => {
+        let hosts = 0;
+        let rules = 0;
+        const broken: string[] = [];
+        for (const id of ids) {
+          const response = await fetch(chrome.runtime.getURL(`popups/${id}.json`));
+          const list = (await response.json()) as {
+            hosts: string[];
+            rules: { re?: string; cs?: true }[];
+            exceptions: { re?: string; cs?: true }[];
+          };
+          hosts += list.hosts.length;
+          for (const rule of [...list.rules, ...list.exceptions]) {
+            rules++;
+            if (rule.re === undefined) continue;
+            try {
+              new RegExp(rule.re, rule.cs ? '' : 'i');
+            } catch {
+              broken.push(`${id}: ${rule.re}`);
+            }
+          }
+        }
+        return { hosts, rules, broken };
+      },
+      FILTER_LISTS.map((list) => list.id),
+    );
+    expect(result.broken).toEqual([]);
+    expect(result.hosts).toBeGreaterThan(5000);
+    expect(result.rules).toBeGreaterThan(800);
+  });
+
   test('все CSS-селекторы корректны в Chromium', async () => {
     const meta = readJson<CosmeticMeta>(join(DIST_PROD, 'cosmetic', 'meta.json'));
     const selectors = new Set<string>();

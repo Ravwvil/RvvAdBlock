@@ -19,6 +19,7 @@ describe('defaultSettings', () => {
       rulesets: allLists(true),
       youtubeAds: true,
       scriptlets: true,
+      popups: true,
     });
   });
 });
@@ -42,6 +43,7 @@ describe('normalizeSettings', () => {
         rulesets,
         youtubeAds: false,
         scriptlets: false,
+        popups: false,
       }),
     ).toEqual({
       schemaVersion: 1,
@@ -52,6 +54,7 @@ describe('normalizeSettings', () => {
       rulesets,
       youtubeAds: false,
       scriptlets: false,
+      popups: false,
     });
   });
 
@@ -74,6 +77,7 @@ describe('normalizeSettings', () => {
     expect(settings.rulesets).toEqual({ ...allLists(true), easyprivacy: false });
     expect(settings.youtubeAds).toBe(true);
     expect(settings.scriptlets).toBe(true);
+    expect(settings.popups).toBe(true);
   });
 
   it('нормализует белый список: регистр, www., IDN, повторы, мусор', () => {
@@ -91,6 +95,7 @@ describe('normalizeSettings', () => {
         rulesets: { easylist: 'no', unknown: false },
         youtubeAds: 'no',
         scriptlets: 1,
+        popups: 'off',
       }),
     ).toEqual(defaultSettings());
   });

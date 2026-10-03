@@ -2,7 +2,8 @@
 
 export const SKIP_REASONS = {
   // Сетевые фильтры
-  popup: '$popup / $popunder: блокировка всплывающих окон невозможна в DNR',
+  popunder: '$popunder: закрывать вкладку, из которой открыто окно, расширение не умеет',
+  'popup-scheme': '$popup для адресов не http(s) (javascript:, data:, about:) — их не видно',
   'unsupported-option': 'модификатор не поддерживается DNR или вне рамок проекта',
   'unknown-option': 'неизвестный модификатор',
   badfilter: '$badfilter: отменяет другой фильтр (применяется при сборке)',
@@ -66,7 +67,7 @@ export function isSkip(value: unknown): value is Skip {
   return typeof value === 'object' && value !== null && 'skip' in value;
 }
 
-/** Ключ для статистики: «unsupported-option:csp» или просто «popup». */
+/** Ключ для статистики: «unsupported-option:csp» или просто «popunder». */
 export function skipKey(s: Skip): string {
   return s.detail ? `${s.skip}:${s.detail}` : s.skip;
 }

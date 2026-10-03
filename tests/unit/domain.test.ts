@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   hostnameChain,
+  httpHostOf,
   isIPv4,
   isSameOrSubdomain,
   isValidHostname,
+  siteOf,
   toAsciiHostname,
 } from '../../src/shared/domain.ts';
 
@@ -72,5 +74,39 @@ describe('isSameOrSubdomain', () => {
     expect(isSameOrSubdomain('example.com', 'example.com')).toBe(true);
     expect(isSameOrSubdomain('www.example.com', 'example.com')).toBe(true);
     expect(isSameOrSubdomain('notexample.com', 'example.com')).toBe(false);
+  });
+});
+
+describe('httpHostOf', () => {
+  it('хост адреса http(s); прочие адреса и мусор — null', () => {
+    expect(httpHostOf('https://Sub.Example.com:8443/a?b#c')).toBe('sub.example.com');
+    expect(httpHostOf('http://example.com./')).toBe('example.com');
+    expect(httpHostOf('about:blank')).toBeNull();
+    expect(httpHostOf('chrome://newtab/')).toBeNull();
+    expect(httpHostOf('null')).toBeNull();
+    expect(httpHostOf('')).toBeNull();
+    expect(httpHostOf(undefined)).toBeNull();
+  });
+});
+
+describe('siteOf', () => {
+  it.each([
+    ['example.com', 'example.com'],
+    ['www.example.com', 'example.com'],
+    ['a.b.example.com', 'example.com'],
+    ['localhost', 'localhost'],
+    // Национальные зоны с общим вторым уровнем.
+    ['shop.co.uk', 'shop.co.uk'],
+    ['www.shop.co.uk', 'shop.co.uk'],
+    ['news.site.com.tr', 'site.com.tr'],
+    ['co.uk', 'co.uk'],
+    // Обычный сайт в национальной зоне и зона из двух букв как имя сайта.
+    ['music.yandex.ru', 'yandex.ru'],
+    ['www.google.co', 'google.co'],
+    // Длинная зона с тем же вторым уровнем — уже не «общий второй уровень».
+    ['a.com.shop', 'com.shop'],
+    ['192.168.0.1', '192.168.0.1'],
+  ])('%s → %s', (host, site) => {
+    expect(siteOf(host)).toBe(site);
   });
 });
