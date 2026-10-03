@@ -10,7 +10,7 @@
   "popupUnsupported": { "message": "На этой странице расширение не работает" },
   "popupStatusOn": { "message": "Защита включена на этом сайте" },
   "popupStatusSiteOff": { "message": "Защита выключена на этом сайте" },
-  "popupStatusGlobalOff": { "message": "Защита выключена везде" },
+  "popupStatusGlobalOff": { "message": "Расширение выключено" },
   "popupBlocked": { "message": "Заблокировано на странице" },
   "popupBlockedUnknown": { "message": "Число недоступно для этой страницы" },
   "popupSiteToggle": { "message": "Защита на этом сайте" },
@@ -18,7 +18,11 @@
     "message": "Сайт в белом списке по записи «$ENTRY$».",
     "placeholders": { "entry": { "content": "$1", "example": "example.com" } }
   },
-  "popupGlobalToggle": { "message": "Защита везде" },
+  "popupEnabledBy": {
+    "message": "Сайт включён по записи «$ENTRY$».",
+    "placeholders": { "entry": { "content": "$1", "example": "example.com" } }
+  },
+  "popupGlobalToggle": { "message": "Расширение включено" },
   "popupReloadHint": { "message": "Перезагрузите страницу, чтобы изменения вступили в силу." },
   "popupReload": { "message": "Перезагрузить" },
 
@@ -28,9 +32,18 @@
   },
   "optionsNav": { "message": "Разделы" },
   "optionsProtection": { "message": "Защита" },
-  "optionsGlobalToggle": { "message": "Блокировать рекламу и трекеры" },
+  "optionsGlobalToggle": { "message": "Расширение включено" },
   "optionsGlobalHelp": {
     "message": "Если выключить, расширение ничего не блокирует и не скрывает ни на одном сайте."
+  },
+  "optionsModeTitle": { "message": "Где работает защита" },
+  "optionsModeSelected": { "message": "Только на выбранных сайтах" },
+  "optionsModeSelectedHelp": {
+    "message": "На остальных сайтах расширение ничего не блокирует, не скрывает и не замедляет их. Сайт включается переключателем в окне расширения или в списке ниже."
+  },
+  "optionsModeAll": { "message": "На всех сайтах, кроме белого списка" },
+  "optionsModeAllHelp": {
+    "message": "Блокирует везде. Из-за скриптов из списков каждая новая вкладка и каждый фрейм открываются примерно на 10–15 мс дольше."
   },
   "optionsYoutubeToggle": { "message": "Убирать рекламу из видео YouTube" },
   "optionsYoutubeHelp": {
@@ -65,6 +78,27 @@
   },
   "allowlistDuplicate": {
     "message": "$HOST$ уже в белом списке.",
+    "placeholders": { "host": { "content": "$1", "example": "example.com" } }
+  },
+  "sitesTitle": { "message": "Сайты с защитой" },
+  "sitesHelp": {
+    "message": "Расширение работает только на этих сайтах. Запись действует и на все поддомены."
+  },
+  "sitesEmpty": { "message": "Список пуст: защита пока нигде не работает." },
+  "sitesRemoveLabel": {
+    "message": "Удалить $HOST$ из списка сайтов",
+    "placeholders": { "host": { "content": "$1", "example": "example.com" } }
+  },
+  "sitesAdded": {
+    "message": "Защита включена на $HOST$.",
+    "placeholders": { "host": { "content": "$1", "example": "example.com" } }
+  },
+  "sitesRemoved": {
+    "message": "Защита выключена на $HOST$.",
+    "placeholders": { "host": { "content": "$1", "example": "example.com" } }
+  },
+  "sitesDuplicate": {
+    "message": "$HOST$ уже в списке.",
     "placeholders": { "host": { "content": "$1", "example": "example.com" } }
   },
   "allowlistErrorEmpty": { "message": "Введите домен, например example.com." },

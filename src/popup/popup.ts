@@ -1,5 +1,5 @@
 // Popup: текущий сайт, статус защиты, переключатели, число заблокированного на странице.
-import { findAllowlistEntry } from '../shared/allowlist.ts';
+import { findAllowlistEntry, isSiteProtected } from '../shared/allowlist.ts';
 import type { UiRequest } from '../shared/messages.ts';
 import { toUnicodeHostname } from '../shared/punycode.ts';
 import { canonicalAllowlistHost, type Settings } from '../shared/settings.ts';
@@ -51,7 +51,13 @@ async function currentTab(): Promise<TabInfo | null> {
 
 function render(): void {
   const host = tab?.host ?? null;
-  const entry = host ? findAllowlistEntry(host, settings.allowlist) : null;
+  const selected = settings.mode === 'selected';
+  // Запись списка, которая покрывает сайт: в режиме «selected» — список включённых сайтов,
+  // в режиме «all» — белый список.
+  const entry = host
+    ? findAllowlistEntry(host, selected ? settings.sites : settings.allowlist)
+    : null;
+  const siteOn = host !== null && isSiteProtected({ ...settings, enabled: true }, host);
 
   hostEl.textContent = host ? toUnicodeHostname(host) : t('popupUnsupported');
   hostEl.title = host ?? '';
@@ -59,7 +65,7 @@ function render(): void {
   if (!settings.enabled) {
     statusEl.dataset.state = 'off';
     statusTextEl.textContent = t('popupStatusGlobalOff');
-  } else if (entry) {
+  } else if (!siteOn) {
     statusEl.dataset.state = 'off';
     statusTextEl.textContent = t('popupStatusSiteOff');
   } else {
@@ -67,11 +73,13 @@ function render(): void {
     statusTextEl.textContent = t('popupStatusOn');
   }
 
-  setSwitch(siteToggle, host !== null && entry === null, host === null);
+  setSwitch(siteToggle, siteOn, host === null);
   // Подсказка, если сайт покрыт записью родительского домена: выключатель снимет именно её.
   const coveredByParent = host !== null && entry !== null && entry !== canonicalAllowlistHost(host);
   allowedByEl.hidden = !coveredByParent;
-  allowedByEl.textContent = coveredByParent ? t('popupAllowedBy', toUnicodeHostname(entry)) : '';
+  allowedByEl.textContent = coveredByParent
+    ? t(selected ? 'popupEnabledBy' : 'popupAllowedBy', toUnicodeHostname(entry))
+    : '';
 
   setSwitch(globalToggle, settings.enabled);
   reloadBanner.hidden = !changed || host === null;
@@ -98,7 +106,12 @@ async function showBlockedCount(): Promise<void> {
 siteToggle.addEventListener('click', () => {
   const host = tab?.host;
   if (!host) return;
-  void apply(isSwitchOn(siteToggle) ? { type: 'allowSite', host } : { type: 'disallowSite', host });
+  const on = !isSwitchOn(siteToggle);
+  if (settings.mode === 'selected') {
+    void apply(on ? { type: 'enableSite', host } : { type: 'disableSite', host });
+  } else {
+    void apply(on ? { type: 'disallowSite', host } : { type: 'allowSite', host });
+  }
 });
 
 globalToggle.addEventListener('click', () => {

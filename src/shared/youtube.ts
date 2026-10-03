@@ -1,5 +1,6 @@
 // Где и когда работает встроенный скрипт для рекламы в плеере YouTube (src/youtube/).
 import { isSameOrSubdomain } from './domain.ts';
+import { restrictToSites } from './site-scope.ts';
 import type { Settings } from './settings.ts';
 
 /** id динамического content script (не должен начинаться с «_»). */
@@ -42,12 +43,30 @@ const patterns = (hosts: readonly string[]): string[] => hosts.map((h) => `*://*
  *
  * Белый список проверяется по адресу самого плеера: во встроенном плеере на сайте из белого
  * списка скрипт работает, пока в белом списке нет youtube.com.
+ *
+ * В режиме «selected» скрипт регистрируется, только если YouTube (или его поддомен) есть среди
+ * включённых сайтов: по той же причине во встроенном плеере на другом включённом сайте он
+ * не работает, пока не включён сам youtube.com.
  */
 export function youtubeScript(
   settings: Settings,
   domains: readonly string[] = YOUTUBE_DOMAINS,
 ): chrome.scripting.RegisteredContentScript | null {
   if (!settings.enabled || !settings.youtubeAds) return null;
+  if (settings.mode === 'selected') {
+    const hosts = restrictToSites(domains, settings.sites);
+    if (hosts.length === 0) return null;
+    return {
+      id: YOUTUBE_SCRIPT_ID,
+      js: [YOUTUBE_SCRIPT_FILE],
+      matches: patterns(hosts),
+      excludeMatches: [],
+      runAt: 'document_start',
+      allFrames: true,
+      world: 'MAIN',
+      persistAcrossSessions: true,
+    };
+  }
   const active = domains.filter(
     (domain) => !settings.allowlist.some((entry) => isSameOrSubdomain(domain, entry)),
   );

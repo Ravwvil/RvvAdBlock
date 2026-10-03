@@ -9,10 +9,12 @@ import {
 const allLists = (value: boolean) => Object.fromEntries(FILTER_LIST_IDS.map((id) => [id, value]));
 
 describe('defaultSettings', () => {
-  it('защита включена, белый список пуст, все списки, скрипт YouTube и скриптлеты включены', () => {
+  it('расширение включено, но только на выбранных сайтах, а их список пуст; всё остальное включено', () => {
     expect(defaultSettings()).toEqual({
       schemaVersion: 1,
       enabled: true,
+      mode: 'selected',
+      sites: [],
       allowlist: [],
       rulesets: allLists(true),
       youtubeAds: true,
@@ -34,6 +36,8 @@ describe('normalizeSettings', () => {
     expect(
       normalizeSettings({
         enabled: false,
+        mode: 'all',
+        sites: ['www.d.com', 'c.com', 'c.com'],
         allowlist: ['b.com', 'a.com'],
         rulesets,
         youtubeAds: false,
@@ -42,10 +46,21 @@ describe('normalizeSettings', () => {
     ).toEqual({
       schemaVersion: 1,
       enabled: false,
+      mode: 'all',
+      sites: ['c.com', 'd.com'],
       allowlist: ['a.com', 'b.com'],
       rulesets,
       youtubeAds: false,
       scriptlets: false,
+    });
+  });
+
+  it('настройки без режима (прежняя версия) и с неизвестным режимом → только выбранные сайты', () => {
+    const old = normalizeSettings({ schemaVersion: 1, enabled: true, allowlist: ['a.com'] });
+    expect(old).toMatchObject({ mode: 'selected', sites: [], allowlist: ['a.com'] });
+    expect(normalizeSettings({ mode: 'everywhere', sites: 'a.com' })).toMatchObject({
+      mode: 'selected',
+      sites: [],
     });
   });
 

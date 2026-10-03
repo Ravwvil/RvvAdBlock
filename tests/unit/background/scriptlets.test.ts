@@ -37,11 +37,16 @@ let reconcileScriptlets: (settings: Settings) => Promise<void>;
 
 beforeEach(async () => {
   mock = await installChromeMock();
+  mock.state.storage.settings = { ...defaultSettings(), mode: 'all' };
   servePackageFiles(new Map([['scriptlets/meta.json', META]]));
   ({ reconcileScriptlets } = await import('../../../src/background/scriptlets.ts'));
 });
 
-const settings = (patch: Partial<Settings> = {}): Settings => ({ ...defaultSettings(), ...patch });
+const settings = (patch: Partial<Settings> = {}): Settings => ({
+  ...defaultSettings(),
+  mode: 'all',
+  ...patch,
+});
 const ids = () => mock.state.contentScripts.map((s) => s.id).sort();
 
 describe('reconcileScriptlets', () => {
@@ -118,7 +123,7 @@ describe('handleDynamicScriptlets', () => {
     const { handleDynamicScriptlets } = await import('../../../src/background/scriptlets.ts');
     await handleDynamicScriptlets(sender('https://other.org/'), now);
     await mock.chrome.storage.local.set({
-      settings: { ...defaultSettings(), allowlist: ['fmovies.to'] },
+      settings: { ...defaultSettings(), mode: 'all', allowlist: ['fmovies.to'] },
     });
     await handleDynamicScriptlets(sender('https://fmovies.to/'), now);
     expect(mock.chrome.scripting.executeScript).not.toHaveBeenCalled();

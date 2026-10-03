@@ -1,6 +1,6 @@
 // Сообщения между страницами расширения (popup, настройки), content script и service worker.
 import type { FilterListId } from './filter-lists.ts';
-import type { Settings } from './settings.ts';
+import type { Settings, SiteMode } from './settings.ts';
 
 /** Запросы от страниц расширения. Изменяющие запросы SW принимает только от них. */
 export type UiRequest =
@@ -12,6 +12,14 @@ export type UiRequest =
   | { readonly type: 'disallowSite'; readonly host: string }
   /** Удалить конкретную запись белого списка (страница настроек). */
   | { readonly type: 'removeAllowlistEntry'; readonly host: string }
+  /** Режим работы: только на выбранных сайтах или везде, кроме белого списка. */
+  | { readonly type: 'setMode'; readonly mode: SiteMode }
+  /** Включить защиту на сайте (режим «selected»): добавить его в список сайтов. */
+  | { readonly type: 'enableSite'; readonly host: string }
+  /** Выключить защиту на сайте: удаляются все записи списка сайтов, которые его покрывают. */
+  | { readonly type: 'disableSite'; readonly host: string }
+  /** Удалить конкретную запись списка сайтов (страница настроек). */
+  | { readonly type: 'removeSiteEntry'; readonly host: string }
   | { readonly type: 'setRulesetEnabled'; readonly id: FilterListId; readonly enabled: boolean }
   /** Включить или выключить скрипт для рекламы в плеере YouTube. */
   | { readonly type: 'setYoutubeAds'; readonly enabled: boolean }

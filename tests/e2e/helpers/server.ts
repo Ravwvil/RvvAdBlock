@@ -77,6 +77,15 @@ function frame(o: (host: string) => string): string {
 </body></html>`;
 }
 
+/** Страница со встроенным фреймом другого сайта (как сайт с чужим плеером). */
+function embedPage(o: (host: string) => string): string {
+  return `<!doctype html>
+<html><head><meta charset="utf-8"></head><body>
+<h1>embed</h1>
+<iframe id="player" src="${o('scriptlets.localhost')}/scriptlets.html"></iframe>
+</body></html>`;
+}
+
 /** Ответ плеера с рекламными полями, как у /youtubei/v1/player. */
 const PLAYER_RESPONSE = {
   videoDetails: { videoId: 'test-video' },
@@ -377,6 +386,9 @@ export async function startServer(): Promise<TestServer> {
     if (path === '/player.html') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(playerAdsPage(origin));
+    } else if (path === '/embed.html') {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end(embedPage(origin));
     } else if (path === '/csp.html') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(CSP_PAGE);

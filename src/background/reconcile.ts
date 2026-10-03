@@ -12,9 +12,9 @@ import { reconcileScriptlets } from './scriptlets.ts';
 const BADGE_BACKGROUND = '#b71c1c';
 const BADGE_TEXT = '#ffffff';
 
-/** Белый список — одно динамическое правило allowAllRequests. */
+/** Где защита не работает — одно динамическое правило allowAllRequests (см. scopeRule). */
 export const ALLOWLIST_RULE_ID = 1;
-/** Выше любого правила из списков (там максимум 3), поэтому белый список побеждает всегда. */
+/** Выше любого правила из списков (там максимум 4), поэтому это правило побеждает всегда. */
 export const ALLOWLIST_PRIORITY = 100;
 
 const ICON_SIZES = [16, 32] as const;
@@ -39,6 +39,27 @@ export function allowlistRule(
     action: { type: 'allowAllRequests' },
     condition: {
       requestDomains: [...allowlist],
+      resourceTypes: ['main_frame'],
+    },
+  };
+}
+
+/**
+ * Правило области действия защиты. В режиме «all» — белый список. В режиме «selected» наоборот:
+ * allowAllRequests для любой вкладки, кроме включённых сайтов, поэтому на остальных сайтах правила
+ * списков не действуют. Действует на вкладки: запросы из service worker сайта к вкладке не
+ * привязаны и по-прежнему проходят через правила списков.
+ */
+export function scopeRule(
+  settings: Pick<Settings, 'mode' | 'sites' | 'allowlist'>,
+): chrome.declarativeNetRequest.Rule | null {
+  if (settings.mode === 'all') return allowlistRule(settings.allowlist);
+  return {
+    id: ALLOWLIST_RULE_ID,
+    priority: ALLOWLIST_PRIORITY,
+    action: { type: 'allowAllRequests' },
+    condition: {
+      ...(settings.sites.length > 0 ? { excludedRequestDomains: [...settings.sites] } : {}),
       resourceTypes: ['main_frame'],
     },
   };
@@ -104,12 +125,13 @@ function sameRule(
     a.priority === b.priority &&
     a.action.type === b.action.type &&
     list(a.condition.requestDomains) === list(b.condition.requestDomains) &&
+    list(a.condition.excludedRequestDomains) === list(b.condition.excludedRequestDomains) &&
     list(a.condition.resourceTypes) === list(b.condition.resourceTypes)
   );
 }
 
-async function reconcileAllowlist(settings: Settings): Promise<void> {
-  const desired = allowlistRule(settings.allowlist);
+async function reconcileScope(settings: Settings): Promise<void> {
+  const desired = scopeRule(settings);
   const current = await chrome.declarativeNetRequest.getDynamicRules();
   const [only] = current;
   const upToDate =
@@ -170,7 +192,7 @@ async function reconcileYoutube(settings: Settings): Promise<void> {
 
 export async function reconcile(settings: Settings): Promise<void> {
   await reconcileRulesets(settings);
-  await reconcileAllowlist(settings);
+  await reconcileScope(settings);
   await reconcileYoutube(settings);
   await reconcileScriptlets(settings);
   await reconcileAction(settings);

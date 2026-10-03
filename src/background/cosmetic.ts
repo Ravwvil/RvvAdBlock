@@ -4,7 +4,7 @@
 //
 // Данные (cosmetic/*) лежат в пакете расширения и подгружаются лениво, по шардам.
 // Кэш в памяти — только оптимизация: после остановки service worker он строится заново.
-import { findAllowlistEntry } from '../shared/allowlist.ts';
+import { isSiteProtected } from '../shared/allowlist.ts';
 import {
   chainIntersects,
   COSMETIC_META_PATH,
@@ -193,11 +193,11 @@ export async function handleCosmeticRequest(
 
   // Параллельно: настройки и метаданные косметики (после «холодного» старта SW это экономит время).
   const [settings, prepared] = await Promise.all([loadSettings(), loadMeta()]);
-  if (!settings.enabled) return NOTHING;
 
-  // Белый список действует на всю вкладку, включая фреймы, — как и правило allowAllRequests.
+  // Защита включается и выключается для всей вкладки, включая фреймы, — как и правило
+  // allowAllRequests: решает сайт вкладки (список включённых сайтов или белый список).
   const topHost = sender.frameId === 0 ? hostOf(sender.url) : hostOf(sender.tab?.url);
-  if (topHost && findAllowlistEntry(topHost, settings.allowlist)) return NOTHING;
+  if (!isSiteProtected(settings, topHost)) return NOTHING;
 
   // Для about:blank и подобных фреймов берём origin документа.
   const frameHost = hostOf(sender.url) ?? hostOf(sender.origin);

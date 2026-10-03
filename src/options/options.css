@@ -84,6 +84,19 @@
   font-weight: 600;
 }
 
+.mode {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+
+.mode legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
 .allowlist-form label {
   display: block;
   margin-bottom: 4px;

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { SerialQueue } from '../../../src/background/queue.ts';
 import { FILTER_LIST_IDS, type FilterListId } from '../../../src/shared/filter-lists.ts';
 import type { UiResponse } from '../../../src/shared/messages.ts';
-import { SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
+import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
 import { YOUTUBE_SCRIPT_ID } from '../../../src/shared/youtube.ts';
 import { installChromeMock, type ChromeMock } from '../helpers/chrome-mock.ts';
 
@@ -24,6 +24,8 @@ const CONTENT_SCRIPT: chrome.runtime.MessageSender = {
 
 beforeEach(async () => {
   mock = await installChromeMock({ enabledRulesets: [...FILTER_LIST_IDS] });
+  // Прежние тесты описывают режим «везде, кроме белого списка»; режим по умолчанию — ниже.
+  mock.state.storage[SETTINGS_KEY] = { ...defaultSettings(), mode: 'all' };
   const { handleUiRequest } = await import('../../../src/background/rpc.ts');
   const { createSerialQueue } = await import('../../../src/background/queue.ts');
   const queue: SerialQueue = createSerialQueue();

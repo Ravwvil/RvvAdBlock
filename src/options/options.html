@@ -16,7 +16,7 @@
       </div>
       <nav class="page-nav" data-i18n-aria-label="optionsNav">
         <a href="#protection" data-i18n="optionsProtection"></a>
-        <a href="#allowlist" data-i18n="allowlistTitle"></a>
+        <a href="#allowlist" id="allowlist-nav"></a>
         <a href="#lists" data-i18n="listsTitle"></a>
         <a href="#about" data-i18n="aboutTitle"></a>
       </nav>
@@ -46,6 +46,35 @@
             <span class="switch__thumb" aria-hidden="true"></span>
           </button>
         </div>
+        <fieldset class="mode">
+          <legend class="control__label" data-i18n="optionsModeTitle"></legend>
+          <div class="list-item">
+            <input
+              type="radio"
+              name="mode"
+              id="mode-selected"
+              value="selected"
+              aria-describedby="mode-selected-help"
+            />
+            <label for="mode-selected" data-i18n="optionsModeSelected"></label>
+            <p
+              id="mode-selected-help"
+              class="list-item__meta"
+              data-i18n="optionsModeSelectedHelp"
+            ></p>
+          </div>
+          <div class="list-item">
+            <input
+              type="radio"
+              name="mode"
+              id="mode-all"
+              value="all"
+              aria-describedby="mode-all-help"
+            />
+            <label for="mode-all" data-i18n="optionsModeAll"></label>
+            <p id="mode-all-help" class="list-item__meta" data-i18n="optionsModeAllHelp"></p>
+          </div>
+        </fieldset>
         <div class="control">
           <div>
             <span
@@ -92,8 +121,8 @@
       </section>
 
       <section id="allowlist" class="card" aria-labelledby="allowlist-title">
-        <h2 id="allowlist-title" data-i18n="allowlistTitle"></h2>
-        <p id="allowlist-help" class="help" data-i18n="allowlistHelp"></p>
+        <h2 id="allowlist-title"></h2>
+        <p id="allowlist-help" class="help"></p>
         <form id="allowlist-form" class="allowlist-form" novalidate>
           <label for="allowlist-input" data-i18n="allowlistInputLabel"></label>
           <div class="allowlist-form__row">
@@ -116,7 +145,7 @@
         </form>
         <p id="allowlist-status" class="status-message" role="status" aria-live="polite"></p>
         <ul id="allowlist-items" class="allowlist"></ul>
-        <p id="allowlist-empty" class="help" data-i18n="allowlistEmpty" hidden></p>
+        <p id="allowlist-empty" class="help" hidden></p>
       </section>
 
       <section id="lists" class="card" aria-labelledby="lists-title">

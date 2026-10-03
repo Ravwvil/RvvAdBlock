@@ -13,7 +13,11 @@ async function setup(enabledRulesets: string[]): Promise<void> {
   ({ reconcile } = await import('../../../src/background/reconcile.ts'));
 }
 
-const settings = (patch: Partial<Settings> = {}): Settings => ({ ...defaultSettings(), ...patch });
+const settings = (patch: Partial<Settings> = {}): Settings => ({
+  ...defaultSettings(),
+  mode: 'all',
+  ...patch,
+});
 
 /** Все списки включены, кроме перечисленных. */
 const rulesetsWithout = (...off: FilterListId[]): Settings['rulesets'] =>

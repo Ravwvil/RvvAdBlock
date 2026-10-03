@@ -2,6 +2,10 @@
 // здесь нет: стили вставляет сам service worker через chrome.scripting.insertCSS, а в ответ
 // присылает процедурные фильтры для этой страницы (если они есть) — их выполняет движок
 // src/content/procedural.ts.
+//
+// Скрипт работает в каждом фрейме каждого сайта, поэтому сначала сам читает настройки и на
+// сайтах, где защита выключена, не делает ничего — даже не будит service worker.
+import { isSiteProtected, type SiteScope } from '../shared/site-scope.ts';
 import type { CosmeticRequest } from '../shared/messages.ts';
 import type { ProceduralFilter } from '../shared/procedural.ts';
 import { startProcedural } from './procedural.ts';
@@ -22,13 +26,42 @@ function onResponse(response: unknown): void {
   }
 }
 
-try {
-  chrome.runtime
-    .sendMessage(request)
-    .then(onResponse)
-    .catch(() => {
-      // Расширение перезагружено или обновлено — контекст content script недействителен.
-    });
-} catch {
-  // То же, но синхронно (контекст уже недействителен).
+/** Хост из origin; null — не http(s) (about:blank верхнего уровня, file: и т. п.). */
+function hostOfOrigin(origin: string | undefined): string | null {
+  const m = /^https?:\/\/(\[[^\]]+\]|[^/:]+)/.exec(origin ?? '');
+  return m?.[1] ? m[1].toLowerCase().replace(/\.$/, '') : null;
 }
+
+/** Сайт вкладки: для фрейма — самый внешний предок, для about:blank и srcdoc origin наследуется. */
+function tabHost(): string | null {
+  const ancestors = location.ancestorOrigins;
+  return hostOfOrigin(ancestors.length > 0 ? ancestors[ancestors.length - 1] : location.origin);
+}
+
+/**
+ * Настройки из хранилища без полной нормализации: нужны только поля области действия.
+ * Service worker проверяет то же самое по нормализованным настройкам; здесь — быстрый отсев.
+ */
+function scopeOf(raw: unknown): SiteScope {
+  const value = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const hosts = (list: unknown): string[] =>
+    Array.isArray(list) ? list.filter((h): h is string => typeof h === 'string') : [];
+  return {
+    enabled: value.enabled !== false,
+    mode: value.mode === 'all' ? 'all' : 'selected',
+    sites: hosts(value.sites),
+    allowlist: hosts(value.allowlist),
+  };
+}
+
+async function start(): Promise<void> {
+  // Ключ совпадает с SETTINGS_KEY (src/shared/settings.ts); сам модуль сюда не подключается,
+  // чтобы content script оставался маленьким.
+  const stored = await chrome.storage.local.get('settings');
+  if (!isSiteProtected(scopeOf(stored.settings), tabHost())) return;
+  onResponse(await chrome.runtime.sendMessage(request));
+}
+
+start().catch(() => {
+  // Расширение перезагружено или обновлено — контекст content script недействителен.
+});

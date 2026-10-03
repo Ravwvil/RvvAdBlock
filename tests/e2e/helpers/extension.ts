@@ -39,9 +39,18 @@ export interface ExtensionHandle {
   serviceWorkerRunning(): Promise<boolean>;
 }
 
+export interface LaunchOptions {
+  /**
+   * Режим после запуска. По умолчанию «all» (везде, кроме белого списка): так написаны почти
+   * все тесты. «selected» — как у только что установленного расширения: защита нигде не включена.
+   */
+  readonly mode?: 'all' | 'selected';
+}
+
 export async function launchExtension(
   extensionPath: string,
   userDataDir: string,
+  options: LaunchOptions = {},
 ): Promise<ExtensionHandle> {
   const context = await chromium.launchPersistentContext(userDataDir, {
     channel: 'chromium',
@@ -115,6 +124,7 @@ export async function launchExtension(
   await expect
     .poll(() => handle.evaluate(() => chrome.storage.local.get('settings'), undefined))
     .toHaveProperty('settings');
+  if ((options.mode ?? 'all') === 'all') await handle.rpc({ type: 'setMode', mode: 'all' });
   return handle;
 }
 

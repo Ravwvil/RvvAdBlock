@@ -3,15 +3,21 @@
 // восстанавливает состояние DNR отсюда.
 import { toAsciiHostname } from './domain.ts';
 import { FILTER_LISTS, type FilterListId } from './filter-lists.ts';
+import type { SiteMode } from './site-scope.ts';
 
 export const SETTINGS_KEY = 'settings';
 export const SETTINGS_SCHEMA_VERSION = 1;
+
+export type { SiteMode };
 
 export interface Settings {
   readonly schemaVersion: typeof SETTINGS_SCHEMA_VERSION;
   /** Глобальный выключатель защиты. */
   readonly enabled: boolean;
-  /** Белый список: hostname в punycode, без «www.», отсортирован, без повторов. */
+  readonly mode: SiteMode;
+  /** Режим «selected»: сайты, где защита включена. Тот же вид, что у белого списка. */
+  readonly sites: readonly string[];
+  /** Режим «all»: белый список — hostname в punycode, без «www.», отсортирован, без повторов. */
   readonly allowlist: readonly string[];
   /** Включён ли встроенный список фильтров. */
   readonly rulesets: Readonly<Record<FilterListId, boolean>>;
@@ -25,6 +31,8 @@ export function defaultSettings(): Settings {
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     enabled: true,
+    mode: 'selected',
+    sites: [],
     allowlist: [],
     rulesets: Object.fromEntries(FILTER_LISTS.map((l) => [l.id, l.enabledByDefault])) as Record<
       FilterListId,
@@ -56,13 +64,18 @@ export function normalizeSettings(raw: unknown): Settings {
 
   const enabled = typeof raw.enabled === 'boolean' ? raw.enabled : defaults.enabled;
 
-  const allowlist = new Set<string>();
-  if (Array.isArray(raw.allowlist)) {
-    for (const entry of raw.allowlist) {
-      const host = typeof entry === 'string' ? canonicalAllowlistHost(entry) : null;
-      if (host) allowlist.add(host);
+  // Поля режима появились позже: у прежних установок их нет — действует режим по умолчанию.
+  const mode: SiteMode = raw.mode === 'all' || raw.mode === 'selected' ? raw.mode : defaults.mode;
+  const hostList = (value: unknown): string[] => {
+    const hosts = new Set<string>();
+    if (Array.isArray(value)) {
+      for (const entry of value) {
+        const host = typeof entry === 'string' ? canonicalAllowlistHost(entry) : null;
+        if (host) hosts.add(host);
+      }
     }
-  }
+    return [...hosts].sort();
+  };
 
   const rulesets = { ...defaults.rulesets };
   if (isRecord(raw.rulesets)) {
@@ -79,7 +92,9 @@ export function normalizeSettings(raw: unknown): Settings {
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     enabled,
-    allowlist: [...allowlist].sort(),
+    mode,
+    sites: hostList(raw.sites),
+    allowlist: hostList(raw.allowlist),
     rulesets,
     youtubeAds,
     scriptlets,

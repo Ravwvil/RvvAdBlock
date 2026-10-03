@@ -5,11 +5,17 @@
 // Бандлы правил с entity («site.*») и «host>>» регистрироваться заранее не могут: шаблоны Chrome
 // их не выражают. Их внедряет handleDynamicScriptlets по запросу content script (при первом
 // визите — с небольшим опозданием) и запоминает хост, после чего бандл регистрируется и на нём.
+//
+// В режиме «только на выбранных сайтах» регистрация есть лишь для хостов включённых сайтов.
+// Во фрейм другого сайта во включённой вкладке (встроенный плеер) бандлы его хоста тем же
+// способом внедряет handleDynamicScriptlets — каждый раз, без запоминания.
 import {
   addLearnedHosts,
   dynamicBundlesFor,
+  isRegisteredHost,
   LEARNED_HOSTS_KEY,
   normalizeLearnedHosts,
+  staticBundlesFor,
   SCRIPTLET_SCRIPT_PREFIX,
   SCRIPTLETS_META_PATH,
   scriptletRegistrations,
@@ -18,6 +24,7 @@ import {
   type ScriptletWorld,
 } from '../shared/scriptlets.ts';
 import type { Settings } from '../shared/settings.ts';
+import { isSiteProtected } from '../shared/site-scope.ts';
 import { loadSettings } from './settings-store.ts';
 
 let metaPromise: Promise<ScriptletsMeta> | null = null;
@@ -120,9 +127,13 @@ export async function handleDynamicScriptlets(
     loadScriptletsMeta(),
     loadLearnedHosts(),
   ]);
-  const matched = dynamicBundlesFor(meta, settings, own, top).filter(
-    (bundle) => !learned.some(([id, host]) => id === bundle.id && host === own),
+  if (!isSiteProtected(settings, top)) return;
+  // На зарегистрированном хосте обычные бандлы и запомненные бандлы entity Chrome внедрил сам.
+  const registered = isRegisteredHost(settings, own);
+  const dynamic = dynamicBundlesFor(meta, settings, own, top).filter(
+    (bundle) => !(registered && learned.some(([id, host]) => id === bundle.id && host === own)),
   );
+  const matched = [...(registered ? [] : staticBundlesFor(meta, settings, own)), ...dynamic];
   if (matched.length === 0) return;
 
   const worlds: ScriptletWorld[] = ['MAIN', 'ISOLATED'];
@@ -139,11 +150,13 @@ export async function handleDynamicScriptlets(
   // Документ мог уже исчезнуть (переход, закрытие вкладки) — это не ошибка.
   await Promise.allSettled(injections);
 
+  // Запоминать хост есть смысл, только если на нём возможна регистрация.
+  if (!registered || dynamic.length === 0) return;
   await schedule(async () => {
     const current = await loadLearnedHosts();
     const next = addLearnedHosts(
       current,
-      matched.map((b) => b.id),
+      dynamic.map((b) => b.id),
       own,
     );
     if (next === current) return;

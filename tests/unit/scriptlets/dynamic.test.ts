@@ -30,7 +30,11 @@ const meta: ScriptletsMeta = {
   excludedHosts: ['youtube.com'],
 };
 
-const settings = (patch: Partial<Settings> = {}): Settings => ({ ...defaultSettings(), ...patch });
+const settings = (patch: Partial<Settings> = {}): Settings => ({
+  ...defaultSettings(),
+  mode: 'all',
+  ...patch,
+});
 const ids = (list: { id: string }[]) => list.map((b) => b.id);
 
 describe('dynamicBundlesFor', () => {

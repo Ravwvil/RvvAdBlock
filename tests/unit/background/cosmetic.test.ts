@@ -71,6 +71,7 @@ function serveCosmeticData(): void {
 
 beforeEach(async () => {
   mock = await installChromeMock();
+  mock.state.storage[SETTINGS_KEY] = { ...defaultSettings(), mode: 'all' };
   serveCosmeticData();
   cosmetic = await import('../../../src/background/cosmetic.ts');
   cosmetic.resetCosmeticCache();
@@ -171,7 +172,7 @@ describe('handleCosmeticRequest', () => {
   });
 
   function setSettings(patch: Partial<Settings>): void {
-    mock.state.storage[SETTINGS_KEY] = { ...defaultSettings(), ...patch };
+    mock.state.storage[SETTINGS_KEY] = { ...defaultSettings(), mode: 'all', ...patch };
   }
 
   it('вставляет общий файл и доменный CSS с origin USER в документ-отправитель', async () => {
@@ -202,6 +203,32 @@ describe('handleCosmeticRequest', () => {
     await cosmetic.handleCosmeticRequest(sender());
     await cosmetic.handleCosmeticRequest(
       sender({ frameId: 3, url: 'https://ads.adnet.com/frame', documentId: 'doc-2' }),
+    );
+    expect(mock.chrome.scripting.insertCSS).not.toHaveBeenCalled();
+  });
+
+  const adFrame = { frameId: 3, url: 'https://ads.adnet.com/frame', documentId: 'doc-2' };
+
+  it('режим «selected»: на невключённом сайте ничего не вставляется, в том числе во фреймах', async () => {
+    setSettings({ mode: 'selected', sites: ['other.org'] });
+    await cosmetic.handleCosmeticRequest(sender());
+    await cosmetic.handleCosmeticRequest(sender(adFrame));
+    expect(mock.chrome.scripting.insertCSS).not.toHaveBeenCalled();
+  });
+
+  it('режим «selected»: на включённом сайте — и страница, и фрейм другого сайта на ней', async () => {
+    const frame = adFrame;
+    // Запись example.com покрывает www.example.com.
+    setSettings({ mode: 'selected', sites: ['example.com'] });
+    await cosmetic.handleCosmeticRequest(sender());
+    const pageCalls = mock.chrome.scripting.insertCSS.mock.calls.length;
+    expect(pageCalls).toBe(2);
+    await cosmetic.handleCosmeticRequest(sender(frame));
+    expect(mock.chrome.scripting.insertCSS.mock.calls.length).toBeGreaterThan(pageCalls);
+    // Включённый сайт во фрейме чужой вкладки не обрабатывается: решает сайт вкладки.
+    mock.chrome.scripting.insertCSS.mockClear();
+    await cosmetic.handleCosmeticRequest(
+      sender({ frameId: 4, tab: { id: 7, url: 'https://other.net/' } as chrome.tabs.Tab }),
     );
     expect(mock.chrome.scripting.insertCSS).not.toHaveBeenCalled();
   });

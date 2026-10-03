@@ -43,12 +43,32 @@ function isUiRequest(message: unknown): message is UiRequest {
     case 'allowSite':
     case 'disallowSite':
     case 'removeAllowlistEntry':
+    case 'enableSite':
+    case 'disableSite':
+    case 'removeSiteEntry':
       return typeof m.host === 'string' && m.host.length <= 2048;
+    case 'setMode':
+      return m.mode === 'selected' || m.mode === 'all';
     case 'setRulesetEnabled':
       return isFilterListId(m.id) && typeof m.enabled === 'boolean';
     default:
       return false;
   }
+}
+
+/** Добавляет сайт в список (белый список или список включённых сайтов). */
+function withHost(list: readonly string[], input: string): readonly string[] {
+  const parsed = parseAllowlistInput(input);
+  if (!parsed.ok) throw new RpcError('errorInvalidHost');
+  if (findAllowlistEntry(parsed.host, list) === parsed.host) return list;
+  if (list.length >= MAX_ALLOWLIST_ENTRIES) throw new RpcError('errorAllowlistFull');
+  return [...list, parsed.host];
+}
+
+/** Убирает все записи, которые покрывают хост: иначе сайт остался бы в списке. */
+function withoutCovering(list: readonly string[], host: string): readonly string[] {
+  const lower = host.toLowerCase();
+  return list.filter((entry) => findAllowlistEntry(lower, [entry]) === null);
 }
 
 function applyRequest(settings: Settings, request: UiRequest): Settings {
@@ -57,27 +77,29 @@ function applyRequest(settings: Settings, request: UiRequest): Settings {
       return settings;
     case 'setEnabled':
       return { ...settings, enabled: request.enabled };
+    case 'setMode':
+      return { ...settings, mode: request.mode };
     case 'allowSite': {
-      const parsed = parseAllowlistInput(request.host);
-      if (!parsed.ok) throw new RpcError('errorInvalidHost');
-      if (findAllowlistEntry(parsed.host, settings.allowlist) === parsed.host) return settings;
-      if (settings.allowlist.length >= MAX_ALLOWLIST_ENTRIES) {
-        throw new RpcError('errorAllowlistFull');
-      }
-      return { ...settings, allowlist: [...settings.allowlist, parsed.host] };
+      const allowlist = withHost(settings.allowlist, request.host);
+      return allowlist === settings.allowlist ? settings : { ...settings, allowlist };
     }
-    case 'disallowSite': {
-      // Убираем все записи, которые покрывают хост: иначе сайт останется в белом списке.
-      const host = request.host.toLowerCase();
-      const allowlist = settings.allowlist.filter(
-        (entry) => findAllowlistEntry(host, [entry]) === null,
-      );
-      return { ...settings, allowlist };
-    }
+    case 'disallowSite':
+      return { ...settings, allowlist: withoutCovering(settings.allowlist, request.host) };
     case 'removeAllowlistEntry':
       return {
         ...settings,
         allowlist: settings.allowlist.filter((entry) => entry !== request.host.toLowerCase()),
+      };
+    case 'enableSite': {
+      const sites = withHost(settings.sites, request.host);
+      return sites === settings.sites ? settings : { ...settings, sites };
+    }
+    case 'disableSite':
+      return { ...settings, sites: withoutCovering(settings.sites, request.host) };
+    case 'removeSiteEntry':
+      return {
+        ...settings,
+        sites: settings.sites.filter((entry) => entry !== request.host.toLowerCase()),
       };
     case 'setRulesetEnabled':
       return { ...settings, rulesets: { ...settings.rulesets, [request.id]: request.enabled } };

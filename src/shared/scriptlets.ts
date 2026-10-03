@@ -6,7 +6,7 @@
 // Правила с entity («site.*») и «host>>» в шаблоны регистрации не выражаются. Их бандлы (dynamic)
 // service worker внедряет по запросу content script, когда хост документа подходит, и
 // запоминает хост: со следующего визита бандл зарегистрирован и на нём (LearnedHosts).
-import { findAllowlistEntry } from './allowlist.ts';
+import { findAllowlistEntry, isSiteProtected, restrictToSites } from './site-scope.ts';
 import { isIPv4 } from './domain.ts';
 import type { FilterListId } from './filter-lists.ts';
 import { hostnameChain, lookupKeys } from './scriptlet-keys.ts';
@@ -125,6 +125,10 @@ function relevantExclusions(hosts: readonly string[], excluded: readonly string[
  * и скриптлеты. Белый список, как и для скрипта YouTube, проверяется по адресу документа
  * (excludeMatches): фрейм другого сайта на странице из белого списка обрабатывается.
  * Бандлы entity и «host>>» регистрируются на запомненных хостах (learned).
+ *
+ * В режиме «selected» шаблоны есть только для хостов включённых сайтов. Это и облегчает
+ * расширение: каждый новый процесс вкладки или фрейма разбирает все шаблоны всех скриптов,
+ * а без ограничения их десятки тысяч.
  */
 export function scriptletRegistrations(
   meta: ScriptletsMeta,
@@ -132,7 +136,15 @@ export function scriptletRegistrations(
   learned: LearnedHosts = [],
 ): chrome.scripting.RegisteredContentScript[] {
   if (!settings.enabled || !settings.scriptlets) return [];
-  const excluded = [...new Set([...settings.allowlist, ...meta.excludedHosts])];
+  const selected = settings.mode === 'selected';
+  if (selected && settings.sites.length === 0) return [];
+  const excluded = selected
+    ? [...meta.excludedHosts]
+    : [...new Set([...settings.allowlist, ...meta.excludedHosts])];
+  const scoped = (hosts: readonly string[]): readonly string[] => {
+    if (!selected) return hosts;
+    return hosts.includes(ALL_HOSTS) ? settings.sites : restrictToSites(hosts, settings.sites);
+  };
   const learnedByBundle = new Map<string, string[]>();
   for (const [id, host] of learned) {
     learnedByBundle.set(id, [...(learnedByBundle.get(id) ?? []), host]);
@@ -148,7 +160,9 @@ export function scriptletRegistrations(
     })),
   ];
   return targets
-    .filter((bundle) => settings.rulesets[bundle.list] && bundle.hosts.length > 0)
+    .filter((bundle) => settings.rulesets[bundle.list])
+    .map((bundle) => ({ ...bundle, hosts: scoped(bundle.hosts) }))
+    .filter((bundle) => bundle.hosts.length > 0)
     .map((bundle) => {
       const relevant = bundle.hosts.includes(ALL_HOSTS)
         ? excluded
@@ -171,6 +185,7 @@ export function scriptletRegistrations(
  * Бандлы entity и «host>>», которые нужно внедрить в документ с хостом own во вкладке с хостом
  * top: включённые списки, ключи подходят, сайт не в белом списке и не исключён. Для фрейма
  * известен только предок верхнего уровня; точный выбор по всем предкам делает сам бандл.
+ * В режиме «selected» решает сайт вкладки: он должен быть включён.
  */
 export function dynamicBundlesFor(
   meta: ScriptletsMeta,
@@ -179,11 +194,44 @@ export function dynamicBundlesFor(
   top: string | null,
 ): ScriptletDynamicBundle[] {
   if (!settings.enabled || !settings.scriptlets || own === '') return [];
-  if (findAllowlistEntry(own, settings.allowlist)) return [];
+  if (settings.mode === 'selected') {
+    if (!isSiteProtected(settings, top ?? own)) return [];
+  } else if (findAllowlistEntry(own, settings.allowlist)) {
+    return [];
+  }
   const excluded = new Set(meta.excludedHosts);
   if (hostnameChain(own).some((host) => excluded.has(host))) return [];
   const keys = new Set(lookupKeys(own, top && top !== own ? [top] : []));
   return meta.dynamic.filter(
     (bundle) => settings.rulesets[bundle.list] && bundle.keys.some((key) => keys.has(key)),
+  );
+}
+
+/**
+ * Режим «selected»: зарегистрированы ли бандлы на хосте own. Регистрация есть только для хостов
+ * включённых сайтов; документ другого сайта во включённой вкладке (встроенный плеер) под неё
+ * не попадает.
+ */
+export function isRegisteredHost(settings: Settings, own: string): boolean {
+  return settings.mode === 'all' || findAllowlistEntry(own, settings.sites) !== null;
+}
+
+/**
+ * Бандлы обычных правил (не entity) для документа с хостом own: общие и те, в чьих хостах есть
+ * own или его родительский домен. Нужны в режиме «selected» для фрейма другого сайта во
+ * включённой вкладке: зарегистрировать их там нельзя, поэтому их внедряет service worker.
+ */
+export function staticBundlesFor(
+  meta: ScriptletsMeta,
+  settings: Settings,
+  own: string,
+): ScriptletBundle[] {
+  if (!settings.enabled || !settings.scriptlets || own === '') return [];
+  const chain = new Set(hostnameChain(own));
+  if (meta.excludedHosts.some((host) => chain.has(host))) return [];
+  return meta.bundles.filter(
+    (bundle) =>
+      settings.rulesets[bundle.list] &&
+      (bundle.hosts.includes(ALL_HOSTS) || bundle.hosts.some((host) => chain.has(host))),
   );
 }

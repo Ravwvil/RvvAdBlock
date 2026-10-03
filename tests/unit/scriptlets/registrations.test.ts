@@ -34,7 +34,11 @@ const meta: ScriptletsMeta = {
   excludedHosts: ['youtube.com'],
 };
 
-const settings = (patch: Partial<Settings> = {}): Settings => ({ ...defaultSettings(), ...patch });
+const settings = (patch: Partial<Settings> = {}): Settings => ({
+  ...defaultSettings(),
+  mode: 'all',
+  ...patch,
+});
 
 describe('шаблоны хостов', () => {
   it('хост с поддоменами, IPv4 без маски, «*» — все http/https', () => {

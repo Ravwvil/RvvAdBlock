@@ -10,7 +10,7 @@
   "popupUnsupported": { "message": "The extension doesn't work on this page" },
   "popupStatusOn": { "message": "Protection is on for this site" },
   "popupStatusSiteOff": { "message": "Protection is off for this site" },
-  "popupStatusGlobalOff": { "message": "Protection is off everywhere" },
+  "popupStatusGlobalOff": { "message": "The extension is turned off" },
   "popupBlocked": { "message": "Blocked on this page" },
   "popupBlockedUnknown": { "message": "Count unavailable for this page" },
   "popupSiteToggle": { "message": "Protection on this site" },
@@ -18,14 +18,27 @@
     "message": "This site is allowlisted by the entry “$ENTRY$”.",
     "placeholders": { "entry": { "content": "$1", "example": "example.com" } }
   },
-  "popupGlobalToggle": { "message": "Protection everywhere" },
+  "popupEnabledBy": {
+    "message": "This site is enabled by the entry “$ENTRY$”.",
+    "placeholders": { "entry": { "content": "$1", "example": "example.com" } }
+  },
+  "popupGlobalToggle": { "message": "Extension enabled" },
   "popupReloadHint": { "message": "Reload the page for the change to take effect." },
   "popupReload": { "message": "Reload" },
 
   "optionsTitle": { "message": "RvvAdBlock settings", "description": "Options page title" },
   "optionsNav": { "message": "Sections" },
   "optionsProtection": { "message": "Protection" },
-  "optionsGlobalToggle": { "message": "Block ads and trackers" },
+  "optionsGlobalToggle": { "message": "Extension enabled" },
+  "optionsModeTitle": { "message": "Where protection works" },
+  "optionsModeSelected": { "message": "Only on selected sites" },
+  "optionsModeSelectedHelp": {
+    "message": "On other sites the extension doesn't block, hide or slow down anything. Turn a site on with the switch in the extension popup or in the list below."
+  },
+  "optionsModeAll": { "message": "On all sites except the allowlist" },
+  "optionsModeAllHelp": {
+    "message": "Blocks everywhere. Because of scripts from the filter lists, every new tab and frame opens about 10–15 ms slower."
+  },
   "optionsGlobalHelp": {
     "message": "When turned off, the extension doesn't block or hide anything on any site."
   },
@@ -62,6 +75,27 @@
   },
   "allowlistDuplicate": {
     "message": "$HOST$ is already allowlisted.",
+    "placeholders": { "host": { "content": "$1", "example": "example.com" } }
+  },
+  "sitesTitle": { "message": "Protected sites" },
+  "sitesHelp": {
+    "message": "The extension works only on these sites. An entry also covers all subdomains."
+  },
+  "sitesEmpty": { "message": "The list is empty: protection isn't active anywhere yet." },
+  "sitesRemoveLabel": {
+    "message": "Remove $HOST$ from the site list",
+    "placeholders": { "host": { "content": "$1", "example": "example.com" } }
+  },
+  "sitesAdded": {
+    "message": "Protection is on for $HOST$.",
+    "placeholders": { "host": { "content": "$1", "example": "example.com" } }
+  },
+  "sitesRemoved": {
+    "message": "Protection is off for $HOST$.",
+    "placeholders": { "host": { "content": "$1", "example": "example.com" } }
+  },
+  "sitesDuplicate": {
+    "message": "$HOST$ is already in the list.",
     "placeholders": { "host": { "content": "$1", "example": "example.com" } }
   },
   "allowlistErrorEmpty": { "message": "Enter a domain, e.g. example.com." },

@@ -1,6 +1,7 @@
 // Белый список сайтов: разбор ввода пользователя и поиск записи, которая покрывает хост.
-import { hostnameChain } from './domain.ts';
 import { canonicalAllowlistHost } from './settings.ts';
+
+export { findAllowlistEntry, isSiteProtected, type SiteScope } from './site-scope.ts';
 
 /** Разумный предел размера белого списка (одно динамическое правило с requestDomains). */
 export const MAX_ALLOWLIST_ENTRIES = 5000;
@@ -41,13 +42,4 @@ export function parseAllowlistInput(input: string): AllowlistInput {
   }
   const canonical = canonicalAllowlistHost(host);
   return canonical ? { ok: true, host: canonical } : { ok: false, error: 'invalid' };
-}
-
-/** Самая специфичная запись белого списка, которая покрывает host (сам домен или родительский). */
-export function findAllowlistEntry(host: string, allowlist: readonly string[]): string | null {
-  const entries = new Set(allowlist);
-  for (const candidate of hostnameChain(host.toLowerCase())) {
-    if (entries.has(candidate)) return candidate;
-  }
-  return null;
 }

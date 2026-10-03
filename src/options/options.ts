@@ -1,4 +1,5 @@
-// Страница настроек: глобальный выключатель, белый список, встроенные списки, «О расширении».
+// Страница настроек: глобальный выключатель, режим (только выбранные сайты или все, кроме белого
+// списка) и список сайтов этого режима, встроенные списки, «О расширении».
 import {
   findAllowlistEntry,
   parseAllowlistInput,
@@ -8,7 +9,12 @@ import type { FilterListId } from '../shared/filter-lists.ts';
 import type { FilterListMeta, FiltersMeta } from '../shared/filters-meta.ts';
 import { toUnicodeHostname } from '../shared/punycode.ts';
 import { NO_ROOM_KEY, normalizeNoRoom } from '../shared/rulesets-status.ts';
-import { normalizeSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
+import {
+  normalizeSettings,
+  SETTINGS_KEY,
+  type Settings,
+  type SiteMode,
+} from '../shared/settings.ts';
 import { byId, h, isSwitchOn, setSwitch } from '../ui/dom.ts';
 import { applyI18n, t } from '../ui/i18n.ts';
 import { call, errorCode, loadFiltersMeta } from '../ui/rpc.ts';
@@ -22,6 +28,31 @@ const INPUT_ERRORS: Record<AllowlistInputError, string> = {
   invalid: 'allowlistErrorInvalid',
 };
 
+/**
+ * Список сайтов под переключателем режима — один редактор на два списка: в режиме «selected»
+ * это сайты с защитой, в режиме «all» — белый список. Здесь ключи локализации для каждого.
+ */
+const LIST_TEXT: Record<SiteMode, Record<string, string>> = {
+  selected: {
+    title: 'sitesTitle',
+    help: 'sitesHelp',
+    empty: 'sitesEmpty',
+    removeLabel: 'sitesRemoveLabel',
+    added: 'sitesAdded',
+    removed: 'sitesRemoved',
+    duplicate: 'sitesDuplicate',
+  },
+  all: {
+    title: 'allowlistTitle',
+    help: 'allowlistHelp',
+    empty: 'allowlistEmpty',
+    removeLabel: 'allowlistRemoveLabel',
+    added: 'allowlistAdded',
+    removed: 'allowlistRemoved',
+    duplicate: 'allowlistDuplicate',
+  },
+};
+
 /** Файлы лицензий из каталога licenses/ (кроме лицензий списков — они берутся из filters-meta). */
 const EXTENSION_LICENSE_FILES = ['GPL-3.0.txt'];
 const ATTRIBUTION_FILE = 'ATTRIBUTION.md';
@@ -29,6 +60,7 @@ const ATTRIBUTION_FILE = 'ATTRIBUTION.md';
 const globalToggle = byId<HTMLButtonElement>('global-toggle');
 const youtubeToggle = byId<HTMLButtonElement>('youtube-toggle');
 const scriptletsToggle = byId<HTMLButtonElement>('scriptlets-toggle');
+const modeInputs = [...document.querySelectorAll<HTMLInputElement>('input[name="mode"]')];
 const protectionStatus = byId('protection-status');
 const form = byId<HTMLFormElement>('allowlist-form');
 const input = byId<HTMLInputElement>('allowlist-input');
@@ -62,18 +94,29 @@ function hostLabel(host: string): HTMLElement {
   );
 }
 
+/** Список сайтов текущего режима и его подписи. */
+const currentList = (): readonly string[] =>
+  settings.mode === 'selected' ? settings.sites : settings.allowlist;
+const listText = (name: string, substitution?: string): string =>
+  t(LIST_TEXT[settings.mode][name] ?? name, substitution);
+
 function renderAllowlist(): void {
-  const key = settings.allowlist.join('\n');
+  const list = currentList();
+  const key = `${settings.mode}\n${list.join('\n')}`;
   if (key === renderedAllowlist) return;
   renderedAllowlist = key;
+  byId('allowlist-nav').textContent = listText('title');
+  byId('allowlist-title').textContent = listText('title');
+  byId('allowlist-help').textContent = listText('help');
+  allowlistEmpty.textContent = listText('empty');
   allowlistItems.replaceChildren(
-    ...settings.allowlist.map((host) => {
+    ...list.map((host) => {
       const remove = h(
         'button',
         {
           type: 'button',
           class: 'button',
-          'aria-label': t('allowlistRemoveLabel', toUnicodeHostname(host)),
+          'aria-label': listText('removeLabel', toUnicodeHostname(host)),
           'data-host': host,
         },
         t('allowlistRemove'),
@@ -81,7 +124,7 @@ function renderAllowlist(): void {
       return h('li', {}, hostLabel(host), remove);
     }),
   );
-  allowlistEmpty.hidden = settings.allowlist.length > 0;
+  allowlistEmpty.hidden = list.length > 0;
 }
 
 function listMetaLine(list: FilterListMeta): HTMLElement {
@@ -144,6 +187,7 @@ function render(): void {
   setSwitch(globalToggle, settings.enabled);
   setSwitch(youtubeToggle, settings.youtubeAds);
   setSwitch(scriptletsToggle, settings.scriptlets);
+  for (const radio of modeInputs) radio.checked = radio.value === settings.mode;
   renderAllowlist();
   // Чекбоксы списков обновляем на месте, чтобы не терять фокус.
   for (const list of filtersMeta.lists) {
@@ -228,6 +272,18 @@ scriptletsToggle.addEventListener('click', () => {
   void apply({ type: 'setScriptlets', enabled: !isSwitchOn(scriptletsToggle) }, protectionStatus);
 });
 
+for (const radio of modeInputs) {
+  radio.addEventListener('change', () => {
+    if (!radio.checked) return;
+    protectionStatus.textContent = '';
+    allowlistStatus.textContent = '';
+    void apply(
+      { type: 'setMode', mode: radio.value === 'all' ? 'all' : 'selected' },
+      protectionStatus,
+    );
+  });
+}
+
 input.addEventListener('input', () => showInputError(null));
 
 form.addEventListener('submit', (event) => {
@@ -241,13 +297,14 @@ form.addEventListener('submit', (event) => {
   }
   showInputError(null);
   const label = toUnicodeHostname(parsed.host);
-  if (findAllowlistEntry(parsed.host, settings.allowlist) === parsed.host) {
-    showStatus(allowlistStatus, t('allowlistDuplicate', label));
+  if (findAllowlistEntry(parsed.host, currentList()) === parsed.host) {
+    showStatus(allowlistStatus, listText('duplicate', label));
     return;
   }
-  void apply({ type: 'allowSite', host: parsed.host }, allowlistStatus).then((ok) => {
+  const add = settings.mode === 'selected' ? 'enableSite' : 'allowSite';
+  void apply({ type: add, host: parsed.host }, allowlistStatus).then((ok) => {
     if (!ok) return;
-    showStatus(allowlistStatus, t('allowlistAdded', label));
+    showStatus(allowlistStatus, listText('added', label));
     input.value = '';
     input.focus();
   });
@@ -258,10 +315,11 @@ allowlistItems.addEventListener('click', (event) => {
   const host = button?.dataset.host;
   if (!host) return;
   // Куда вернуть фокус после удаления: на следующую запись, иначе — на поле ввода.
-  const index = settings.allowlist.indexOf(host);
-  void apply({ type: 'removeAllowlistEntry', host }, allowlistStatus).then((ok) => {
+  const index = currentList().indexOf(host);
+  const remove = settings.mode === 'selected' ? 'removeSiteEntry' : 'removeAllowlistEntry';
+  void apply({ type: remove, host }, allowlistStatus).then((ok) => {
     if (!ok) return;
-    showStatus(allowlistStatus, t('allowlistRemoved', toUnicodeHostname(host)));
+    showStatus(allowlistStatus, listText('removed', toUnicodeHostname(host)));
     const buttons = allowlistItems.querySelectorAll<HTMLButtonElement>('button[data-host]');
     (buttons[Math.min(index, buttons.length - 1)] ?? input).focus();
   });
