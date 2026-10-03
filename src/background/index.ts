@@ -3,6 +3,7 @@
 // мог «разбудить» остановленный service worker по событию. Состояние в памяти не хранится.
 import type { CosmeticRequest } from '../shared/messages.ts';
 import { handleCosmeticRequest } from './cosmetic.ts';
+import { handleEntityHost } from './entity-rules.ts';
 import { handleTabCreated } from './popups.ts';
 import { createSerialQueue } from './queue.ts';
 import { reconcile } from './reconcile.ts';
@@ -48,6 +49,10 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     });
     const scriptlets = handleDynamicScriptlets(sender, (task) => queue.run(task)).catch(
       (error: unknown) => console.error('Ошибка внедрения скриптлетов:', error),
+    );
+    // Сетевые правила для entity-доменов ответ не задерживают.
+    handleEntityHost(sender, (task) => queue.run(task)).catch((error: unknown) =>
+      console.error('Ошибка правил для entity-доменов:', error),
     );
     void Promise.all([cosmetic, scriptlets]).then(([response]) => sendResponse(response));
     return true;

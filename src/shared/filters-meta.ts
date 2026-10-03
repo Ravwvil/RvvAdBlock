@@ -26,4 +26,9 @@ export interface FilterListMeta {
 
 export interface FiltersMeta {
   readonly lists: readonly FilterListMeta[];
+  /**
+   * Динамические правила для entity-доменов (src/shared/entity-rules.ts): правила с id от firstId
+   * до blockMaxId — блокирующие. Если блокирующих шаблонов нет, blockMaxId меньше firstId.
+   */
+  readonly entityRules: { readonly firstId: number; readonly blockMaxId: number };
 }

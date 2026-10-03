@@ -173,19 +173,13 @@ describe('модификаторы', () => {
     expect(condition.excludedInitiatorDomains).toEqual(['sub.a.com']);
   });
 
-  it('entity в $domain=: рядом с обычными доменами отбрасывается, иначе фильтр пропускается', () => {
+  it('entity в $to= и $denyallow=: рядом с обычными доменами отбрасывается, иначе пропуск', () => {
     // Правило сужается до обычных доменов — это безопаснее, чем потерять его целиком.
-    expect(
-      single('/ad.js$domain=yandex.*|yandex.ru|ya.ru').rule.condition.initiatorDomains,
-    ).toEqual(['ya.ru', 'yandex.ru']);
-    expect(
-      single('@@/ad.js$xhr,domain=yandex.*|yandex.ru').rule.condition.initiatorDomains,
-    ).toEqual(['yandex.ru']);
     expect(single('/ad.js$to=cdn.*|cdn.example.com').rule.condition.requestDomains).toEqual([
       'cdn.example.com',
     ]);
     // Одни entity, исключаемая entity, $denyallow: без них правило стало бы шире.
-    expect(skipped('/ad.js$domain=yandex.*|ya.*').skip).toBe('entity-domain');
+    expect(skipped('/ad.js$to=cdn.*').skip).toBe('entity-domain');
     expect(skipped('/ad.js$domain=a.com|~sub.a.*').skip).toBe('entity-domain');
     expect(skipped('*$script,3p,denyallow=cdn.*|cdn.example.com,domain=a.com').skip).toBe(
       'entity-domain',
@@ -310,7 +304,7 @@ describe('пропуск неподдерживаемого', () => {
     ['||a.com^$strict1p', 'unsupported-option'],
     ['||a.com^$replace=/a/b/', 'unsupported-option'],
     ['||a.com^$foobar', 'unknown-option'],
-    ['||a.com^$domain=google.*', 'entity-domain'],
+    ['||a.com^$domain=~google.*', 'entity-domain'],
     ['||a.com^$domain=~[::1]', 'invalid-domain'],
     ['/addyn|*|adtech;', 'invalid-pattern'],
     ['/ad banner.gif', 'invalid-pattern'],

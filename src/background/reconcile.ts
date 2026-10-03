@@ -1,5 +1,5 @@
-// Приведение состояния declarativeNetRequest, скрипта YouTube, скриптлетов и значка в соответствие
-// с настройками.
+// Приведение состояния declarativeNetRequest (rulesets, правило области действия, правила для
+// entity), скрипта YouTube, скриптлетов и значка в соответствие с настройками.
 // Идемпотентно: можно вызывать сколько угодно раз, лишних вызовов API не делается.
 // Вызывается при установке/обновлении (набор включённых rulesets не переживает обновление
 // расширения), при старте браузера и после каждого изменения настроек.
@@ -7,6 +7,7 @@ import { FILTER_LIST_IDS } from '../shared/filter-lists.ts';
 import { NO_ROOM_KEY, normalizeNoRoom } from '../shared/rulesets-status.ts';
 import type { Settings } from '../shared/settings.ts';
 import { YOUTUBE_SCRIPT_ID, youtubeScript } from '../shared/youtube.ts';
+import { reconcileEntityRules } from './entity-rules.ts';
 import { reconcileScriptlets } from './scriptlets.ts';
 
 const BADGE_BACKGROUND = '#b71c1c';
@@ -130,18 +131,17 @@ function sameRule(
   );
 }
 
+/** Управляет только своим правилом (id 1): остальные динамические правила — для entity. */
 async function reconcileScope(settings: Settings): Promise<void> {
   const desired = scopeRule(settings);
-  const current = await chrome.declarativeNetRequest.getDynamicRules();
-  const [only] = current;
-  const upToDate =
-    desired === null
-      ? current.length === 0
-      : current.length === 1 && !!only && sameRule(only, desired);
+  const current = (await chrome.declarativeNetRequest.getDynamicRules()).find(
+    (rule) => rule.id === ALLOWLIST_RULE_ID,
+  );
+  const upToDate = desired === null ? !current : !!current && sameRule(current, desired);
   if (upToDate) return;
   // Удаление и добавление в одном вызове — атомарно.
   await chrome.declarativeNetRequest.updateDynamicRules({
-    removeRuleIds: current.map((rule) => rule.id),
+    removeRuleIds: current ? [ALLOWLIST_RULE_ID] : [],
     addRules: desired ? [desired] : [],
   });
 }
@@ -193,6 +193,7 @@ async function reconcileYoutube(settings: Settings): Promise<void> {
 export async function reconcile(settings: Settings): Promise<void> {
   await reconcileRulesets(settings);
   await reconcileScope(settings);
+  await reconcileEntityRules(settings);
   await reconcileYoutube(settings);
   await reconcileScriptlets(settings);
   await reconcileAction(settings);

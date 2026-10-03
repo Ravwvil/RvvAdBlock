@@ -42,6 +42,8 @@ test.describe('сетевая блокировка', () => {
       // (правило «*.svg#» из списка uBO), ни скрипт с хоста, который никто не блокирует.
       ['cdn.localhost', '/sprite.svg'],
       ['rr-free.localhost', '/lib.js'],
+      // Фильтр с $domain=entitysite.* на этом сайте не действует.
+      ['entityad.localhost', '/ad.js'],
     ];
     for (const [host, path] of blocked) {
       expect(server.requested(host, path), `${host}${path} должен быть заблокирован`).toBe(false);
@@ -53,6 +55,7 @@ test.describe('сетевая блокировка', () => {
     expect(loaded.sort()).toEqual([
       'ads.localhost/allowed-by-list.js',
       'cdn.localhost/ok.js',
+      'entityad.localhost/ad.js',
       'other-platform.localhost/ok.js',
       'rr-free.localhost/lib.js',
     ]);

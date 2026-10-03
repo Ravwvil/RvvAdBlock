@@ -196,16 +196,21 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
 
 export type ChromeMock = ReturnType<typeof createChromeMock>;
 
+export const EMPTY_SCRIPTLETS_META = { bundles: [], dynamic: [], excludedHosts: [] };
+export const EMPTY_ENTITY_RULES = { blockCount: 0, templates: [] };
+
 /**
  * Раздаёт через fetch файлы «пакета» по путям вида chrome-extension://test-extension-id/<path>.
- * По умолчанию в пакете только пустой scriptlets/meta.json.
+ * Файл шаблонов правил для entity есть всегда (пустой, если тест не задал свой): без него
+ * reconcile не работает.
  */
 export function servePackageFiles(files: ReadonlyMap<string, unknown>): void {
+  const all = new Map<string, unknown>([['entity-rules.json', EMPTY_ENTITY_RULES], ...files]);
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) => {
       const path = url.replace('chrome-extension://test-extension-id/', '');
-      const body = files.get(path);
+      const body = all.get(path);
       return Promise.resolve(
         body === undefined
           ? new Response('', { status: 404 })
@@ -214,8 +219,6 @@ export function servePackageFiles(files: ReadonlyMap<string, unknown>): void {
     }),
   );
 }
-
-export const EMPTY_SCRIPTLETS_META = { bundles: [], dynamic: [], excludedHosts: [] };
 
 /** Подменяет глобальный chrome и сбрасывает кэш модулей, чтобы они подхватили мок. */
 export async function installChromeMock(options: ChromeMockOptions = {}): Promise<ChromeMock> {

@@ -73,7 +73,16 @@ export interface ConvertedRule {
    * (см. resolveRedirectRules); иначе оно подменяло бы и обычные ресурсы сайта.
    */
   readonly onlyIfBlocked?: string;
+  /**
+   * Шаблон правила для entity («site.*» в $domain=): в статический ruleset не входит. В условии
+   * вместо доменов стоит ENTITY_PLACEHOLDER; service worker создаёт по шаблону динамическое
+   * правило для хостов, подходящих под эти entity (см. src/converter/entity-rules.ts).
+   */
+  readonly entities?: readonly string[];
 }
+
+/** Домен-заглушка в условии шаблона правила для entity (зона .invalid не существует). */
+export const ENTITY_PLACEHOLDER = 'entity.invalid';
 
 export interface NetworkConversion {
   readonly rules: readonly ConvertedRule[];
@@ -195,6 +204,8 @@ interface ParsedOptions {
   domainType: DomainType | null;
   includeDomains: string[];
   excludeDomains: string[];
+  /** Entity из $domain= («site.*»): для них получаются шаблоны динамических правил. */
+  includeEntities: string[];
   requestInclude: string[];
   requestExclude: string[];
   /** $domain= и $to= как в фильтре, вместе с entity («site.*»): для таблицы всплывающих окон. */
@@ -256,9 +267,10 @@ function parseDomainList(value: string): ParsedDomains | Skip {
 }
 
 /**
- * Entity DNR не выражает. Если в списке «где действует» есть и обычные домены, entity
+ * Entity в $to= и $denyallow= DNR не выражает. Если в списке «куда» есть и обычные домены, entity
  * отбрасываются: правило сужается до обычных доменов, а не пропадает целиком. Исключаемую entity
  * («~site.*») и список из одних entity отбросить нельзя — правило стало бы шире, чем задумано.
+ * Для $domain= entity дают шаблон динамического правила; мешает только «~site.*».
  */
 function entityProblem(domains: ParsedDomains, dropEntities = true): Skip | null {
   if (domains.excludeEntities.length > 0) return skip('entity-domain');
@@ -314,6 +326,7 @@ function parseOptions(text: string): ParsedOptions | Skip {
     domainType: null,
     includeDomains: [],
     excludeDomains: [],
+    includeEntities: [],
     requestInclude: [],
     requestExclude: [],
     from: { include: [], exclude: [] },
@@ -370,9 +383,10 @@ function parseOptions(text: string): ParsedOptions | Skip {
         if (!value) return skip('invalid-domain');
         const domains = parseDomainList(value);
         if ('skip' in domains) return domains;
-        options.dnrProblem ??= entityProblem(domains);
+        if (domains.excludeEntities.length > 0) options.dnrProblem ??= skip('entity-domain');
         options.includeDomains = domains.include;
         options.excludeDomains = domains.exclude;
+        options.includeEntities = domains.includeEntities;
         options.from = {
           include: [...domains.include, ...domains.includeEntities],
           exclude: [...domains.exclude, ...domains.excludeEntities],
@@ -882,6 +896,10 @@ export function convertNetworkFilter(
   return popups.length > 0 ? { ...dnr, popups } : dnr;
 }
 
+/**
+ * Правила DNR из фильтра. Entity в $domain= («site.*») DNR не выражает: для них получается шаблон
+ * — то же правило с доменом-заглушкой, — а обычные домены из того же списка дают обычное правило.
+ */
 function convertToDnr(
   exception: boolean,
   options: ParsedOptions,
@@ -890,7 +908,43 @@ function convertToDnr(
   conversionOptions: NetworkConversionOptions,
 ): NetworkConversion | Skip {
   if (options.dnrProblem) return options.dnrProblem;
+  const convert = (variant: ParsedOptions): NetworkConversion | Skip =>
+    convertVariant(exception, variant, regexBody, urlFilter, conversionOptions);
+  const entities = options.includeEntities;
+  if (entities.length === 0) return convert(options);
 
+  const plain = options.includeDomains.length > 0 ? convert(options) : null;
+  if (plain !== null && isSkip(plain)) return plain;
+  const template = convert({ ...options, includeDomains: [ENTITY_PLACEHOLDER] });
+  if (isSkip(template)) return plain ?? template;
+
+  // Исключения косметики понимают entity сами: домен-заглушка заменяется именами entity. Для
+  // $document (отключение скриптлетов по шаблонам адресов) entity не годится.
+  const hostExceptions = template.hostExceptions
+    .filter((e) => !e.document && e.domains.includes(ENTITY_PLACEHOLDER))
+    .map((e) => ({
+      ...e,
+      domains: e.domains.flatMap((d) => (d === ENTITY_PLACEHOLDER ? entities : [d])),
+    }));
+  return {
+    rules: [
+      ...(plain?.rules ?? []),
+      ...template.rules.map((rule) => ({ ...rule, mergeHost: null, entities })),
+    ],
+    hostExceptions: [...(plain?.hostExceptions ?? []), ...hostExceptions],
+    // Исключения модификаторов сверяются с доменами правил при сборке — entity им не подходит.
+    modifierExceptions: plain?.modifierExceptions ?? [],
+    popups: [],
+  };
+}
+
+function convertVariant(
+  exception: boolean,
+  options: ParsedOptions,
+  regexBody: string | null,
+  urlFilter: string | null,
+  conversionOptions: NetworkConversionOptions,
+): NetworkConversion | Skip {
   // Условие по URL.
   let urlCondition: DnrCondition;
   if (regexBody !== null) {

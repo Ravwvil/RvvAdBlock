@@ -73,7 +73,7 @@ const listsItems = byId('lists-items');
 const listsStatus = byId('lists-status');
 
 let settings: Settings;
-let filtersMeta: FiltersMeta = { lists: [] };
+let filtersMeta: FiltersMeta = { lists: [], entityRules: { firstId: 0, blockMaxId: -1 } };
 /** Списки, чьи сетевые правила Chrome не включил из-за общего лимита (пишет service worker). */
 let noRoom: FilterListId[] = [];
 /** Что сейчас отрисовано в белом списке — чтобы не перестраивать его без нужды и не терять фокус. */

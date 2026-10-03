@@ -14,7 +14,7 @@ export const SKIP_REASONS = {
   'redirect-type-mismatch': 'тип запроса не подходит к заглушке $redirect',
   'invalid-option-value': 'некорректное значение модификатора',
   'entity-domain':
-    'домен вида site.* (entity) не поддерживается DNR, а отбросить его нельзя: других доменов нет или это ~site.*',
+    'домен вида site.* (entity) DNR не выражает: исключаемый ~site.* или entity в $to= / $denyallow=',
   'invalid-domain': 'некорректный домен',
   'invalid-pattern': 'некорректный шаблон URL',
   'too-broad': 'шаблон без ограничений заблокировал бы всё',

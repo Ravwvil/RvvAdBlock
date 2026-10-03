@@ -4,6 +4,7 @@
 // поэтому используется getMatchedRules. Он доступен благодаря activeTab, который Chrome выдаёт при
 // открытии popup. Чтобы не считать блокировки предыдущей страницы вкладки, берётся только то, что
 // сработало после начала загрузки текущего документа (performance.timeOrigin).
+import { DYNAMIC_RULESET_ID } from '../shared/entity-rules.ts';
 import type { FiltersMeta } from '../shared/filters-meta.ts';
 
 export function countBlocked(
@@ -11,9 +12,15 @@ export function countBlocked(
   meta: FiltersMeta,
 ): number {
   const blockMaxId = new Map<string, number>(meta.lists.map((l) => [l.id, l.blockMaxId]));
+  const entity = meta.entityRules;
   return matched.filter(({ rule }) => {
+    // Динамические правила: блокирующие — только правила для entity-доменов из этого диапазона
+    // id; правило области действия защиты (id 1) — исключение.
+    if (rule.rulesetId === DYNAMIC_RULESET_ID) {
+      return rule.ruleId >= entity.firstId && rule.ruleId <= entity.blockMaxId;
+    }
     const max = blockMaxId.get(rule.rulesetId);
-    // Правила с id ≤ blockMaxId — блокирующие; остальные (и динамический белый список) — исключения.
+    // Правила с id ≤ blockMaxId — блокирующие; остальные — исключения и модификаторы.
     return max !== undefined && rule.ruleId <= max;
   }).length;
 }

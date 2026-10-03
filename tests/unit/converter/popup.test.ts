@@ -142,10 +142,10 @@ describe('конвертация $popup', () => {
   });
 
   it('entity в $domain не мешает записи таблицы, даже когда правило DNR невозможно', () => {
-    const result = convert('||ad.example^$popup,script,domain=vipbox.*');
+    const result = convert('||ad.example^$popup,script,domain=~vipbox.*');
     expect(result.rules).toEqual([]);
     expect(result.popups).toEqual([
-      { exception: false, rule: { h: 'ad.example', d: ['vipbox.*'] } },
+      { exception: false, rule: { h: 'ad.example', nd: ['vipbox.*'] } },
     ]);
   });
 

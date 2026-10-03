@@ -7,6 +7,7 @@ const meta = {
     { id: 'easylist', blockMaxId: 100 },
     { id: 'easyprivacy', blockMaxId: 50 },
   ],
+  entityRules: { firstId: 1000, blockMaxId: 1004 },
 } as unknown as FiltersMeta;
 
 const match = (
@@ -20,7 +21,7 @@ const match = (
 
 describe('countBlocked', () => {
   // Граница blockMaxId включает и подмену на заглушку ($redirect): такие правила идут первыми.
-  it('считает только блокирующие правила статических rulesets', () => {
+  it('считает только блокирующие правила', () => {
     expect(
       countBlocked(
         [
@@ -29,11 +30,19 @@ describe('countBlocked', () => {
           match('easylist', 101), // исключение @@
           match('easyprivacy', 7),
           match('easyprivacy', 51), // исключение @@
-          match('_dynamic', 1), // белый список
+          match('_dynamic', 1), // правило области действия защиты
+          match('_dynamic', 1000), // блокирующее правило для entity-домена
+          match('_dynamic', 1004),
+          match('_dynamic', 1005), // исключение или модификатор для entity-домена
           match('unknown', 1),
         ],
         meta,
       ),
-    ).toBe(3);
+    ).toBe(5);
+  });
+
+  it('без блокирующих шаблонов динамические правила не считаются', () => {
+    const none = { ...meta, entityRules: { firstId: 1000, blockMaxId: 999 } };
+    expect(countBlocked([match('_dynamic', 1000), match('easylist', 1)], none)).toBe(1);
   });
 });

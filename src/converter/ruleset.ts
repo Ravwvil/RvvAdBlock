@@ -192,7 +192,9 @@ export function buildRuleset(
     modifierExceptions: { dropped: 0, narrowed: 0 },
     redirectRuleDropped: 0,
   };
-  const resolved = resolveRedirectRules(input, options.blockedHosts ?? new Map());
+  // Шаблоны правил для entity («site.*») собираются отдельно — см. entity-rules.ts.
+  const own = input.filter((item) => item.entities === undefined);
+  const resolved = resolveRedirectRules(own, options.blockedHosts ?? new Map());
   stats.redirectRuleDropped = resolved.dropped;
   const converted = applyModifierExceptions(
     resolved.rules,

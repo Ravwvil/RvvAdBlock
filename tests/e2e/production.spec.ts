@@ -4,6 +4,11 @@ import { join } from 'node:path';
 import type { DnrRule } from '../../src/converter/dnr-types.ts';
 import type { CosmeticMeta, Shard } from '../../src/shared/cosmetic-format.ts';
 import { HIDE_DECLARATION } from '../../src/shared/cosmetic-format.ts';
+import {
+  ENTITY_RULE_ID_BASE,
+  ENTITY_RULES_PATH,
+  type EntityRulesFile,
+} from '../../src/shared/entity-rules.ts';
 import type { ProceduralSelector } from '../../src/shared/procedural.ts';
 import { FILTER_LISTS } from '../../src/shared/filter-lists.ts';
 import type { FiltersMeta } from '../../src/shared/filters-meta.ts';
@@ -28,6 +33,10 @@ interface ExtensionInfo {
 type DeveloperPrivate = { getExtensionInfo(id: string): Promise<ExtensionInfo> };
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T;
+
+/** Шаблоны динамических правил для entity-доменов («site.*» в $domain=). */
+const entityTemplates = (): EntityRulesFile['templates'] =>
+  readJson<EntityRulesFile>(join(DIST_PROD, ENTITY_RULES_PATH)).templates;
 
 let ext: ExtensionHandle | undefined;
 let profile: string;
@@ -145,12 +154,16 @@ test.describe('продакшен-сборка', () => {
 
   test('все regex-правила проходят isRegexSupported', async () => {
     const checks: { regex: string; isCaseSensitive: boolean }[] = [];
-    for (const file of readdirSync(join(DIST_PROD, 'rulesets'))) {
-      for (const rule of readJson<DnrRule[]>(join(DIST_PROD, 'rulesets', file))) {
-        const regex = rule.condition.regexFilter;
-        if (regex)
-          checks.push({ regex, isCaseSensitive: !!rule.condition.isUrlFilterCaseSensitive });
-      }
+    const rules = [
+      ...readdirSync(join(DIST_PROD, 'rulesets')).flatMap((file) =>
+        readJson<DnrRule[]>(join(DIST_PROD, 'rulesets', file)),
+      ),
+      // Шаблоны правил для entity-доменов становятся динамическими правилами.
+      ...entityTemplates().map((t) => t.rule as Pick<DnrRule, 'condition'>),
+    ];
+    for (const rule of rules) {
+      const regex = rule.condition.regexFilter;
+      if (regex) checks.push({ regex, isCaseSensitive: !!rule.condition.isUrlFilterCaseSensitive });
     }
     expect(checks.length).toBeGreaterThan(0);
     const unsupported = await extension().evaluate(
@@ -181,12 +194,16 @@ test.describe('продакшен-сборка', () => {
     const declared = new Set(war?.resources);
 
     const targets = new Set<string>();
-    for (const file of readdirSync(join(DIST_PROD, 'rulesets'))) {
-      for (const rule of readJson<DnrRule[]>(join(DIST_PROD, 'rulesets', file))) {
-        if (rule.action.type !== 'redirect') continue;
-        const path = rule.action.redirect.extensionPath;
-        if (path) targets.add(path.slice(1));
-      }
+    const rules = [
+      ...readdirSync(join(DIST_PROD, 'rulesets')).flatMap((file) =>
+        readJson<DnrRule[]>(join(DIST_PROD, 'rulesets', file)),
+      ),
+      ...entityTemplates().map((t) => t.rule as Pick<DnrRule, 'action'>),
+    ];
+    for (const rule of rules) {
+      if (rule.action.type !== 'redirect') continue;
+      const path = rule.action.redirect.extensionPath;
+      if (path) targets.add(path.slice(1));
     }
     expect(targets.size).toBeGreaterThan(10);
     for (const target of targets) {
@@ -197,9 +214,39 @@ test.describe('продакшен-сборка', () => {
     expect([...declared].sort()).toEqual([...targets].sort());
   });
 
+  test('шаблоны правил для entity: Chrome принимает каждый как динамическое правило', async () => {
+    const file = readJson<EntityRulesFile>(join(DIST_PROD, ENTITY_RULES_PATH));
+    expect(file.templates.length).toBeGreaterThan(300);
+    expect(file.blockCount).toBeGreaterThan(200);
+    expect(readJson<FiltersMeta>(join(DIST_PROD, 'filters-meta.json')).entityRules).toEqual({
+      firstId: ENTITY_RULE_ID_BASE,
+      blockMaxId: ENTITY_RULE_ID_BASE + file.blockCount - 1,
+    });
+    // Все шаблоны сразу: так же service worker создаёт правила для запомненных хостов.
+    const rules = file.templates.map((template, index) => ({
+      id: ENTITY_RULE_ID_BASE + index,
+      priority: template.rule.priority,
+      action: template.rule.action,
+      condition: { ...template.rule.condition, [template.field]: ['entity-check.example'] },
+    }));
+    const error = await extension().evaluate(async (addRules) => {
+      const ids = (addRules as { id: number }[]).map((rule) => rule.id);
+      try {
+        await chrome.declarativeNetRequest.updateDynamicRules({
+          addRules: addRules as chrome.declarativeNetRequest.Rule[],
+        });
+        const created = (await chrome.declarativeNetRequest.getDynamicRules()).length;
+        await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: ids });
+        return created >= ids.length ? null : `создано ${created} из ${ids.length}`;
+      } catch (e) {
+        return String(e);
+      }
+    }, rules);
+    expect(error).toBeNull();
+  });
+
   test('таблицы всплывающих окон: есть у каждого списка, выражения компилируются', async () => {
-    if (!ext) throw new Error('Расширение не запущено');
-    const result = await ext.evaluate(
+    const result = await extension().evaluate(
       async (ids) => {
         let hosts = 0;
         let rules = 0;

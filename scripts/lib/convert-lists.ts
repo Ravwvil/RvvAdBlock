@@ -7,6 +7,7 @@ import { BadfilterIndex } from '../../src/converter/badfilter.ts';
 import { collectBadfilters, compileList } from '../../src/converter/compile.ts';
 import { buildCosmetic, type CosmeticOutput } from '../../src/converter/cosmetic-build.ts';
 import type { DnrRule } from '../../src/converter/dnr-types.ts';
+import { buildEntityRules } from '../../src/converter/entity-rules.ts';
 import { checkStaticLimits, manifestEnabled } from '../../src/converter/limits.ts';
 import { formatReport, type ListReport } from '../../src/converter/report.ts';
 import type { RegexVerifier } from '../../src/converter/network.ts';
@@ -20,6 +21,12 @@ import {
   type FiltersMeta,
 } from '../../src/shared/filters-meta.ts';
 import { COSMETIC_DIR, COSMETIC_META_PATH, shardPath } from '../../src/shared/cosmetic-format.ts';
+import {
+  ENTITY_RULES_PATH,
+  entityBlockIdRange,
+  type EntityRulesFile,
+} from '../../src/shared/entity-rules.ts';
+import { MAX_NUMBER_OF_UNSAFE_DYNAMIC_RULES } from '../../src/shared/dnr-limits.ts';
 import { POPUPS_DIR, popupListPath } from '../../src/shared/popups.ts';
 import type { RulesetResource } from './manifest.ts';
 import { ROOT } from './paths.ts';
@@ -84,7 +91,7 @@ export function collectRegexCandidates(profile: BuildProfile): RegexCheck[] {
 }
 
 /** Пути заглушек, на которые ссылаются правила (без ведущего «/»). */
-function usedRedirectFiles(rulesets: readonly (readonly DnrRule[])[]): string[] {
+function usedRedirectFiles(rulesets: readonly (readonly Pick<DnrRule, 'action'>[])[]): string[] {
   const files = new Set<string>();
   for (const rules of rulesets) {
     for (const rule of rules) {
@@ -152,6 +159,11 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
     ruleset: buildRuleset(c.compiled.network, { modifierExceptions, blockedHosts: blocked }),
     popups: buildPopupList(c.compiled.popups),
   }));
+  // Фильтры с entity («site.*») в $domain= — шаблоны динамических правил, одним файлом на все списки.
+  const entityRules = buildEntityRules(
+    compiledLists.map((c) => ({ id: c.list.id, rules: c.compiled.network })),
+    { modifierExceptions, blockedHosts: blocked },
+  );
 
   const cosmetic = buildCosmetic(
     built.map((b) => ({
@@ -195,6 +207,17 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
     })),
   );
   console.log(formatReport(reports, limits));
+  console.log(
+    `Шаблонов правил для entity («site.*»): ${entityRules.templates.length}, ` +
+      `из них блокирующих ${entityRules.blockCount}.`,
+  );
+  // Все шаблоны разом превращаются в динамические правила в худшем случае; запас — с избытком.
+  if (entityRules.templates.length > MAX_NUMBER_OF_UNSAFE_DYNAMIC_RULES) {
+    throw new Error(
+      `Шаблонов правил для entity ${entityRules.templates.length} — больше лимита динамических ` +
+        `правил (${MAX_NUMBER_OF_UNSAFE_DYNAMIC_RULES}).`,
+    );
+  }
 
   const reportDir = join(ROOT, 'build', 'reports');
   mkdirSync(reportDir, { recursive: true });
@@ -234,7 +257,8 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
       blockMaxId: ruleset.blockMaxId,
     });
   }
-  const meta: FiltersMeta = { lists: metaLists };
+  const meta: FiltersMeta = { lists: metaLists, entityRules: entityBlockIdRange(entityRules) };
+  writeEntityRules(options.outDir, entityRules);
   writeFileSync(join(options.outDir, FILTERS_META_PATH), JSON.stringify(meta, null, 2) + '\n');
   writeCosmetic(options.outDir, cosmetic);
   // Таблица всплывающих окон — файл на список, даже пустой: service worker читает их по id.
@@ -242,9 +266,21 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
   for (const { list, popups } of built) {
     writeFileSync(join(options.outDir, popupListPath(list.id)), JSON.stringify(popups));
   }
-  const redirectFiles = usedRedirectFiles(built.map((b) => b.ruleset.rules));
+  const redirectFiles = usedRedirectFiles([
+    ...built.map((b) => b.ruleset.rules),
+    entityRules.templates.map((t) => t.rule as Pick<DnrRule, 'action'>),
+  ]);
   copyRedirectFiles(options.outDir, redirectFiles);
   return { rulesets, redirectFiles };
+}
+
+/** Шаблоны правил для entity — JSON, по шаблону на строку (читаемо и удобно для diff). */
+function writeEntityRules(outDir: string, file: EntityRulesFile): void {
+  const templates = file.templates.map((t) => JSON.stringify(t)).join(',\n');
+  writeFileSync(
+    join(outDir, ENTITY_RULES_PATH),
+    `{"blockCount":${file.blockCount},"templates":[\n${templates}\n]}\n`,
+  );
 }
 
 /** Заглушки uBO, на которые ссылаются правила, — в пакет (vendor/ubo/web_accessible_resources). */

@@ -48,6 +48,8 @@ frameparent.localhost>>##+js(set, frameFlag, true)
 /landing-ad.html$popup,domain=popsite.localhost
 ! Окно из фрейма чужого сайта: $domain= сверяется с фреймом, в котором нажал пользователь.
 *$popup,third-party,domain=popframe.*
+! Сетевое правило для entity: действует на сайте с любым доменом верхнего уровня.
+||entityad.localhost^$script,domain=entitysite.*
 ! Процедурная косметика и стили.
 procedural.localhost##.card:has-text(Реклама)
 procedural.localhost##.label:has-text(Спонсор):upward(2)

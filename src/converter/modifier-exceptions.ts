@@ -124,7 +124,17 @@ export function applyModifierExceptions(
       if (condition === null) break;
     }
     // Там, где модификатор отменён, остаётся блокировка ($redirect = блокировка + подмена).
-    const fallback = touched && rule.fallback ? [{ rule: rule.fallback, mergeHost: null }] : [];
+    // Запасное правило шаблона для entity — тоже шаблон.
+    const fallback: ConvertedRule[] =
+      touched && rule.fallback
+        ? [
+            {
+              rule: rule.fallback,
+              mergeHost: null,
+              ...(rule.entities ? { entities: rule.entities } : {}),
+            },
+          ]
+        : [];
     if (condition === null) {
       stats.dropped++;
       out.push(...fallback);
