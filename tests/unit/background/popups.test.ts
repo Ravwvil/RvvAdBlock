@@ -117,6 +117,27 @@ describe('handleTabCreated', () => {
     expect(await opened({ pendingUrl: AD })).toBe(true);
   });
 
+  it('щелчок сразу после открытия (второй из двойного нажатия) закрытию не мешает', async () => {
+    await setup();
+    // Окно открылось под указателем, и второй щелчок пришёлся уже в него.
+    setTimeout(() => clicked('https://ad.example', '', Date.now(), POPUP), 150);
+    navigates(400, { url: AD });
+    expect(await opened({ url: 'about:blank' })).toBe(true);
+  });
+
+  it('вкладка не отвечает на чтение нажатия — закрывается, не дожидаясь ответа', async () => {
+    await setup();
+    const opener = clicks.get(OPENER) ?? [];
+    mock.chrome.scripting.executeScript.mockImplementation((injection) =>
+      injection.target.tabId === OPENER
+        ? Promise.resolve(opener as never)
+        : // Рекламная страница показала alert при загрузке: скрипт в неё не попадает.
+          new Promise<never>(() => undefined),
+    );
+    expect(await opened({ pendingUrl: AD })).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('вкладку без источника (закладки, другая программа) не проверяет', async () => {
     await setup();
     expect(await opened({ pendingUrl: AD }, null)).toBe(false);

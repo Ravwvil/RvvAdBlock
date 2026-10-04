@@ -48,6 +48,17 @@ export const POPUP_WINDOW_MS = 10_000;
  * Вкладка, созданная позже, открыта не страницей.
  */
 export const CLICK_WINDOW_MS = 5000;
+/**
+ * Нажатие в новой вкладке считается переходом пользователя, только если случилось не раньше
+ * этого срока после её создания: второй щелчок двойного нажатия приходится уже в открывшееся
+ * окно, а перейти по ссылке на новой странице за секунду нельзя.
+ */
+const CANDIDATE_CLICK_MIN_AGE_MS = 1000;
+/**
+ * Сколько ждать ответа вкладки о нажатии перед закрытием. Рекламная страница может не ответить
+ * вовсе (alert при загрузке, долгая задача) — тогда считается, что нажатия не было.
+ */
+const CANDIDATE_CLICK_TIMEOUT_MS = 400;
 /** Паузы между первыми опросами: адрес появляется через 5–25 мс после создания вкладки. */
 const POLL_DELAYS_MS = [5, 10, 20, 40, 80, 150];
 /** Дальше — реже: так ловятся переходы уже загруженной вкладки (about:blank → реклама). */
@@ -165,6 +176,19 @@ function shouldClose(opener: Opener, url: string): boolean {
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Результат promise или fallback, если он не готов за ms миллисекунд. */
+async function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Обработчик chrome.tabs.onCreated: следит за вкладкой, открытой страницей, и закрывает её, если
  * её адрес подошёл под фильтр $popup. Завершается, когда вкладка закрыта или истёк срок.
@@ -208,8 +232,8 @@ export async function handleTabCreated(tab: chrome.tabs.Tab): Promise<void> {
       // Пользователь уже нажимал в этой вкладке — значит, это его переход, а не реклама (в uBO
       // для этого есть «последняя нажатая ссылка»). Запись читается, пока жив документ, в
       // котором нажали: адрес из фильтров в этот момент обычно ещё только загружается.
-      const clicked = await lastClick(tabId);
-      if (clicked === null || clicked.time < created) {
+      const clicked = await withTimeout(lastClick(tabId), CANDIDATE_CLICK_TIMEOUT_MS, null);
+      if (clicked === null || clicked.time < created + CANDIDATE_CLICK_MIN_AGE_MS) {
         // Вкладку могли закрыть за это время — это не ошибка.
         await chrome.tabs.remove(tabId).catch(() => undefined);
       }

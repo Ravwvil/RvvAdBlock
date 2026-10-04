@@ -83,6 +83,10 @@ async function apply(request: UiRequest): Promise<void> {
     changed = true;
     render();
   } catch (error) {
+    // Настройки могли сохраниться, даже если применить их целиком не удалось: показываем то,
+    // что действует на самом деле, а не прежнее положение переключателей.
+    settings = await call({ type: 'getSettings' }).catch(() => settings);
+    render();
     errorEl.textContent = t(errorCode(error));
     errorEl.hidden = false;
   }

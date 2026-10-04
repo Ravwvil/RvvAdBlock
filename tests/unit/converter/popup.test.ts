@@ -261,6 +261,24 @@ describe('matchPopup', () => {
     expect(matchPopup(lists, from('vipbox.company.com', 'https://any.org/'))).toBe(false);
   });
 
+  it('неточность entity — всегда в сторону «не закрывать»', () => {
+    // Исключение для «pepper.*» действует и на сайте с суффиксом, которого приближение не знает.
+    const excepted = prepare({ hosts: ['ad.example'], exceptions: [{ d: ['pepper.*'] }] });
+    expect(matchPopup(excepted, from('www.pepper.pl', 'https://ad.example/'))).toBe(false);
+    expect(matchPopup(excepted, from('pepper.pp.ua', 'https://ad.example/'))).toBe(false);
+    expect(matchPopup(excepted, from('other.org', 'https://ad.example/'))).toBe(true);
+    // «Кроме site.*» у блокирующего фильтра — тоже широко; у исключения — точно.
+    const blocking = prepare({ rules: [{ h: 'ad.example', nd: ['kino.*'] }] });
+    expect(matchPopup(blocking, from('kino.pp.ua', 'https://ad.example/'))).toBe(false);
+    const narrowed = prepare({ hosts: ['ad.example'], exceptions: [{ nd: ['kino.*'] }] });
+    expect(matchPopup(narrowed, from('kino.pp.ua', 'https://ad.example/'))).toBe(false);
+    expect(matchPopup(narrowed, from('kino.tv', 'https://ad.example/'))).toBe(true);
+    // То же для $to=.
+    const to = prepare({ rules: [{ re: '\\/go', t: ['promo.*'] }] });
+    expect(matchPopup(to, from('site.com', 'https://promo.net/go'))).toBe(true);
+    expect(matchPopup(to, from('site.com', 'https://promo.company.net/go'))).toBe(false);
+  });
+
   it('слишком длинный адрес сверяется только по хостам, без регулярных выражений', () => {
     const lists = prepare({ hosts: ['ad.example'], rules: [{ re: '\\/click\\?' }] });
     const tail = 'x'.repeat(MAX_POPUP_URL_LENGTH);

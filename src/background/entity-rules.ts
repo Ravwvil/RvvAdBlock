@@ -12,6 +12,8 @@ import {
   ENTITY_RULE_ID_BASE,
   ENTITY_RULES_PATH,
   entityDynamicRules,
+  isExactEntityMatch,
+  isPermissiveTemplate,
   matchEntities,
   normalizeEntityHosts,
   type EntityHosts,
@@ -28,6 +30,8 @@ interface PreparedEntityRules {
   readonly file: EntityRulesFile;
   /** Все entity из шаблонов — чтобы быстро понять, нужен ли хост вообще. */
   readonly entities: ReadonlySet<string>;
+  /** Entity разрешающих шаблонов: им годится и неточное совпадение с хостом. */
+  readonly permissive: ReadonlySet<string>;
 }
 
 let filePromise: Promise<PreparedEntityRules> | null = null;
@@ -38,7 +42,11 @@ function loadEntityRules(): Promise<PreparedEntityRules> {
       throw new Error(`Не удалось загрузить ${ENTITY_RULES_PATH}: ${response.status}`);
     }
     const file = (await response.json()) as EntityRulesFile;
-    return { file, entities: new Set(file.templates.flatMap((t) => t.entities)) };
+    return {
+      file,
+      entities: new Set(file.templates.flatMap((t) => t.entities)),
+      permissive: new Set(file.templates.filter(isPermissiveTemplate).flatMap((t) => t.entities)),
+    };
   });
   // Ошибку не кэшируем — следующий вызов попробует снова.
   filePromise.catch(() => (filePromise = null));
@@ -104,7 +112,10 @@ export async function handleEntityHost(
 
   const [settings, prepared] = await Promise.all([loadSettings(), loadEntityRules()]);
   if (!isSiteProtected(settings, top)) return;
-  const pairs = matchEntities(own, prepared.entities);
+  // Запоминаются только пары, по которым будет создано хотя бы одно правило.
+  const pairs = matchEntities(own, prepared.entities).filter(
+    ([entity, domain]) => isExactEntityMatch(entity, domain) || prepared.permissive.has(entity),
+  );
   if (pairs.length === 0) return;
   // Чаще всего хост уже запомнен — тогда очередь не нужна.
   const known = await loadEntityHosts();

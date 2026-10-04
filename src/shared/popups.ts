@@ -5,7 +5,7 @@
 // сверяет сам service worker: с адресом вкладки, которую открыла страница.
 import { siteOf } from './domain.ts';
 import type { FilterListId } from './filter-lists.ts';
-import { hostEntities } from './entity-rules.ts';
+import { hostEntities, isExactEntityMatch } from './entity-rules.ts';
 import { hostnameChain } from './scriptlet-keys.ts';
 
 export const POPUPS_DIR = 'popups';
@@ -83,16 +83,34 @@ interface MatchContext {
   readonly url: string | null;
   /** Хост адреса и его родительские домены. */
   readonly chain: readonly string[];
-  /** То же и entity-ключи («site.*») — для $to=. */
-  readonly targetKeys: ReadonlySet<string>;
-  /** Хост источника, его родительские домены и entity-ключи — для $domain=. */
-  readonly sourceKeys: ReadonlySet<string>;
+  /** Ключи хоста адреса — для $to=. */
+  readonly target: HostKeys;
+  /** Ключи хоста источника — для $domain=. */
+  readonly source: HostKeys;
   readonly thirdParty: boolean;
 }
 
-/** Хост, его родительские домены и entity («site.*»), под которые он подходит. */
-const hostKeys = (host: string): Set<string> =>
-  new Set([...hostnameChain(host), ...hostEntities(host).map(([entity]) => entity)]);
+/**
+ * Хост, его родительские домены и entity («site.*»), под которые он подходит. exact — только
+ * точные совпадения с entity, wide — любые (см. isExactEntityMatch): условие, из-за которого
+ * вкладка закроется, сверяется по exact, а условие, которое её спасает, — по wide.
+ */
+interface HostKeys {
+  readonly exact: ReadonlySet<string>;
+  readonly wide: ReadonlySet<string>;
+}
+
+function hostKeys(host: string): HostKeys {
+  const chain = hostnameChain(host);
+  const pairs = hostEntities(host);
+  return {
+    exact: new Set([
+      ...chain,
+      ...pairs.filter(([e, d]) => isExactEntityMatch(e, d)).map(([entity]) => entity),
+    ]),
+    wide: new Set([...chain, ...pairs.map(([entity]) => entity)]),
+  };
+}
 
 const intersects = (items: readonly string[], keys: ReadonlySet<string>): boolean =>
   items.some((item) => keys.has(item));
@@ -109,15 +127,20 @@ function regexOf(prepared: PreparedRule): RegExp | null {
   return prepared.regex;
 }
 
-function ruleMatches(prepared: PreparedRule, ctx: MatchContext): boolean {
+/** blocking — фильтр закрывает вкладку; иначе это исключение, которое её оставляет. */
+function ruleMatches(prepared: PreparedRule, ctx: MatchContext, blocking: boolean): boolean {
   const { rule } = prepared;
+  // Домены «где действует» у блокирующего фильтра — точно, «где не действует» — широко; у
+  // исключения — наоборот: неточность entity всегда в сторону «не закрывать».
+  const applies = blocking ? 'exact' : 'wide';
+  const excluded = blocking ? 'wide' : 'exact';
   if (rule.h !== undefined && !ctx.chain.includes(rule.h)) return false;
   if (rule.p === 1 && !ctx.thirdParty) return false;
   if (rule.p === -1 && ctx.thirdParty) return false;
-  if (rule.d && !intersects(rule.d, ctx.sourceKeys)) return false;
-  if (rule.nd && intersects(rule.nd, ctx.sourceKeys)) return false;
-  if (rule.t && !intersects(rule.t, ctx.targetKeys)) return false;
-  if (rule.nt && intersects(rule.nt, ctx.targetKeys)) return false;
+  if (rule.d && !intersects(rule.d, ctx.source[applies])) return false;
+  if (rule.nd && intersects(rule.nd, ctx.source[excluded])) return false;
+  if (rule.t && !intersects(rule.t, ctx.target[applies])) return false;
+  if (rule.nt && intersects(rule.nt, ctx.target[excluded])) return false;
   if (rule.re === undefined) return true;
   return ctx.url !== null && (regexOf(prepared)?.test(ctx.url) ?? false);
 }
@@ -130,15 +153,15 @@ export function matchPopup(lists: readonly PreparedPopupList[], request: PopupRe
   const ctx: MatchContext = {
     url: request.url.length > MAX_POPUP_URL_LENGTH ? null : request.url,
     chain: hostnameChain(request.host),
-    targetKeys: hostKeys(request.host),
-    sourceKeys: hostKeys(request.sourceHost),
+    target: hostKeys(request.host),
+    source: hostKeys(request.sourceHost),
     thirdParty: siteOf(request.host) !== siteOf(request.sourceHost),
   };
   const blocked = lists.some(
     (list) =>
       ctx.chain.some((host) => list.hosts.has(host)) ||
-      list.rules.some((rule) => ruleMatches(rule, ctx)),
+      list.rules.some((rule) => ruleMatches(rule, ctx, true)),
   );
   if (!blocked) return false;
-  return !lists.some((list) => list.exceptions.some((rule) => ruleMatches(rule, ctx)));
+  return !lists.some((list) => list.exceptions.some((rule) => ruleMatches(rule, ctx, false)));
 }

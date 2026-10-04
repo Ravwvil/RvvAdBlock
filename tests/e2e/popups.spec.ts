@@ -239,6 +239,9 @@ test.describe('всплывающие окна', () => {
       extension.context.waitForEvent('page'),
       openBy(extension, page, '#open-plain'),
     ]);
+    // Не мгновенно: щелчок в первую секунду считается вторым из двойного нажатия по сайту.
+    await opened.locator('#go-partner').waitFor();
+    await opened.waitForTimeout(1300);
     await opened.locator('#go-partner').click();
     await opened.waitForURL(/\/landing-ad\.html$/);
     await opened.waitForTimeout(1000);

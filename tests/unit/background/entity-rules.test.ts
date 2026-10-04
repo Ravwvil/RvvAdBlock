@@ -246,10 +246,31 @@ describe('handleEntityHost', () => {
     expect(mock.state.storage[ENTITY_HOSTS_KEY]).toEqual([['fmovies.*', 'fmovies.to']]);
   });
 
-  it('хост, у которого entity — лишь имя поддомена, не запоминается', async () => {
+  it('чужой поддомен с именем entity: блокирующего правила нет, разрешающее — есть', async () => {
     await setup();
-    await handleEntityHost(sender('https://kino.company.com/'), now);
+    // «fmovies.*» есть и в блокирующем шаблоне, и в разрешающем.
+    await handleEntityHost(sender('https://fmovies.company.com/'), now);
+    expect(mock.state.storage[ENTITY_HOSTS_KEY]).toEqual([['fmovies.*', 'fmovies.company.com']]);
+    expect(mock.state.dynamicRules).toEqual([
+      expect.objectContaining({
+        id: ENTITY_RULE_ID_BASE + 1,
+        action: { type: 'allow' },
+        condition: expect.objectContaining({ initiatorDomains: ['fmovies.company.com'] }) as object,
+      }),
+    ]);
+  });
+
+  it('неточное совпадение с entity одних блокирующих шаблонов не запоминается', async () => {
+    await setup();
+    servePackageFiles(
+      new Map<string, unknown>([
+        ['entity-rules.json', { blockCount: 1, templates: [FILE.templates[0]] }],
+        ['scriptlets/meta.json', { bundles: [], dynamic: [], excludedHosts: [] }],
+      ]),
+    );
+    await handleEntityHost(sender('https://fmovies.company.com/'), now);
     expect(mock.state.storage[ENTITY_HOSTS_KEY]).toBeUndefined();
+    expect(mock.chrome.declarativeNetRequest.updateDynamicRules).not.toHaveBeenCalled();
   });
 
   it('повреждённый список хостов в хранилище не мешает', async () => {

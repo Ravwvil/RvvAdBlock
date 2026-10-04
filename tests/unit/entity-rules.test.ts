@@ -4,6 +4,7 @@ import {
   ENTITY_RULE_ID_BASE,
   entityBlockIdRange,
   entityDynamicRules,
+  isExactEntityMatch,
   matchEntities,
   MAX_ENTITY_HOSTS,
   normalizeEntityHosts,
@@ -35,20 +36,30 @@ describe('matchEntities', () => {
     expect(matchEntities('fmovies.to', new Set())).toEqual([]);
   });
 
-  it('заменяемая на «*» часть должна быть похожа на публичный суффикс', () => {
-    const short = new Set(['oxy.*', 'fc.*', 'radio.*', 'www.*', 'fmovies.*']);
+  it('совпадение широкое: по написанию подходит и чужой поддомен с тем же именем', () => {
+    expect(matchEntities('www.example.com', entities)).toEqual([['www.*', 'www.example.com']]);
+    expect(matchEntities('fmovies.pp.ua', entities)).toEqual([['fmovies.*', 'fmovies.pp.ua']]);
+  });
+});
+
+describe('isExactEntityMatch', () => {
+  it.each([
+    // Сам сайт, в том числе в национальной зоне с общим вторым уровнем.
+    ['oxy.*', 'oxy.st', true],
+    ['fc.*', 'fc.com.tr', true],
+    ['mail.yandex.*', 'mail.yandex.ru', true],
+    ['site.co.*', 'site.co.uk', true],
     // Поддомен чужого сайта с тем же именем — не сайт из entity.
-    expect(matchEntities('www.example.com', short)).toEqual([]);
-    expect(matchEntities('oxy.company.com', short)).toEqual([]);
-    expect(matchEntities('fc.yahoo.com', short)).toEqual([]);
-    expect(matchEntities('radio.ya.ru', short)).toEqual([]);
-    expect(matchEntities('radio.yandex.ru', short)).toEqual([]);
-    // Сам сайт — подходит, в том числе в национальной зоне с общим вторым уровнем.
-    expect(matchEntities('oxy.st', short)).toEqual([['oxy.*', 'oxy.st']]);
-    expect(matchEntities('cdn.fc.com.tr', short)).toEqual([['fc.*', 'fc.com.tr']]);
-    // Суффиксы, которых приближение не знает: под entity не попадают.
-    expect(matchEntities('fmovies.pp.ua', short)).toEqual([]);
-    expect(matchEntities('fmovies.pages.dev', short)).toEqual([]);
+    ['www.*', 'www.example.com', false],
+    ['oxy.*', 'oxy.company.com', false],
+    ['fc.*', 'fc.yahoo.com', false],
+    ['radio.*', 'radio.ya.ru', false],
+    ['radio.*', 'radio.yandex.ru', false],
+    // Суффиксы, которых приближение не знает.
+    ['fmovies.*', 'fmovies.pp.ua', false],
+    ['fmovies.*', 'fmovies.pages.dev', false],
+  ])('%s и %s → %s', (entity, domain, expected) => {
+    expect(isExactEntityMatch(entity, domain)).toBe(expected);
   });
 });
 
@@ -160,6 +171,48 @@ describe('entityDynamicRules', () => {
     ]);
     expect(entityDynamicRules(file, [], learned)).toEqual([]);
     expect(entityDynamicRules(file, ['easylist', 'ublock'], [])).toEqual([]);
+  });
+
+  it('блокирующему шаблону годится только точное совпадение, разрешающему — любое', () => {
+    const mixed: EntityRulesFile = {
+      blockCount: 1,
+      templates: [
+        {
+          list: 'ublock',
+          entities: ['oxy.*'],
+          field: 'initiatorDomains',
+          rule: {
+            priority: 1,
+            action: { type: 'block' },
+            condition: { resourceTypes: ['script'] },
+          },
+        },
+        {
+          list: 'ublock',
+          entities: ['oxy.*'],
+          field: 'initiatorDomains',
+          rule: {
+            priority: 2,
+            action: { type: 'allow' },
+            condition: { urlFilter: '||cdn.example^' },
+          },
+        },
+      ],
+    };
+    // Пара с чужим поддоменом могла остаться в хранилище от прежней версии — блокировать по ней нельзя.
+    const hosts: EntityHosts = [
+      ['oxy.*', 'oxy.company.com'],
+      ['oxy.*', 'oxy.st'],
+      ['oxy.*', 'oxy.pp.ua'],
+    ];
+    expect(entityDynamicRules(mixed, ['ublock'], hosts).map((rule) => rule.condition)).toEqual([
+      { resourceTypes: ['script'], initiatorDomains: ['oxy.st'] },
+      { urlFilter: '||cdn.example^', initiatorDomains: ['oxy.company.com', 'oxy.pp.ua', 'oxy.st'] },
+    ]);
+    // Только неточные совпадения: блокирующего правила нет вовсе.
+    expect(entityDynamicRules(mixed, ['ublock'], [['oxy.*', 'oxy.company.com']])).toEqual([
+      expect.objectContaining({ id: ENTITY_RULE_ID_BASE + 1 }),
+    ]);
   });
 
   it('entityBlockIdRange — id блокирующих правил', () => {
