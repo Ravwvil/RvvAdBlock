@@ -102,7 +102,10 @@ describe('handleDynamicScriptlets', () => {
     expect(mock.chrome.scripting.executeScript).toHaveBeenCalledWith({
       target: { tabId: 7, documentIds: ['doc-1'] },
       // Перед бандлом — скрипт-помощник: у «www.fmovies.to» публичный суффикс из одной метки.
-      files: ['scriptlets/psl-1.js', 'scriptlets/ublock/main-dyn-set-constant.js'],
+      files: [
+        'scriptlets/ublock/main-dyn-set-constant.psl1.js',
+        'scriptlets/ublock/main-dyn-set-constant.js',
+      ],
       world: 'MAIN',
       injectImmediately: true,
     });
@@ -112,7 +115,10 @@ describe('handleDynamicScriptlets', () => {
     expect(
       mock.state.contentScripts.find((s) => s.id === 'rvv-sl-ublock-main-dyn-set-constant-s1'),
     ).toMatchObject({
-      js: ['scriptlets/psl-1.js', 'scriptlets/ublock/main-dyn-set-constant.js'],
+      js: [
+        'scriptlets/ublock/main-dyn-set-constant.psl1.js',
+        'scriptlets/ublock/main-dyn-set-constant.js',
+      ],
       matches: ['*://*.www.fmovies.to/*'],
     });
 
@@ -131,7 +137,10 @@ describe('handleDynamicScriptlets', () => {
     await handleDynamicScriptlets(sender('https://fmovies.pp.ua/film'), now);
     expect(mock.chrome.scripting.executeScript).toHaveBeenCalledWith(
       expect.objectContaining({
-        files: ['scriptlets/psl-2.js', 'scriptlets/ublock/main-dyn-set-constant.js'],
+        files: [
+          'scriptlets/ublock/main-dyn-set-constant.psl2.js',
+          'scriptlets/ublock/main-dyn-set-constant.js',
+        ],
       }),
     );
     expect(mock.state.contentScripts.map((s) => s.id)).toContain(

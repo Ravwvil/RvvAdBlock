@@ -262,22 +262,26 @@ async function bundleSource(
 }
 
 /**
- * Скрипты-помощники scriptlets/psl-N.js: сообщают бандлу правил entity, сколько меток хоста
+ * Скрипты-помощники бандла правил entity («<бандл>.pslN.js»): сообщают ему, сколько меток хоста
  * занимает публичный суффикс (см. SUFFIX_LABELS_KEY в src/shared/scriptlet-keys.ts). Service
  * worker ставит нужный помощник прямо перед бандлом; бандл читает число и удаляет свойство.
+ * Файлы у каждого бандла свои: один и тот же файл content script Chrome выполняет во фрейме
+ * только один раз, и общий помощник достался бы лишь первому бандлу.
  */
-function writeSuffixHelpers(outDir: string): void {
+function writeSuffixHelpers(outDir: string, bundleFile: string): number {
+  let bytes = 0;
   for (let labels = 1; labels <= MAX_SUFFIX_LABELS; labels++) {
-    const file = suffixHelperFile(labels);
+    const file = suffixHelperFile(bundleFile, labels);
     if (file === null) continue;
-    writeFileSync(
-      join(outDir, file),
-      `// Длина публичного суффикса хоста для бандла скриптлетов: ${labels}. Сгенерировано ` +
-        'scripts/lib/scriptlet-bundles.ts.\n' +
-        `Object.defineProperty(globalThis, ${JSON.stringify(SUFFIX_LABELS_KEY)}, ` +
-        `{ value: ${labels}, configurable: true, writable: true });\n`,
-    );
+    const text =
+      `// Длина публичного суффикса хоста для бандла ${bundleFile}: ${labels}. Сгенерировано ` +
+      'scripts/lib/scriptlet-bundles.ts.\n' +
+      `Object.defineProperty(globalThis, ${JSON.stringify(SUFFIX_LABELS_KEY)}, ` +
+      `{ value: ${labels}, configurable: true, writable: true });\n`;
+    writeFileSync(join(outDir, file), text);
+    bytes += Buffer.byteLength(text);
   }
+  return bytes;
 }
 
 /**
@@ -351,6 +355,7 @@ export async function writeScriptletBundles(
             .map(([key]) => key);
           dynamic.push({ id, list: list.id, world, file, keys });
           listStats.bundles.dynamic++;
+          listStats.bytes += writeSuffixHelpers(outDir, file);
         } else {
           bundles.push({ id, list: list.id, world, file, hosts: part.hosts });
           listStats.bundles[part.suffix === 'all' ? 'all' : 'hosts']++;
@@ -367,6 +372,5 @@ export async function writeScriptletBundles(
   };
   mkdirSync(join(outDir, SCRIPTLETS_DIR), { recursive: true });
   writeFileSync(join(outDir, SCRIPTLETS_META_PATH), JSON.stringify(meta));
-  writeSuffixHelpers(outDir);
   return { meta, stats };
 }

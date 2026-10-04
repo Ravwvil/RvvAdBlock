@@ -133,13 +133,15 @@ export async function handleDynamicScriptlets(
   const matched = [...(registered ? [] : staticBundlesFor(meta, settings, own)), ...dynamic];
   if (matched.length === 0) return;
 
-  // Перед каждым бандлом entity — скрипт-помощник с длиной публичного суффикса хоста: бандл
-  // читает её и сразу удаляет, поэтому помощник нужен каждому.
-  const helper = suffixHelperFile(entitySuffixLabels(own, suffixes));
-  const filesOf = (bundle: { readonly file: string }): string[] =>
-    helper !== null && dynamic.some((d) => d.file === bundle.file)
-      ? [helper, bundle.file]
-      : [bundle.file];
+  // Перед каждым бандлом entity — его скрипт-помощник с длиной публичного суффикса хоста: бандл
+  // читает её и сразу удаляет.
+  const labels = entitySuffixLabels(own, suffixes);
+  const filesOf = (bundle: { readonly file: string }): string[] => {
+    const helper = dynamic.some((d) => d.file === bundle.file)
+      ? suffixHelperFile(bundle.file, labels)
+      : null;
+    return helper === null ? [bundle.file] : [helper, bundle.file];
+  };
   const worlds: ScriptletWorld[] = ['MAIN', 'ISOLATED'];
   const injections = worlds.map(async (world) => {
     const files = matched.filter((b) => b.world === world).flatMap(filesOf);

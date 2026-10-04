@@ -19,7 +19,7 @@ export function hostnameChain(hostname: string): string[] {
  * Свойство глобального объекта, через которое service worker сообщает бандлу, сколько меток
  * хоста занимает публичный суффикс. Список публичных суффиксов есть только у service worker
  * (src/shared/psl.ts), а выбирает вызовы сам бандл — на странице. Поэтому перед бандлом с
- * правилами entity выполняется крошечный скрипт-помощник scriptlets/psl-N.js, который кладёт
+ * правилами entity выполняется его крошечный скрипт-помощник «<бандл>.pslN.js», который кладёт
  * сюда число N; бандл читает его и сразу удаляет.
  */
 export const SUFFIX_LABELS_KEY = '__rvvSuffixLabels';
@@ -53,23 +53,37 @@ export function wideEntityKeys(chain: readonly string[]): string[] {
   return [...keys];
 }
 
+export interface LookupKeys {
+  /** Ключи, по которым вызовы применяются. */
+  readonly apply: string[];
+  /**
+   * Ключи только для исключений («site.*#@#+js(…)», «~site.*») — когда длина суффикса хоста
+   * неизвестна. Обычные бандлы работают без помощника, а исключения с entity в них есть: по
+   * неточному совпадению вызов отменяется (лишняя отмена безопаснее лишнего вызова).
+   */
+  readonly exceptOnly: string[];
+}
+
 /**
  * Ключи таблицы бандла для документа с хостом own внутри страниц ancestors — как в uBO
  * (scriptlet-filtering-core.js, retrieve): хост с родительскими доменами и entity, а для каждого
  * предка — «host>>» (правило для фреймов, встроенных в страницы этого хоста).
- * suffixLabels — длина публичного суффикса own; если она неизвестна, entity самого хоста не
- * применяются.
+ * suffixLabels — длина публичного суффикса own; если она неизвестна, вызовы по entity самого
+ * хоста не применяются, а исключения сверяются по «широким» entity.
  */
 export function lookupKeys(
   own: string,
   ancestors: readonly string[] = [],
   suffixLabels?: number,
-): string[] {
-  const keys = hostnameChain(own);
-  if (suffixLabels !== undefined) keys.push(...exactEntityKeys(own, suffixLabels));
+): LookupKeys {
+  const chain = hostnameChain(own);
+  const apply = [...chain];
+  if (suffixLabels !== undefined) apply.push(...exactEntityKeys(own, suffixLabels));
   for (const ancestor of new Set(ancestors)) {
     const ancestorChain = hostnameChain(ancestor);
-    for (const key of [...ancestorChain, ...wideEntityKeys(ancestorChain)]) keys.push(`${key}>>`);
+    for (const key of [...ancestorChain, ...wideEntityKeys(ancestorChain)]) {
+      apply.push(`${key}>>`);
+    }
   }
-  return keys;
+  return { apply, exceptOnly: suffixLabels === undefined ? wideEntityKeys(chain) : [] };
 }

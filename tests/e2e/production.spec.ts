@@ -257,19 +257,26 @@ test.describe('продакшен-сборка', () => {
     expect(error).toBeNull();
   });
 
-  test('скрипты-помощники скриптлетов: по файлу на длину публичного суффикса', () => {
-    const file = readJson<SuffixListFile>(join(DIST_PROD, PSL_PATH));
-    // Самый длинный суффикс в списке должен быть покрыт помощником.
-    const longest = Math.max(
-      ...file.rules.map((rule) => rule.split('.').length),
-      ...file.wildcards.map((rule) => rule.split('.').length + 1),
-    );
-    expect(longest).toBeLessThanOrEqual(MAX_SUFFIX_LABELS);
-    for (let labels = 1; labels <= MAX_SUFFIX_LABELS; labels++) {
-      const code = readFileSync(join(DIST_PROD, suffixHelperFile(labels) ?? ''), 'utf8');
-      expect(code).toContain(`value: ${labels},`);
-      expect(code).not.toMatch(/eval\(|new Function/);
+  test('скрипты-помощники скриптлетов: свои у каждого бандла entity, на каждую длину суффикса', () => {
+    const meta = readJson<ScriptletsMeta>(join(DIST_PROD, 'scriptlets', 'meta.json'));
+    expect(meta.dynamic.length).toBeGreaterThan(50);
+    const helpers = new Set<string>();
+    for (const bundle of meta.dynamic) {
+      for (let labels = 1; labels <= MAX_SUFFIX_LABELS; labels++) {
+        const helper = suffixHelperFile(bundle.file, labels) ?? '';
+        const code = readFileSync(join(DIST_PROD, helper), 'utf8');
+        expect(code, helper).toContain(`value: ${labels},`);
+        expect(code, helper).not.toMatch(/eval\(|new Function/);
+        helpers.add(helper);
+      }
     }
+    // Ни один файл не общий: одинаковый файл Chrome выполнил бы во фрейме только один раз.
+    expect(helpers.size).toBe(meta.dynamic.length * MAX_SUFFIX_LABELS);
+    // Суффиксы длиннее помощников — редкость (служебные адреса облачных хостингов).
+    const file = readJson<SuffixListFile>(join(DIST_PROD, PSL_PATH));
+    const rules = [...file.rules, ...file.wildcards.map((rule) => `x.${rule}`)];
+    const longer = rules.filter((rule) => rule.split('.').length > MAX_SUFFIX_LABELS);
+    expect(longer.length / rules.length).toBeLessThan(0.05);
   });
 
   test('список публичных суффиксов: в пакете, разбирает настоящие суффиксы', () => {

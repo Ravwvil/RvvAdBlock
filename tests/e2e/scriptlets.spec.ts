@@ -9,6 +9,7 @@ interface ScriptletResult {
   trustedFlag?: string;
   genericFlag?: boolean;
   entityFlag?: boolean;
+  entityTrap: string;
   aopr: string;
   jsonParse: string[];
   vast: string;
@@ -69,7 +70,7 @@ test.describe('скриптлеты из списков (код uBO)', () => {
     expect(off.adsEnabled).toBeUndefined();
     expect(off.aopr).toBe('no-throw');
     expect(off.genericFlag).toBeUndefined();
-    expect(off.bannerClass).toBe('banner ad-class');
+    expect(off.bannerClass).toBe('banner ad-class entity-class');
 
     // Другой сайт: только общее правило.
     const other = (await openScriptletsPage(extension, server, 'site.localhost')).result;
@@ -136,6 +137,36 @@ test.describe('скриптлеты с доменами site.* и host>>', () =>
     expect(second.result.entityFlag).toBe(true);
   });
 
+  test('несколько бандлов entity на одном сайте: со второго визита работают все, в обоих мирах', async ({
+    extension,
+    server,
+  }) => {
+    const first = await openScriptletsPage(extension, server, 'scriptlets.localhost');
+    await expect
+      .poll(() => first.page.evaluate(() => (window as { entityFlag?: boolean }).entityFlag))
+      .toBe(true);
+    // Запомнены и зарегистрированы три бандла: set и aopr в мире страницы, rc — в изолированном.
+    await expect
+      .poll(async () =>
+        (await extension.evaluate(() => chrome.scripting.getRegisteredContentScripts(), 0))
+          .filter((s) => (s.matches ?? []).includes('*://*.scriptlets.localhost/*'))
+          .filter((s) => s.id.includes('-dyn-'))
+          .map((s) => s.js?.[0])
+          .sort(),
+      )
+      .toEqual([
+        'scriptlets/ublock/isolated-dyn-remove-class.psl1.js',
+        'scriptlets/ublock/main-dyn-abort-on-property-read.psl1.js',
+        'scriptlets/ublock/main-dyn-set-constant.psl1.js',
+      ]);
+
+    // Второй визит: все три срабатывают до первого скрипта страницы.
+    const { result } = await openScriptletsPage(extension, server, 'scriptlets.localhost');
+    expect(result.entityFlag).toBe(true);
+    expect(result.entityTrap).toBe('threw');
+    expect(result.bannerClass).toBe('banner');
+  });
+
   test('entity на суффиксе из двух меток: бандл узнаёт длину суффикса от скрипта-помощника', async ({
     extension,
     server,
@@ -156,7 +187,7 @@ test.describe('скриптлеты с доменами site.* и host>>', () =>
           .filter((s) => (s.matches ?? []).includes(`*://*.${host}/*`))
           .map((s) => s.js?.[0]),
       )
-      .toContain('scriptlets/psl-2.js');
+      .toContain('scriptlets/ublock/main-dyn-set-constant.psl2.js');
     const second = await openScriptletsPage(extension, server, host);
     expect(second.result.entityFlag).toBe(true);
     expect(await second.page.evaluate(() => '__rvvSuffixLabels' in window)).toBe(false);

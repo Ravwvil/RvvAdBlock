@@ -126,13 +126,58 @@ describe('запомненные хосты', () => {
       expect.objectContaining({
         // «-s1» — хосты с публичным суффиксом из одной метки; помощник сообщает это бандлу.
         id: 'rvv-sl-ublock-main-dyn-set-constant-s1',
-        js: ['scriptlets/psl-1.js', 'scriptlets/ublock/main-dyn-set-constant.js'],
+        js: [
+          'scriptlets/ublock/main-dyn-set-constant.psl1.js',
+          'scriptlets/ublock/main-dyn-set-constant.js',
+        ],
         matches: ['*://*.fmovies.cc/*', '*://*.fmovies.to/*'],
         excludeMatches: ['*://*.m.fmovies.to/*'],
         world: 'MAIN',
         runAt: 'document_start',
       }),
     ]);
+  });
+
+  it('у каждого бандла свои помощники: общий файл Chrome выполнил бы во фрейме один раз', () => {
+    const two: ScriptletsMeta = {
+      ...meta,
+      dynamic: [
+        ...meta.dynamic,
+        {
+          id: 'rvv-sl-ublock-main-dyn-abort-on-property-read',
+          list: 'ublock',
+          world: 'MAIN',
+          file: 'scriptlets/ublock/main-dyn-abort-on-property-read.js',
+          keys: ['fmovies.*'],
+        },
+      ],
+    };
+    const helpers = scriptletRegistrations(
+      two,
+      settings(),
+      [
+        ['rvv-sl-ublock-main-dyn-set-constant', 'fmovies.to'],
+        ['rvv-sl-ublock-main-dyn-abort-on-property-read', 'fmovies.to'],
+      ],
+      TEST_PSL,
+    ).map((r) => r.js?.[0]);
+    expect(helpers).toEqual([
+      'scriptlets/ublock/main-dyn-set-constant.psl1.js',
+      'scriptlets/ublock/main-dyn-abort-on-property-read.psl1.js',
+    ]);
+    expect(new Set(helpers).size).toBe(helpers.length);
+  });
+
+  it('суффикс длиннее четырёх меток — помощника нет, хост не регистрируется', () => {
+    const deep = { ...TEST_PSL, rules: new Set([...TEST_PSL.rules, 'a.b.c.d.example']) };
+    expect(
+      scriptletRegistrations(
+        meta,
+        settings(),
+        [['rvv-sl-ublock-main-dyn-set-constant', 'fmovies.a.b.c.d.example']],
+        deep,
+      ),
+    ).toEqual([]);
   });
 
   it('хосты с суффиксами разной длины — отдельные регистрации со своими помощниками', () => {
@@ -150,18 +195,27 @@ describe('запомненные хосты', () => {
     expect(regs.map((r) => [r.id, r.js, r.matches])).toEqual([
       [
         'rvv-sl-ublock-main-dyn-set-constant-s1',
-        ['scriptlets/psl-1.js', 'scriptlets/ublock/main-dyn-set-constant.js'],
+        [
+          'scriptlets/ublock/main-dyn-set-constant.psl1.js',
+          'scriptlets/ublock/main-dyn-set-constant.js',
+        ],
         ['*://*.fmovies.to/*'],
       ],
       [
         'rvv-sl-ublock-main-dyn-set-constant-s2',
-        ['scriptlets/psl-2.js', 'scriptlets/ublock/main-dyn-set-constant.js'],
+        [
+          'scriptlets/ublock/main-dyn-set-constant.psl2.js',
+          'scriptlets/ublock/main-dyn-set-constant.js',
+        ],
         ['*://*.fmovies.pp.ua/*', '*://*.www.fmovies.co.uk/*'],
       ],
-      // У IP-адреса entity нет: «суффикс» — весь адрес, бандл ничего по entity не применит.
+      // У IP-адреса entity нет: «суффикс» — весь адрес (4 метки), бандл по entity не применит ничего.
       [
         'rvv-sl-ublock-main-dyn-set-constant-s4',
-        ['scriptlets/psl-4.js', 'scriptlets/ublock/main-dyn-set-constant.js'],
+        [
+          'scriptlets/ublock/main-dyn-set-constant.psl4.js',
+          'scriptlets/ublock/main-dyn-set-constant.js',
+        ],
         ['*://192.168.0.1/*'],
       ],
     ]);

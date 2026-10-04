@@ -41,15 +41,15 @@ describe('ключи поиска', () => {
     expect(exactEntityKeys('192.168.0.1', 4)).toEqual([]);
   });
 
-  it('без длины суффикса entity самого хоста в ключи не попадают', () => {
-    expect(lookupKeys('www.site.com')).toEqual(['www.site.com', 'site.com', 'com']);
-    expect(lookupKeys('www.site.com', [], 1)).toEqual([
-      'www.site.com',
-      'site.com',
-      'com',
-      'www.site.*',
-      'site.*',
-    ]);
+  it('без длины суффикса entity самого хоста годятся только для исключений', () => {
+    expect(lookupKeys('www.site.com')).toEqual({
+      apply: ['www.site.com', 'site.com', 'com'],
+      exceptOnly: ['www.site.*', 'www.*', 'site.*'],
+    });
+    expect(lookupKeys('www.site.com', [], 1)).toEqual({
+      apply: ['www.site.com', 'site.com', 'com', 'www.site.*', 'site.*'],
+      exceptOnly: [],
+    });
   });
 
   it('entity страниц-предков — широкие: длины их суффиксов бандл не знает', () => {
@@ -60,7 +60,7 @@ describe('ключи поиска', () => {
   });
 
   it('«host>>» ищется только для страниц-предков, не для самого документа', () => {
-    const keys = lookupKeys('player.com', ['site.com'], 1);
+    const keys = lookupKeys('player.com', ['site.com'], 1).apply;
     expect(keys).toContain('player.com');
     expect(keys).toContain('player.*');
     expect(keys).toContain('site.com>>');
@@ -121,6 +121,29 @@ describe('selectCalls', () => {
     expect(selectCalls(base, 'frame.host')).toEqual([]);
   });
 
+  it('исключения по entity действуют и без длины суффикса (обычный бандл без помощника)', () => {
+    // Общее правило «##+js(x)» с исключением «yandex.*#@#+js(x)» и отключением «bank.*#@#+js()».
+    const t = table({
+      calls: [[0], [0]],
+      generic: [0],
+      hosts: [
+        ['yandex.*', [~0]],
+        ['kino.*', [1]],
+      ],
+      off: ['bank.*'],
+    });
+    expect(selectCalls(t, 'any.org')).toEqual([0]);
+    expect(selectCalls(t, 'music.yandex.ru')).toEqual([]);
+    expect(selectCalls(t, 'www.bank.com')).toEqual([]);
+    // А вызов по entity без длины суффикса не применяется.
+    expect(selectCalls(t, 'kino.tv')).toEqual([0]);
+    expect(selectCalls(t, 'kino.tv', [], 1)).toEqual([0, 1]);
+    // С известной длиной суффикса исключение — только для самого сайта.
+    expect(selectCalls(t, 'music.yandex.ru', [], 1)).toEqual([]);
+    expect(selectCalls(t, 'yandex.company.com', [], 1)).toEqual([0]);
+    expect(selectCalls(t, 'yandex.company.com')).toEqual([]);
+  });
+
   it('общие вызовы и «#@#+js()»', () => {
     const t = table({ calls: [[0]], generic: [0], hosts: [['bank.com', [~0]]], off: ['off.com'] });
     expect(selectCalls(t, 'any.org')).toEqual([0]);
@@ -163,7 +186,7 @@ describe('runScriptlets', () => {
       hosts: [['kino.*', [0]]],
     });
     const holder = globalThis as Record<string, unknown>;
-    // Помощник psl-2.js: суффикс «co.uk» — две метки, сайт — kino.co.uk.
+    // Помощник «….psl2.js»: суффикс «co.uk» — две метки, сайт — kino.co.uk.
     holder[SUFFIX_LABELS_KEY] = 2;
     runScriptlets([(arg) => calls.push(arg)], entityTable);
     expect(calls).toEqual(['x']);

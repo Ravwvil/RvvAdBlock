@@ -78,12 +78,15 @@ describe('writeScriptletBundles', () => {
     ]);
     expect(existsSync(join(dir, 'scriptlets/ublock/main-dyn-set-constant.js'))).toBe(true);
     // Скрипты-помощники: сообщают бандлу entity длину публичного суффикса хоста.
-    expect(readFileSync(join(dir, 'scriptlets/psl-2.js'), 'utf8')).toContain(
+    const helper = (n: number): string => `scriptlets/ublock/main-dyn-set-constant.psl${n}.js`;
+    expect(readFileSync(join(dir, helper(2)), 'utf8')).toContain(
       'Object.defineProperty(globalThis, "__rvvSuffixLabels", { value: 2, configurable: true',
     );
-    expect(existsSync(join(dir, 'scriptlets/psl-1.js'))).toBe(true);
-    expect(existsSync(join(dir, 'scriptlets/psl-8.js'))).toBe(true);
-    expect(existsSync(join(dir, 'scriptlets/psl-9.js'))).toBe(false);
+    expect(existsSync(join(dir, helper(1)))).toBe(true);
+    expect(existsSync(join(dir, helper(4)))).toBe(true);
+    expect(existsSync(join(dir, helper(5)))).toBe(false);
+    // У обычных бандлов помощников нет: правил entity в них нет.
+    expect(existsSync(join(dir, 'scriptlets/ublock/main-set-constant.psl1.js'))).toBe(false);
     expect(tableOf('scriptlets/ublock/main-dyn-set-constant.js').args).toEqual(['z', '2']);
 
     const set = tableOf('scriptlets/ublock/main-set-constant.js');

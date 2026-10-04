@@ -41,6 +41,10 @@ off.scriptlets.localhost#@#+js()
 ##+js(set, genericFlag, true)
 ! Скриптлеты с entity и «host>>»: первый визит — через service worker, дальше — регистрация.
 scriptlets.*##+js(set, entityFlag, true)
+! Ещё два бандла entity на том же сайте — в мире страницы и в изолированном: каждому нужен свой
+! скрипт-помощник (один и тот же файл Chrome выполняет во фрейме только один раз).
+scriptlets.*##+js(aopr, entityTrap)
+scriptlets.*##+js(rc, entity-class, .banner, stay)
 frameparent.localhost>>##+js(set, frameFlag, true)
 ! Всплывающие окна: вкладка, открытая страницей на такой адрес, закрывается.
 ||popad.localhost^$popup

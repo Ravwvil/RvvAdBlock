@@ -65,7 +65,8 @@ export function documentHosts(
 
 /**
  * Номера вызовов для документа с хостом own внутри страниц ancestors. suffixLabels — длина
- * публичного суффикса own; без неё правила entity самого хоста не применяются.
+ * публичного суффикса own; без неё правила entity самого хоста не применяются, но исключения
+ * («site.*#@#+js(…)») действуют — по неточному совпадению с entity.
  */
 export function selectCalls(
   table: ScriptletTable,
@@ -75,12 +76,16 @@ export function selectCalls(
 ): number[] {
   if (own === '') return [];
   const keys = lookupKeys(own, ancestors, suffixLabels);
-  if (keys.some((key) => table.off.includes(key))) return [];
+  if ([...keys.apply, ...keys.exceptOnly].some((key) => table.off.includes(key))) return [];
 
   const hosts = new Map(table.hosts);
   const refs = new Set<number>(table.generic);
-  for (const key of keys) {
+  for (const key of keys.apply) {
     for (const ref of hosts.get(key) ?? []) refs.add(ref);
+  }
+  // Отрицательный номер (~n) — исключение вызова n.
+  for (const key of keys.exceptOnly) {
+    for (const ref of hosts.get(key) ?? []) if (ref < 0) refs.add(ref);
   }
 
   const selected: number[] = [];

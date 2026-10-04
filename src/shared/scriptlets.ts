@@ -8,8 +8,10 @@
 // запоминает хост: со следующего визита бандл зарегистрирован и на нём (LearnedHosts).
 //
 // Подходит ли хост под entity, service worker решает по списку публичных суффиксов. Вызовы на
-// странице выбирает сам бандл, а списка у него нет, поэтому перед бандлом выполняется
-// скрипт-помощник scriptlets/psl-N.js: он сообщает длину публичного суффикса хоста (N меток).
+// странице выбирает сам бандл, а списка у него нет, поэтому перед бандлом выполняется его
+// скрипт-помощник «<бандл>.pslN.js»: он сообщает длину публичного суффикса хоста (N меток).
+// Помощники у каждого бандла свои: один и тот же файл content script Chrome выполняет во фрейме
+// только один раз, даже если он указан в нескольких регистрациях (и в разных мирах).
 import { findAllowlistEntry, isSiteProtected, restrictToSites } from './site-scope.ts';
 import { isIPv4 } from './domain.ts';
 import type { FilterListId } from './filter-lists.ts';
@@ -18,16 +20,20 @@ import { hostnameChain } from './scriptlet-keys.ts';
 import type { Settings } from './settings.ts';
 
 export const SCRIPTLETS_DIR = 'scriptlets';
-/** Для суффиксов длиннее помощника нет (в списке публичных суффиксов таких нет). */
-export const MAX_SUFFIX_LABELS = 8;
+/**
+ * Помощники есть для суффиксов до четырёх меток. В списке публичных суффиксов встречаются и
+ * длиннее (до семи — служебные адреса облачных хостингов, 0,4% правил): сайтов с правилами entity
+ * на них нет, а файлов понадобилось бы вдвое больше.
+ */
+export const MAX_SUFFIX_LABELS = 4;
 
 /**
- * Скрипт-помощник для хоста с публичным суффиксом из labels меток; null — такого помощника нет
- * (тогда бандл entity хоста не применяет).
+ * Скрипт-помощник бандла entity для хоста с публичным суффиксом из labels меток; null — такого
+ * помощника нет (тогда бандл правила entity для хоста не применяет).
  */
-export function suffixHelperFile(labels: number): string | null {
+export function suffixHelperFile(bundleFile: string, labels: number): string | null {
   return Number.isInteger(labels) && labels >= 1 && labels <= MAX_SUFFIX_LABELS
-    ? `${SCRIPTLETS_DIR}/psl-${labels}.js`
+    ? `${bundleFile.replace(/\.js$/, '')}.psl${labels}.js`
     : null;
 }
 export const SCRIPTLETS_META_PATH = `${SCRIPTLETS_DIR}/meta.json`;
@@ -165,13 +171,12 @@ export function scriptletRegistrations(
     return hosts.includes(ALL_HOSTS) ? settings.sites : restrictToSites(hosts, settings.sites);
   };
   // Запомненные хосты бандла — по длине публичного суффикса: у каждой длины свой помощник.
-  const learnedByBundle = new Map<string, Map<string, string[]>>();
+  const learnedByBundle = new Map<string, Map<number, string[]>>();
   for (const [id, host] of learned) {
-    const helper = suffixHelperFile(entitySuffixLabels(host, suffixes));
-    if (helper === null) continue;
-    const byHelper = learnedByBundle.get(id) ?? new Map<string, string[]>();
-    byHelper.set(helper, [...(byHelper.get(helper) ?? []), host]);
-    learnedByBundle.set(id, byHelper);
+    const labels = entitySuffixLabels(host, suffixes);
+    const byLabels = learnedByBundle.get(id) ?? new Map<number, string[]>();
+    byLabels.set(labels, [...(byLabels.get(labels) ?? []), host]);
+    learnedByBundle.set(id, byLabels);
   }
   interface Target extends ScriptletBundle {
     readonly js: readonly string[];
@@ -179,15 +184,13 @@ export function scriptletRegistrations(
   const targets: Target[] = [
     ...meta.bundles.map((bundle) => ({ ...bundle, js: [bundle.file] })),
     ...meta.dynamic.flatMap(({ id, list, world, file }) =>
-      [...(learnedByBundle.get(id) ?? [])].map(([helper, hosts]) => ({
+      [...(learnedByBundle.get(id) ?? [])].flatMap(([labels, hosts]) => {
+        const helper = suffixHelperFile(file, labels);
         // «…-s2» — хосты с суффиксом из двух меток.
-        id: `${id}-s${/psl-(\d+)\.js$/.exec(helper)?.[1] ?? ''}`,
-        list,
-        world,
-        file,
-        hosts,
-        js: [helper, file],
-      })),
+        return helper === null
+          ? []
+          : [{ id: `${id}-s${labels}`, list, world, file, hosts, js: [helper, file] }];
+      }),
     ),
   ];
   return targets

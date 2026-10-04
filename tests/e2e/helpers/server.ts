@@ -420,8 +420,9 @@ window.__early = {
   entityFlag: window.entityFlag,
 };
 try { void window.adBlockDetected; window.__early.aopr = 'no-throw'; } catch { window.__early.aopr = 'threw'; }
+try { void window.entityTrap; window.__early.entityTrap = 'no-throw'; } catch { window.__early.entityTrap = 'threw'; }
 </script>`,
-  `<div id="banner" class="banner ad-class">banner</div>
+  `<div id="banner" class="banner ad-class entity-class">banner</div>
 <script>
 (async () => {
   const result = { ...window.__early };
