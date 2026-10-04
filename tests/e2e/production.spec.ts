@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DnrRule } from '../../src/converter/dnr-types.ts';
 import type { CosmeticMeta, Shard } from '../../src/shared/cosmetic-format.ts';
-import { HIDE_DECLARATION } from '../../src/shared/cosmetic-format.ts';
+import { genericFilesFor, HIDE_DECLARATION } from '../../src/shared/cosmetic-format.ts';
 import {
   ENTITY_RULE_ID_BASE,
   ENTITY_RULES_PATH,
@@ -338,6 +338,33 @@ test.describe('продакшен-сборка', () => {
     expect(result.rules).toBeGreaterThan(800);
   });
 
+  test('общий CSS: AdGuard Base рядом с EasyList вставляется без повторов, ничего не теряя', () => {
+    const meta = readJson<CosmeticMeta>(join(DIST_PROD, 'cosmetic', 'meta.json'));
+    const selectorsOf = (file: string | null | undefined): string[] =>
+      file
+        ? readFileSync(join(DIST_PROD, file), 'utf8')
+            .split('\n')
+            .filter(Boolean)
+            .map((line) => line.replace(HIDE_DECLARATION, '').replace(/,$/, ''))
+        : [];
+    const base = meta.lists.adguardbase;
+    expect(base.genericWithout?.list).toBe('easylist');
+    const full = selectorsOf(base.genericFile);
+    const rest = selectorsOf(base.genericWithout?.file);
+    const easylist = new Set(selectorsOf(meta.lists.easylist.genericFile));
+    // Повторов больше десяти тысяч: столько селекторов браузер больше не разбирает дважды.
+    expect(full.length - rest.length).toBeGreaterThan(10_000);
+    expect(rest.some((selector) => easylist.has(selector))).toBe(false);
+    // Вместе с EasyList файл без повторов даёт ровно те же селекторы, что полный.
+    const together = new Set([...easylist, ...rest]);
+    expect(full.filter((selector) => !together.has(selector))).toEqual([]);
+
+    const all = FILTER_LISTS.map((list) => list.id);
+    expect(genericFilesFor(meta, all)).toContain(base.genericWithout?.file);
+    expect(genericFilesFor(meta, all)).not.toContain(base.genericFile);
+    expect(genericFilesFor(meta, ['adguardbase'])).toEqual([base.genericFile]);
+  });
+
   test('все CSS-селекторы корректны в Chromium', async () => {
     const meta = readJson<CosmeticMeta>(join(DIST_PROD, 'cosmetic', 'meta.json'));
     const selectors = new Set<string>();
@@ -346,8 +373,9 @@ test.describe('продакшен-сборка', () => {
     const genericFiles: { css: string; rules: number }[] = [];
     for (const [id, list] of Object.entries(meta.lists)) {
       list.conditional.forEach((s) => selectors.add(s));
-      if (list.genericFile) {
-        const css = readFileSync(join(DIST_PROD, list.genericFile), 'utf8');
+      for (const file of [list.genericFile, list.genericWithout?.file]) {
+        if (!file) continue;
+        const css = readFileSync(join(DIST_PROD, file), 'utf8');
         genericFiles.push({ css, rules: css.split(HIDE_DECLARATION).length - 1 });
       }
       for (let i = 0; i < meta.shardCount; i++) {

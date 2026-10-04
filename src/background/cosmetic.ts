@@ -8,6 +8,7 @@ import { isSiteProtected } from '../shared/allowlist.ts';
 import {
   chainIntersects,
   COSMETIC_META_PATH,
+  genericFilesFor,
   hideCss,
   lookupKeys,
   shardIndex,
@@ -105,7 +106,7 @@ function scopeFor(
 /** Файлы с общими селекторами — известны сразу, без загрузки шардов. */
 function genericFiles(scope: CosmeticScope): string[] {
   if (!scope.allowGeneric) return [];
-  return scope.lists.flatMap((id) => scope.prepared.meta.lists[id]?.genericFile ?? []);
+  return genericFilesFor(scope.prepared.meta, scope.lists);
 }
 
 /** Доменные селекторы, общие селекторы с исключениями, стили и процедурные фильтры хоста. */

@@ -307,6 +307,8 @@ function writeCosmetic(outDir: string, cosmetic: CosmeticOutput): void {
     mkdirSync(join(outDir, COSMETIC_DIR, id), { recursive: true });
     const file = cosmetic.meta.lists[id].genericFile;
     if (file) writeFileSync(join(outDir, file), css);
+    const without = cosmetic.meta.lists[id].genericWithout?.file;
+    if (without) writeFileSync(join(outDir, without), cosmetic.genericWithoutCss.get(id) ?? '');
     cosmetic.shards.get(id)?.forEach((shard, index) => {
       writeFileSync(join(outDir, shardPath(id, index)), JSON.stringify(shard));
     });

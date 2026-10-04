@@ -40,7 +40,8 @@ const LISTS: Record<FilterListId, string> = {
   adguardtracking: '',
   adguardurltracking: '',
   adguardmobile: '',
-  adguardbase: '',
+  // Наполовину повторяет EasyList: рядом с ним вставляется файл без повторов.
+  adguardbase: '##.ad-generic\n##.ad-base-only',
 };
 
 let mock: ChromeMock;
@@ -86,7 +87,11 @@ const ALL: FilterListId[] = [...FILTER_LIST_IDS];
 describe('planCosmetics', () => {
   it('общие файлы списков и доменные селекторы', async () => {
     const plan = await cosmetic.planCosmetics('www.example.com', 'www.example.com', ALL);
-    expect(plan?.files).toEqual(['cosmetic/easylist.generic.css', 'cosmetic/ruadlist.generic.css']);
+    expect(plan?.files).toEqual([
+      'cosmetic/easylist.generic.css',
+      'cosmetic/ruadlist.generic.css',
+      'cosmetic/adguardbase.generic.without-easylist.css',
+    ]);
     expect(plan?.css).toBe(
       [
         '.ad-excepted{display:none!important}',
@@ -152,6 +157,12 @@ describe('planCosmetics', () => {
   it('учитывает только включённые списки', async () => {
     const plan = await cosmetic.planCosmetics('example.com', null, ['ruadlist']);
     expect(plan?.files).toEqual(['cosmetic/ruadlist.generic.css']);
+    // Список без того, чьи селекторы он повторяет, — полный файл.
+    const base = await cosmetic.planCosmetics('example.com', null, ['ruadlist', 'adguardbase']);
+    expect(base?.files).toEqual([
+      'cosmetic/ruadlist.generic.css',
+      'cosmetic/adguardbase.generic.css',
+    ]);
     expect(plan?.css).toBe('.ad-ru-specific{display:none!important}\n');
   });
 
@@ -186,7 +197,11 @@ describe('handleCosmeticRequest', () => {
     expect(calls).toEqual([
       {
         target: { tabId: 7, documentIds: ['doc-1'] },
-        files: ['cosmetic/easylist.generic.css', 'cosmetic/ruadlist.generic.css'],
+        files: [
+          'cosmetic/easylist.generic.css',
+          'cosmetic/ruadlist.generic.css',
+          'cosmetic/adguardbase.generic.without-easylist.css',
+        ],
         origin: 'USER',
       },
       expect.objectContaining({

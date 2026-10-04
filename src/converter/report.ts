@@ -93,7 +93,7 @@ export function formatReport(lists: readonly ListReport[], limits: LimitsResult)
         : []),
       ...(list.cosmetic
         ? [
-            `  ${''.padEnd(18)} общих ${list.cosmetic.generic} (+ ${list.cosmetic.conditional} с исключениями), ` +
+            `  ${''.padEnd(18)} общих ${list.cosmetic.generic}${list.cosmetic.genericShared > 0 ? ` (из них ${list.cosmetic.genericShared} — повторы другого списка)` : ''} (+ ${list.cosmetic.conditional} с исключениями), ` +
               `доменных ${list.cosmetic.specificEntries} на ${list.cosmetic.specificDomains} доменах, ` +
               `исключений ${list.cosmetic.exceptionEntries}, стилей ${list.cosmetic.styleEntries}, ` +
               `процедурных ${list.cosmetic.proceduralEntries}`,

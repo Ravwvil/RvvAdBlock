@@ -2,6 +2,7 @@
 //
 // cosmetic/meta.json              — CosmeticMeta: исключения по доменам и сведения о списках
 // cosmetic/<list>.generic.css     — общие селекторы списка без исключений (файл для insertCSS)
+// cosmetic/<list>.generic.without-<other>.css — они же без повторов из списка <other>
 // cosmetic/<list>/sNN.json        — Shard: доменные селекторы и исключения, разбитые по хешу домена
 import type { FilterListId } from './filter-lists.ts';
 import { hostKeys, type SuffixList } from './psl.ts';
@@ -19,6 +20,12 @@ export interface CosmeticListMeta {
   readonly genericFile: string | null;
   /** Общие селекторы, у которых есть исключения на отдельных доменах (применяются через lookup). */
   readonly conditional: readonly string[];
+  /**
+   * Список во многом повторяет общие селекторы списка list (AdGuard Base включает в себя EasyList).
+   * Когда включены оба, вместо genericFile вставляется file — те же селекторы без повторов:
+   * браузеру не приходится разбирать одно и то же дважды в каждом фрейме. null — повторяется всё.
+   */
+  readonly genericWithout?: { readonly list: FilterListId; readonly file: string | null };
 }
 
 export interface CosmeticMeta {
@@ -60,6 +67,27 @@ export function shardPath(listId: FilterListId, index: number): string {
 
 export function genericCssPath(listId: FilterListId): string {
   return `${COSMETIC_DIR}/${listId}.generic.css`;
+}
+
+export function genericWithoutPath(listId: FilterListId, other: FilterListId): string {
+  return `${COSMETIC_DIR}/${listId}.generic.without-${other}.css`;
+}
+
+/**
+ * Файлы общих селекторов для набора включённых списков. Если список повторяет другой включённый,
+ * берётся его файл без повторов; если тот выключен — полный.
+ */
+export function genericFilesFor(
+  meta: Pick<CosmeticMeta, 'lists'>,
+  lists: readonly FilterListId[],
+): string[] {
+  return lists.flatMap((id) => {
+    const list = meta.lists[id] as CosmeticListMeta | undefined;
+    if (!list) return [];
+    const without = list.genericWithout;
+    const file = without && lists.includes(without.list) ? without.file : list.genericFile;
+    return file ?? [];
+  });
 }
 
 /**

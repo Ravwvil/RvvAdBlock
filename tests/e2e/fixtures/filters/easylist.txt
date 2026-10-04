@@ -8,6 +8,8 @@
 /banner-ad.
 ##.test-ad
 ##.excepted-ad
+! Этот же селектор есть в AdGuard Base — см. там.
+##.shared-ad
 site.localhost#@#.excepted-ad
 site.localhost##.site-only-ad
 ! Исключение для всплывающих окон действует на фильтры всех списков.

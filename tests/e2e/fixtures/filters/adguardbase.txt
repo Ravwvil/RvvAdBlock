@@ -4,3 +4,7 @@
 ! Last modified: 01 Jan 2026 00:00 UTC
 ! Каждый список блокирует свой скрипт: так e2e видит, что его ruleset включён.
 ||lists.localhost^*/adguardbase.js
+! Общие селекторы наполовину повторяют EasyList (как настоящий AdGuard Base): рядом с EasyList
+! вставляется файл без повторов, без него — полный.
+##.shared-ad
+##.base-only-ad

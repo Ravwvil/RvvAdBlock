@@ -17,6 +17,30 @@ test.describe('косметическая фильтрация', () => {
     expect(await displayOf(page, '#excepted-ad')).toBe('block');
   });
 
+  test('повторы между списками: селектор скрывает и без списка, с которым он общий', async ({
+    extension,
+    server,
+  }) => {
+    // Оба списка включены: AdGuard Base вставляется без повторов EasyList.
+    const page = await openTestPage(extension.context, server);
+    await expect.poll(() => displayOf(page, '#shared-ad')).toBe('none');
+    await expect.poll(() => displayOf(page, '#base-ad')).toBe('none');
+
+    // Без EasyList общий селектор остаётся — из полного файла AdGuard Base.
+    await extension.rpc({ type: 'setRulesetEnabled', id: 'easylist', enabled: false });
+    await page.reload();
+    await expect.poll(() => displayOf(page, '#base-ad')).toBe('none');
+    await expect.poll(() => displayOf(page, '#shared-ad')).toBe('none');
+    expect(await displayOf(page, '#generic-ad')).toBe('block');
+
+    // И наоборот: без AdGuard Base его собственный селектор не действует, общий — действует.
+    await extension.rpc({ type: 'setRulesetEnabled', id: 'easylist', enabled: true });
+    await extension.rpc({ type: 'setRulesetEnabled', id: 'adguardbase', enabled: false });
+    await page.reload();
+    await expect.poll(() => displayOf(page, '#shared-ad')).toBe('none');
+    expect(await displayOf(page, '#base-ad')).toBe('block');
+  });
+
   test('доменные правила и исключения #@# зависят от сайта', async ({ extension, server }) => {
     const page = await openTestPage(extension.context, server, 'other.localhost');
     // На другом сайте исключения нет — общий селектор скрывает элемент.

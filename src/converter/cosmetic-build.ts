@@ -1,6 +1,7 @@
 // Сборка косметических данных из разобранных фильтров всех списков.
 //
 // - Общие селекторы без исключений → один CSS-файл на список (вставляется через insertCSS files).
+//   Если список наполовину и больше повторяет другой, для него собирается ещё и файл без повторов.
 // - Общие селекторы, у которых где-то есть исключение (#@# или ~domain), → «условные»:
 //   service worker вставляет их строкой, пропуская исключённые для текущего хоста.
 // - Доменные селекторы и исключения → шарды по хешу домена, чтобы service worker
@@ -9,6 +10,7 @@
 import {
   COSMETIC_SHARD_COUNT,
   genericCssPath,
+  genericWithoutPath,
   HIDE_DECLARATION,
   shardIndex,
   type CosmeticListMeta,
@@ -33,6 +35,8 @@ export interface CosmeticInput {
 export interface CosmeticListStats {
   /** Общие селекторы в CSS-файле. */
   generic: number;
+  /** Сколько из них повторяют общие селекторы другого списка (см. genericWithout). */
+  genericShared: number;
   /** Общие селекторы с исключениями на отдельных доменах. */
   conditional: number;
   /** Доменов с доменными селекторами. */
@@ -53,6 +57,8 @@ export interface CosmeticOutput {
   readonly meta: CosmeticMeta;
   /** CSS общего файла по спискам (пустая строка — файла нет). */
   readonly genericCss: ReadonlyMap<FilterListId, string>;
+  /** CSS общего файла без повторов из другого списка — для списков с genericWithout.file. */
+  readonly genericWithoutCss: ReadonlyMap<FilterListId, string>;
   readonly shards: ReadonlyMap<FilterListId, readonly Shard[]>;
   readonly stats: ReadonlyMap<FilterListId, CosmeticListStats>;
 }
@@ -108,6 +114,9 @@ export function buildCosmetic(
 
   const lists = {} as Record<FilterListId, CosmeticListMeta>;
   const genericCss = new Map<FilterListId, string>();
+  const genericWithoutCss = new Map<FilterListId, string>();
+  /** Общие селекторы уже обработанных списков — для поиска повторов. */
+  const genericOfEarlier: [FilterListId, ReadonlySet<string>][] = [];
   const shards = new Map<FilterListId, Shard[]>();
   const stats = new Map<FilterListId, CosmeticListStats>();
 
@@ -196,12 +205,36 @@ export function buildCosmetic(
     const genericSorted = [...generic].sort();
     genericCss.set(input.id, genericCssText(genericSorted));
     shards.set(input.id, listShards);
+
+    // Повторы: список, который наполовину и больше состоит из общих селекторов одного из
+    // предыдущих, получает второй файл — без них. Сравнение только с предыдущими списками:
+    // иначе два списка могли бы уступить одни и те же селекторы друг другу.
+    let shared: { list: FilterListId; count: number } | null = null;
+    for (const [list, selectors] of genericOfEarlier) {
+      let count = 0;
+      for (const selector of generic) if (selectors.has(selector)) count++;
+      if (count * 2 >= generic.size && count > (shared?.count ?? 0)) shared = { list, count };
+    }
+    const base = shared ? genericOfEarlier.find(([list]) => list === shared.list)?.[1] : undefined;
+    const rest = base ? genericSorted.filter((selector) => !base.has(selector)) : [];
+    if (shared && rest.length > 0) genericWithoutCss.set(input.id, genericCssText(rest));
+    genericOfEarlier.push([input.id, generic]);
+
     lists[input.id] = {
       genericFile: genericSorted.length > 0 ? genericCssPath(input.id) : null,
       conditional: [...conditional].sort(),
+      ...(shared
+        ? {
+            genericWithout: {
+              list: shared.list,
+              file: rest.length > 0 ? genericWithoutPath(input.id, shared.list) : null,
+            },
+          }
+        : {}),
     };
     stats.set(input.id, {
       generic: genericSorted.length,
+      genericShared: shared?.count ?? 0,
       conditional: conditional.size,
       specificDomains: hide.size,
       specificEntries,
@@ -220,6 +253,7 @@ export function buildCosmetic(
       lists,
     },
     genericCss,
+    genericWithoutCss,
     shards,
     stats,
   };
