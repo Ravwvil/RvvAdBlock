@@ -1,6 +1,9 @@
-import { FILTER_LIST_IDS } from '../../src/shared/filter-lists.ts';
 import { NO_ROOM_KEY } from '../../src/shared/rulesets-status.ts';
+import { defaultSettings, enabledLists } from '../../src/shared/settings.ts';
 import { displayOf, expect, openTestPage, test } from './helpers/extension.ts';
+
+/** Списки, включённые по умолчанию: все, кроме AdGuard URL Tracking и Mobile Ads. */
+const DEFAULT_IDS = enabledLists(defaultSettings());
 
 test.describe('переключатели', () => {
   test('глобальное выключение через popup', async ({ extension, server }) => {
@@ -44,7 +47,7 @@ test.describe('переключатели', () => {
     await extension.rpc({ type: 'setRulesetEnabled', id: 'ruadlist', enabled: false });
     expect(
       (await extension.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0)).sort(),
-    ).toEqual(FILTER_LIST_IDS.filter((id) => id !== 'easyprivacy' && id !== 'ruadlist').sort());
+    ).toEqual(DEFAULT_IDS.filter((id) => id !== 'easyprivacy' && id !== 'ruadlist').sort());
 
     const page = await openTestPage(extension.context, server);
     expect(server.requested('tracker.localhost', '/pixel/track.gif')).toBe(true); // EasyPrivacy
@@ -56,7 +59,34 @@ test.describe('переключатели', () => {
 });
 
 test.describe('списки фильтров: общий лимит правил Chrome', () => {
-  test('все списки включены; список без места помечается в настройках', async ({ extension }) => {
+  test('список, выключенный по умолчанию, включается в настройках', async ({
+    extension,
+    server,
+  }) => {
+    const options = await extension.context.newPage();
+    await options.goto(`chrome-extension://${extension.extensionId}/options/options.html`);
+    await expect(options.locator('#list-adguardmobile')).not.toBeChecked();
+    await expect(options.locator('#list-adguardurltracking')).not.toBeChecked();
+    await expect(options.locator('#list-adguardbase')).toBeChecked();
+
+    // Пока список выключен, его правило не действует.
+    const page = await openTestPage(extension.context, server);
+    expect(server.requested('lists.localhost', '/adguardmobile.js')).toBe(true);
+
+    await options.locator('#list-adguardmobile').check();
+    await expect
+      .poll(() => extension.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0))
+      .toContain('adguardmobile');
+    server.reset();
+    await page.reload();
+    expect(server.requested('lists.localhost', '/adguardmobile.js')).toBe(false);
+    // Соседний выключенный список не затронут.
+    expect(server.requested('lists.localhost', '/adguardurltracking.js')).toBe(true);
+  });
+
+  test('списки по умолчанию включены; список без места помечается в настройках', async ({
+    extension,
+  }) => {
     // В чистом профиле места хватает всем: списки сверх манифеста включает service worker.
     await expect
       .poll(
@@ -64,7 +94,7 @@ test.describe('списки фильтров: общий лимит правил
           (await extension.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0))
             .length,
       )
-      .toBe(FILTER_LIST_IDS.length);
+      .toBe(DEFAULT_IDS.length);
 
     const options = await extension.context.newPage();
     await options.goto(`chrome-extension://${extension.extensionId}/options/options.html`);

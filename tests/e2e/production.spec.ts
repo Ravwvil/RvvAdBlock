@@ -68,7 +68,7 @@ test.describe('продакшен-сборка', () => {
     return ext;
   };
 
-  test('загружается без ошибок и предупреждений, все списки включены', async () => {
+  test('загружается без ошибок и предупреждений, списки по умолчанию включены', async () => {
     const page = await extension().context.newPage();
     await page.goto('chrome://extensions');
     const info = await page.evaluate(
@@ -125,10 +125,14 @@ test.describe('продакшен-сборка', () => {
     const registered = () =>
       extension().evaluate(() => chrome.scripting.getRegisteredContentScripts(), 0);
     const meta = readJson<ScriptletsMeta>(join(DIST_PROD, 'scriptlets', 'meta.json'));
-    // Бандлы скриптлетов регистрируются все (все списки включены), каждый — на своих хостах.
+    // Бандлы скриптлетов включённых списков регистрируются все, каждый — на своих хостах.
+    const enabledByDefault = new Set(
+      FILTER_LISTS.filter((l) => l.enabledByDefault).map((l) => l.id),
+    );
+    expect(enabledByDefault.size).toBe(FILTER_LISTS.length - 2);
     await expect
       .poll(async () => (await registered()).length, { timeout: 30_000 })
-      .toBe(meta.bundles.length + 1);
+      .toBe(meta.bundles.filter((b) => enabledByDefault.has(b.list)).length + 1);
     const scripts = await registered();
     expect(scripts.find((s) => s.id === YOUTUBE_SCRIPT_ID)).toMatchObject({
       js: ['youtube.js'],
@@ -138,7 +142,12 @@ test.describe('продакшен-сборка', () => {
       allFrames: true,
     });
     const scriptlets = scripts.filter((s) => s.id.startsWith(SCRIPTLET_SCRIPT_PREFIX));
-    expect(scriptlets.map((s) => s.id).sort()).toEqual(meta.bundles.map((b) => b.id).sort());
+    expect(scriptlets.map((s) => s.id).sort()).toEqual(
+      meta.bundles
+        .filter((b) => enabledByDefault.has(b.list))
+        .map((b) => b.id)
+        .sort(),
+    );
     for (const script of scriptlets) {
       expect(script, script.id).toMatchObject({ runAt: 'document_start', allFrames: true });
       expect(script.matches?.length, script.id).toBeGreaterThan(0);

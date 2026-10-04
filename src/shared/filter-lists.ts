@@ -157,30 +157,34 @@ export const FILTER_LISTS: readonly FilterListDefinition[] = [
   {
     id: 'adguardurltracking',
     title: 'AdGuard URL Tracking',
-    // Удаление параметров отслеживания из адресов ($removeparam).
+    // Удаление параметров отслеживания из адресов ($removeparam). Не блокировка рекламы, поэтому
+    // по умолчанию выключен (решение владельца от 05.10.2026).
     sourceUrl: 'https://filters.adtidy.org/extension/chromium-mv3/filters/17.txt',
     homepage: 'https://github.com/AdguardTeam/AdguardFilters',
     authors: 'AdGuard Team, AdguardFilters contributors',
     license: 'GPL-3.0-only',
     licenseFiles: ['GPL-3.0.txt'],
-    enabledByDefault: true,
+    enabledByDefault: false,
     trusted: true,
   },
   {
     id: 'adguardmobile',
     title: 'AdGuard Mobile Ads',
+    // Рекламные сети мобильных сайтов и приложений: на компьютере почти бесполезен, поэтому по
+    // умолчанию выключен (решение владельца от 05.10.2026).
     sourceUrl: 'https://filters.adtidy.org/extension/chromium-mv3/filters/11.txt',
     homepage: 'https://github.com/AdguardTeam/AdguardFilters',
     authors: 'AdGuard Team, AdguardFilters contributors',
     license: 'GPL-3.0-only',
     licenseFiles: ['GPL-3.0.txt'],
-    enabledByDefault: true,
+    enabledByDefault: false,
     trusted: true,
   },
   {
     id: 'adguardbase',
     title: 'AdGuard Base',
-    // Основной англоязычный список AdGuard; во многом пересекается с EasyList, но не повторяет его.
+    // Основной англоязычный список AdGuard. Включает в себя почти весь EasyList и добавляет своё:
+    // общий CSS рядом с EasyList вставляется без повторов (см. genericWithout в cosmetic-format.ts).
     sourceUrl: 'https://filters.adtidy.org/extension/chromium-mv3/filters/2.txt',
     homepage: 'https://github.com/AdguardTeam/AdguardFilters',
     authors: 'AdGuard Team, AdguardFilters contributors',

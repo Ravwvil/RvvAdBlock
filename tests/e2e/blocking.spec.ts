@@ -24,8 +24,6 @@ test.describe('сетевая блокировка', () => {
       ['lists.localhost', '/ublockprivacy.js'],
       ['lists.localhost', '/rucounters.js'],
       ['lists.localhost', '/adguardtracking.js'],
-      ['lists.localhost', '/adguardurltracking.js'],
-      ['lists.localhost', '/adguardmobile.js'],
       ['lists.localhost', '/adguardbase.js'],
       // Хост заблокирован всегда: $redirect-rule подменяет скрипт заглушкой, запроса нет.
       ['rr-blocked.localhost', '/tag.js'],
@@ -44,6 +42,9 @@ test.describe('сетевая блокировка', () => {
       ['rr-free.localhost', '/lib.js'],
       // Фильтр с $domain=entitysite.* на этом сайте не действует.
       ['entityad.localhost', '/ad.js'],
+      // Списки, выключенные по умолчанию (включение — в toggles.spec.ts).
+      ['lists.localhost', '/adguardurltracking.js'],
+      ['lists.localhost', '/adguardmobile.js'],
     ];
     for (const [host, path] of blocked) {
       expect(server.requested(host, path), `${host}${path} должен быть заблокирован`).toBe(false);
@@ -56,6 +57,8 @@ test.describe('сетевая блокировка', () => {
       'ads.localhost/allowed-by-list.js',
       'cdn.localhost/ok.js',
       'entityad.localhost/ad.js',
+      'lists.localhost/adguardmobile.js',
+      'lists.localhost/adguardurltracking.js',
       'other-platform.localhost/ok.js',
       'rr-free.localhost/lib.js',
     ]);

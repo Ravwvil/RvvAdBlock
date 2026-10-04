@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FILTER_LIST_IDS } from '../../src/shared/filter-lists.ts';
+import { FILTER_LIST_IDS, FILTER_LISTS } from '../../src/shared/filter-lists.ts';
 import {
   canonicalAllowlistHost,
   defaultSettings,
@@ -7,20 +7,28 @@ import {
 } from '../../src/shared/settings.ts';
 
 const allLists = (value: boolean) => Object.fromEntries(FILTER_LIST_IDS.map((id) => [id, value]));
+const defaultLists = () => Object.fromEntries(FILTER_LISTS.map((l) => [l.id, l.enabledByDefault]));
 
 describe('defaultSettings', () => {
-  it('расширение включено, но только на выбранных сайтах, а их список пуст; всё остальное включено', () => {
+  it('расширение включено, но только на выбранных сайтах, а их список пуст; переключатели включены', () => {
     expect(defaultSettings()).toEqual({
       schemaVersion: 1,
       enabled: true,
       mode: 'selected',
       sites: [],
       allowlist: [],
-      rulesets: allLists(true),
+      rulesets: defaultLists(),
       youtubeAds: true,
       scriptlets: true,
       popups: true,
     });
+  });
+
+  it('по умолчанию выключены только списки не про рекламу на компьютере', () => {
+    const off = Object.entries(defaultSettings().rulesets)
+      .filter(([, enabled]) => !enabled)
+      .map(([id]) => id);
+    expect(off).toEqual(['adguardurltracking', 'adguardmobile']);
   });
 });
 
@@ -67,17 +75,22 @@ describe('normalizeSettings', () => {
     });
   });
 
-  it('настройки старой версии: новые списки, скрипт YouTube и скриптлеты включаются', () => {
+  it('настройки старой версии: новые списки — по умолчанию, скрипт YouTube и скриптлеты включаются', () => {
     const settings = normalizeSettings({
       schemaVersion: 1,
       enabled: true,
       allowlist: [],
       rulesets: { easylist: true, easyprivacy: false, ruadlist: true },
     });
-    expect(settings.rulesets).toEqual({ ...allLists(true), easyprivacy: false });
+    expect(settings.rulesets).toEqual({ ...defaultLists(), easyprivacy: false });
     expect(settings.youtubeAds).toBe(true);
     expect(settings.scriptlets).toBe(true);
     expect(settings.popups).toBe(true);
+  });
+
+  it('сохранённый выбор списков важнее умолчаний: включённый вручную список остаётся включённым', () => {
+    const settings = normalizeSettings({ rulesets: allLists(true) });
+    expect(settings.rulesets).toEqual(allLists(true));
   });
 
   it('нормализует белый список: регистр, www., IDN, повторы, мусор', () => {

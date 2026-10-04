@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FILTER_LIST_IDS, type FilterListId } from '../../../src/shared/filter-lists.ts';
+import {
+  FILTER_LIST_IDS,
+  FILTER_LISTS,
+  type FilterListId,
+} from '../../../src/shared/filter-lists.ts';
 import { NO_ROOM_KEY } from '../../../src/shared/rulesets-status.ts';
 import { defaultSettings, type Settings } from '../../../src/shared/settings.ts';
 import { YOUTUBE_SCRIPT_ID } from '../../../src/shared/youtube.ts';
@@ -19,14 +23,16 @@ const settings = (patch: Partial<Settings> = {}): Settings => ({
   ...patch,
 });
 
-/** Все списки включены, кроме перечисленных. */
+/** Списки, включённые по умолчанию (два списка AdGuard по умолчанию выключены). */
+const DEFAULT_IDS = FILTER_LISTS.filter((list) => list.enabledByDefault).map((list) => list.id);
+
+/** Списки по умолчанию, кроме перечисленных. */
 const rulesetsWithout = (...off: FilterListId[]): Settings['rulesets'] =>
-  Object.fromEntries(FILTER_LIST_IDS.map((id) => [id, !off.includes(id)])) as Record<
-    FilterListId,
-    boolean
-  >;
+  Object.fromEntries(
+    FILTER_LIST_IDS.map((id) => [id, DEFAULT_IDS.includes(id) && !off.includes(id)]),
+  ) as Record<FilterListId, boolean>;
 const allExcept = (...off: FilterListId[]): string[] =>
-  FILTER_LIST_IDS.filter((id) => !off.includes(id)).sort();
+  DEFAULT_IDS.filter((id) => !off.includes(id)).sort();
 
 describe('reconcile: шаги независимы', () => {
   it('сбой одного шага не оставляет без сверки остальные; ошибка выходит наружу', async () => {
@@ -48,7 +54,7 @@ describe('reconcile: шаги независимы', () => {
       ],
     });
     // Шаги до и после сбойного выполнены: списки, белый список, скрипт YouTube, значок.
-    expect(mock.state.enabledRulesets.sort()).toEqual([...FILTER_LIST_IDS].sort());
+    expect(mock.state.enabledRulesets.sort()).toEqual(allExcept());
     expect(mock.state.dynamicRules).toEqual([expect.objectContaining({ id: 1 })]);
     expect(mock.state.contentScripts.some((s) => s.id === YOUTUBE_SCRIPT_ID)).toBe(true);
     expect(mock.state.icon).not.toBeNull();
@@ -64,7 +70,7 @@ describe('reconcile: rulesets', () => {
     await reconcile(settings({ rulesets: rulesetsWithout('easylist') }));
     expect(mock.state.enabledRulesets.sort()).toEqual(allExcept('easylist'));
     expect(mock.chrome.declarativeNetRequest.updateEnabledRulesets).toHaveBeenCalledWith({
-      enableRulesetIds: FILTER_LIST_IDS.filter((id) => id !== 'easylist'),
+      enableRulesetIds: DEFAULT_IDS.filter((id) => id !== 'easylist'),
       disableRulesetIds: ['easylist'],
     });
   });
@@ -154,7 +160,7 @@ describe('reconcile: белый список', () => {
 describe('reconcile: после обновления расширения', () => {
   it('восстанавливает выключенный список, который манифест снова включил', async () => {
     // После обновления Chrome включает rulesets по манифесту (все enabled: true).
-    await setup([...FILTER_LIST_IDS]);
+    await setup([...DEFAULT_IDS]);
     await reconcile(settings({ rulesets: rulesetsWithout('easyprivacy') }));
     expect(mock.state.enabledRulesets.sort()).toEqual(allExcept('easyprivacy'));
   });
