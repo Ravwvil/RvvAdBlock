@@ -20,7 +20,12 @@ import {
   type FilterListMeta,
   type FiltersMeta,
 } from '../../src/shared/filters-meta.ts';
-import { COSMETIC_DIR, COSMETIC_META_PATH, shardPath } from '../../src/shared/cosmetic-format.ts';
+import {
+  COSMETIC_DIR,
+  COSMETIC_META_PATH,
+  COSMETIC_SIMPLE_PATH,
+  shardPath,
+} from '../../src/shared/cosmetic-format.ts';
 import {
   ENTITY_RULES_PATH,
   entityBlockIdRange,
@@ -314,4 +319,5 @@ function writeCosmetic(outDir: string, cosmetic: CosmeticOutput): void {
     });
   }
   writeFileSync(join(outDir, COSMETIC_META_PATH), JSON.stringify(cosmetic.meta));
+  writeFileSync(join(outDir, COSMETIC_SIMPLE_PATH), JSON.stringify(cosmetic.simple));
 }

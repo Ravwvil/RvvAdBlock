@@ -45,6 +45,10 @@ function page(o: (host: string) => string): string {
 <div id="entity-ad" class="entity-ad">entity ad</div>
 <div id="shared-ad" class="shared-ad">shared ad</div>
 <div id="base-ad" class="base-only-ad">base ad</div>
+<div id="shared-attr-ad" data-shared-ad="1">shared attr ad</div>
+<div id="base-attr-ad" data-base-only-ad="1">base attr ad</div>
+<div id="attr-ad" data-test-ad="1">attr ad</div>
+<div id="upper-ad" class="TEST-AD">upper-case class</div>
 <img id="banner" src="${o('cdn.localhost')}/img/banner-ad.png" alt="">
 <img id="pixel" src="${o('tracker.localhost')}/pixel/track.gif" alt="">
 <script src="${o('ads.localhost')}/ad.js"></script>
@@ -513,6 +517,16 @@ export async function startServer(): Promise<TestServer> {
     } else if (path === '/page.html') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(page(origin));
+    } else if (path === '/quirks.html') {
+      // Без doctype — режим совместимости: class и id сравниваются без учёта регистра.
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end(
+        '<html><head><meta charset="utf-8"><title>quirks</title></head><body>' +
+          '<div id="content">content</div><div id="generic-ad" class="test-ad">ad</div>' +
+          // Класса «late-ad» в нижнем регистре на странице нет: найти селектор можно, только
+          // сравнивая без учёта регистра.
+          '<div id="upper-ad" class="Late-AD">upper-case class</div></body></html>',
+      );
     } else if (path === '/frame.html') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(frame(origin));

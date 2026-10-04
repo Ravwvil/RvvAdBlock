@@ -43,7 +43,31 @@ export interface CosmeticRequest {
   readonly top?: string | null;
 }
 
-export type Request = UiRequest | CosmeticRequest;
+/** Сколько class и id content script отправляет в одном сообщении. */
+export const SURVEY_MAX_TOKENS = 2000;
+/** Длина «.class» или «#id», длиннее которой простых общих селекторов в списках нет. */
+export const SURVEY_MAX_TOKEN_LENGTH = 100;
+
+/**
+ * Запрос от content script: на странице появились новые class и id — вставить простые общие
+ * селекторы скрытия, которые им соответствуют (см. SIMPLE_SELECTOR_RE в cosmetic-format.ts).
+ */
+export interface SurveyRequest {
+  readonly type: 'cosmetic:survey';
+  /** «.class» и «#id» со страницы; в режиме совместимости — в нижнем регистре. */
+  readonly tokens: readonly string[];
+  /** Страница в режиме совместимости: class и id сравниваются без учёта регистра. */
+  readonly quirks?: boolean;
+  /** Как в CosmeticRequest: только из фреймов. */
+  readonly top?: string | null;
+}
+
+/** stop — общие селекторы на этой странице не применяются, наблюдать за ней дальше незачем. */
+export interface SurveyResponse {
+  readonly stop?: boolean;
+}
+
+export type Request = UiRequest | CosmeticRequest | SurveyRequest;
 
 /** Коды ошибок совпадают с ключами локализации в _locales. */
 export type ErrorCode =

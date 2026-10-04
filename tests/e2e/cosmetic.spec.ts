@@ -21,24 +21,121 @@ test.describe('косметическая фильтрация', () => {
     extension,
     server,
   }) => {
-    // Оба списка включены: AdGuard Base вставляется без повторов EasyList.
+    // Оба списка включены: CSS-файл AdGuard Base вставляется без повторов EasyList. Селекторы с
+    // атрибутом — из файлов, с классом — из общей таблицы, по содержимому страницы.
     const page = await openTestPage(extension.context, server);
-    await expect.poll(() => displayOf(page, '#shared-ad')).toBe('none');
-    await expect.poll(() => displayOf(page, '#base-ad')).toBe('none');
+    for (const id of ['#shared-ad', '#base-ad', '#shared-attr-ad', '#base-attr-ad']) {
+      await expect.poll(() => displayOf(page, id), id).toBe('none');
+    }
 
-    // Без EasyList общий селектор остаётся — из полного файла AdGuard Base.
+    // Без EasyList общие селекторы остаются — из полного файла и по маске AdGuard Base.
     await extension.rpc({ type: 'setRulesetEnabled', id: 'easylist', enabled: false });
     await page.reload();
-    await expect.poll(() => displayOf(page, '#base-ad')).toBe('none');
-    await expect.poll(() => displayOf(page, '#shared-ad')).toBe('none');
+    for (const id of ['#base-ad', '#shared-ad', '#base-attr-ad', '#shared-attr-ad']) {
+      await expect.poll(() => displayOf(page, id), id).toBe('none');
+    }
     expect(await displayOf(page, '#generic-ad')).toBe('block');
+    expect(await displayOf(page, '#attr-ad')).toBe('block');
 
-    // И наоборот: без AdGuard Base его собственный селектор не действует, общий — действует.
+    // И наоборот: без AdGuard Base его собственные селекторы не действуют, общие — действуют.
     await extension.rpc({ type: 'setRulesetEnabled', id: 'easylist', enabled: true });
     await extension.rpc({ type: 'setRulesetEnabled', id: 'adguardbase', enabled: false });
     await page.reload();
     await expect.poll(() => displayOf(page, '#shared-ad')).toBe('none');
+    await expect.poll(() => displayOf(page, '#shared-attr-ad')).toBe('none');
     expect(await displayOf(page, '#base-ad')).toBe('block');
+    expect(await displayOf(page, '#base-attr-ad')).toBe('block');
+  });
+
+  test('общие селекторы по содержимому страницы: элементы, class и id, появившиеся позже', async ({
+    extension,
+    server,
+  }) => {
+    const page = await openTestPage(extension.context, server);
+    await expect.poll(() => displayOf(page, '#generic-ad')).toBe('none');
+    // Непростой селектор (с атрибутом) — из CSS-файла списка.
+    await expect.poll(() => displayOf(page, '#attr-ad')).toBe('none');
+    // В обычном режиме регистр class важен: «.test-ad» не скрывает class="TEST-AD".
+    expect(await displayOf(page, '#upper-ad')).toBe('block');
+
+    // Элемент добавлен после загрузки.
+    await page.evaluate(() => {
+      const ad = document.createElement('div');
+      ad.id = 'late-1';
+      ad.className = 'card  late-ad';
+      ad.textContent = 'late';
+      document.body.append(ad);
+    });
+    await expect.poll(() => displayOf(page, '#late-1')).toBe('none');
+
+    // Вставлено целое поддерево: рекламный элемент — в глубине.
+    await page.evaluate(() => {
+      const box = document.createElement('section');
+      const nested = document.createElement('span');
+      nested.id = 'late-2';
+      nested.className = 'late-nested-ad';
+      nested.textContent = 'nested';
+      box.append(document.createElement('p'));
+      box.firstElementChild?.append(nested);
+      document.body.append(box);
+    });
+    await expect.poll(() => displayOf(page, '#late-2')).toBe('none');
+
+    // id назначен уже существующему элементу.
+    await page.evaluate(() => {
+      const plain = document.createElement('div');
+      plain.dataset.probe = 'late-3';
+      plain.textContent = 'plain';
+      document.body.append(plain);
+    });
+    expect(await displayOf(page, '[data-probe="late-3"]')).toBe('block');
+    await page.evaluate(() => {
+      const plain = document.querySelector('[data-probe="late-3"]');
+      if (plain) plain.id = 'late-id';
+    });
+    await expect.poll(() => displayOf(page, '[data-probe="late-3"]')).toBe('none');
+    expect(await displayOf(page, '#content')).toBe('block');
+  });
+
+  test('обзор не ломается на форме с полями id, getAttribute, querySelectorAll', async ({
+    extension,
+    server,
+  }) => {
+    const page = await openTestPage(extension.context, server);
+    await expect.poll(() => displayOf(page, '#generic-ad')).toBe('none');
+    // Поля формы заслоняют её собственные свойства: form.id и form.querySelectorAll — элементы.
+    await page.evaluate(() => {
+      const form = document.createElement('form');
+      form.setAttribute('class', 'clobber-ad');
+      const names = ['id', 'getAttribute', 'querySelectorAll', 'hasChildNodes', 'classList'];
+      for (const name of [...names, 'className']) {
+        const field = document.createElement('input');
+        field.name = name;
+        form.append(field);
+      }
+      const child = document.createElement('div');
+      child.id = 'clobber-child';
+      child.setAttribute('class', 'clobber-child-ad');
+      child.textContent = 'child';
+      form.append(child);
+      // Форма добавляется целиком, с уже готовым содержимым.
+      document.body.append(form);
+    });
+    await expect.poll(() => displayOf(page, '#clobber-child')).toBe('none');
+    await expect.poll(() => displayOf(page, 'form.clobber-ad')).toBe('none');
+  });
+
+  test('страница в режиме совместимости: class сравнивается без учёта регистра', async ({
+    extension,
+    server,
+  }) => {
+    const page = await extension.context.newPage();
+    await page.goto(`${server.origin('site.localhost')}/quirks.html`);
+    expect(await page.evaluate(() => document.compatMode)).toBe('BackCompat');
+    await expect.poll(() => displayOf(page, '#generic-ad')).toBe('none');
+    // «.late-ad» из списка скрывает и class="Late-AD" — как это сделал бы сам CSS.
+    await expect.poll(() => displayOf(page, '#upper-ad')).toBe('none');
+    expect(await displayOf(page, '#content')).toBe('block');
   });
 
   test('доменные правила и исключения #@# зависят от сайта', async ({ extension, server }) => {

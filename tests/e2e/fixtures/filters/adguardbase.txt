@@ -8,3 +8,5 @@
 ! вставляется файл без повторов, без него — полный.
 ##.shared-ad
 ##.base-only-ad
+##div[data-shared-ad]
+##div[data-base-only-ad]

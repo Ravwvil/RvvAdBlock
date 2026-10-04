@@ -105,18 +105,30 @@ export async function launchExtension(
       );
     },
     async stopServiceWorker() {
-      const cdp = await context.newCDPSession(await handle.extensionPage());
-      const { targetInfos } = await cdp.send('Target.getTargets');
-      for (const target of targetInfos) {
-        if (
-          target.type === 'service_worker' &&
-          target.url.startsWith(`chrome-extension://${extensionId}/`)
-        ) {
-          await cdp.send('Target.closeTarget', { targetId: target.targetId });
+      const close = async (): Promise<void> => {
+        const cdp = await context.newCDPSession(await handle.extensionPage());
+        const { targetInfos } = await cdp.send('Target.getTargets');
+        for (const target of targetInfos) {
+          if (
+            target.type === 'service_worker' &&
+            target.url.startsWith(`chrome-extension://${extensionId}/`)
+          ) {
+            await cdp.send('Target.closeTarget', { targetId: target.targetId });
+          }
         }
-      }
-      await cdp.detach();
-      await expect.poll(() => handle.serviceWorkerRunning()).toBe(false);
+        await cdp.detach();
+      };
+      await close();
+      // Только что загруженная страница ещё может прислать обзор (class и id, отправка с паузой)
+      // и разбудить service worker снова — тогда он останавливается ещё раз.
+      await expect
+        .poll(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          if (!(await handle.serviceWorkerRunning())) return false;
+          await close();
+          return true;
+        })
+        .toBe(false);
     },
   };
 

@@ -1,7 +1,8 @@
 // Content script: просит service worker применить косметику к этому документу. Данных фильтров
 // здесь нет: стили вставляет сам service worker через chrome.scripting.insertCSS, а в ответ
 // присылает процедурные фильтры для этой страницы (если они есть) — их выполняет движок
-// src/content/procedural.ts.
+// src/content/procedural.ts. Ещё скрипт сообщает, какие class и id встречаются на странице: по
+// ним service worker подбирает общие селекторы скрытия (src/content/survey.ts).
 //
 // Скрипт работает в каждом фрейме каждого сайта, поэтому сначала сам читает настройки и на
 // сайтах, где защита выключена, не делает ничего — даже не будит service worker.
@@ -9,9 +10,10 @@
 // Ещё он запоминает последнее нажатие во фрейме — для закрытия всплывающих окон.
 import { CLICK_RECORD_KEY, type ClickRecord } from '../shared/popup-click.ts';
 import { isSiteProtected, type SiteScope } from '../shared/site-scope.ts';
-import type { CosmeticRequest } from '../shared/messages.ts';
+import type { CosmeticRequest, SurveyRequest, SurveyResponse } from '../shared/messages.ts';
 import type { ProceduralFilter } from '../shared/procedural.ts';
 import { startProcedural } from './procedural.ts';
+import { startSurvey } from './survey.ts';
 
 /** Случайное имя атрибута-маркера для процедурных фильтров этого документа. */
 function randomToken(): string {
@@ -90,11 +92,17 @@ async function start(): Promise<void> {
   if ((stored.settings as { popups?: unknown } | undefined)?.popups !== false) trackClicks();
   // Сайт страницы сообщают только фреймы: service worker использует его для фреймов страниц,
   // которые Chrome загружает заранее (см. src/background/sender.ts).
-  const request: CosmeticRequest = {
-    type: 'cosmetic:request',
-    token,
-    ...(location.ancestorOrigins.length > 0 ? { top } : {}),
-  };
+  const fromFrame = location.ancestorOrigins.length > 0 ? { top } : {};
+  const request: CosmeticRequest = { type: 'cosmetic:request', token, ...fromFrame };
+  startSurvey((tokens, quirks) => {
+    const survey: SurveyRequest = {
+      type: 'cosmetic:survey',
+      tokens,
+      ...(quirks ? { quirks } : {}),
+      ...fromFrame,
+    };
+    return chrome.runtime.sendMessage<SurveyRequest, SurveyResponse | undefined>(survey);
+  });
   onResponse(await chrome.runtime.sendMessage(request));
 }
 

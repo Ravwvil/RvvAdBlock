@@ -1,8 +1,11 @@
 // Сборка косметических данных из разобранных фильтров всех списков.
 //
-// - Общие селекторы без исключений → один CSS-файл на список (вставляется через insertCSS files).
-//   Если список наполовину и больше повторяет другой, для него собирается ещё и файл без повторов.
-// - Общие селекторы, у которых где-то есть исключение (#@# или ~domain), → «условные»:
+// - Простые общие селекторы («.class», «#id») → общая таблица всех списков: в страницу попадают
+//   только те, чьи class и id на ней встретились (см. SIMPLE_SELECTOR_RE).
+// - Остальные общие селекторы без исключений → один CSS-файл на список (вставляется через
+//   insertCSS files). Если список наполовину и больше повторяет другой, для него собирается ещё и
+//   файл без повторов.
+// - Остальные общие селекторы, у которых где-то есть исключение (#@# или ~domain), → «условные»:
 //   service worker вставляет их строкой, пропуская исключённые для текущего хоста.
 // - Доменные селекторы и исключения → шарды по хешу домена, чтобы service worker
 //   загружал только нужную часть данных.
@@ -12,9 +15,11 @@ import {
   genericCssPath,
   genericWithoutPath,
   HIDE_DECLARATION,
+  isSimpleSelector,
   shardIndex,
   type CosmeticListMeta,
   type CosmeticMeta,
+  type GenericSimpleFile,
   type Shard,
   type ShardEntry,
 } from '../shared/cosmetic-format.ts';
@@ -33,11 +38,13 @@ export interface CosmeticInput {
 }
 
 export interface CosmeticListStats {
-  /** Общие селекторы в CSS-файле. */
+  /** Простые общие селекторы («.class», «#id»): применяются по содержимому страницы. */
+  genericSimple: number;
+  /** Остальные общие селекторы — в CSS-файле. */
   generic: number;
   /** Сколько из них повторяют общие селекторы другого списка (см. genericWithout). */
   genericShared: number;
-  /** Общие селекторы с исключениями на отдельных доменах. */
+  /** Остальные общие селекторы с исключениями на отдельных доменах. */
   conditional: number;
   /** Доменов с доменными селекторами. */
   specificDomains: number;
@@ -55,6 +62,8 @@ export interface CosmeticListStats {
 
 export interface CosmeticOutput {
   readonly meta: CosmeticMeta;
+  /** Простые общие селекторы всех списков. */
+  readonly simple: GenericSimpleFile;
   /** CSS общего файла по спискам (пустая строка — файла нет). */
   readonly genericCss: ReadonlyMap<FilterListId, string>;
   /** CSS общего файла без повторов из другого списка — для списков с genericWithout.file. */
@@ -112,6 +121,9 @@ export function buildCosmetic(
     }
   }
 
+  // Маска списка — бит по его порядковому номеру.
+  if (inputs.length > 30) throw new Error('Слишком много списков для маски простых селекторов');
+  const simpleMasks = new Map<string, number>();
   const lists = {} as Record<FilterListId, CosmeticListMeta>;
   const genericCss = new Map<FilterListId, string>();
   const genericWithoutCss = new Map<FilterListId, string>();
@@ -121,7 +133,7 @@ export function buildCosmetic(
   const stats = new Map<FilterListId, CosmeticListStats>();
 
   // 2. Каждый список отдельно: его можно выключить независимо от других.
-  for (const input of inputs) {
+  for (const [inputIndex, input] of inputs.entries()) {
     const generic = new Set<string>();
     const conditional = new Set<string>();
     const hide = new Map<string, Set<string>>();
@@ -202,6 +214,17 @@ export function buildCosmetic(
       if (shard) shard[domain] = entry;
     }
 
+    // Простые селекторы — в общую таблицу (исключения для них уже разложены по шардам выше),
+    // дальше речь только об остальных.
+    let genericSimple = 0;
+    for (const selector of [...generic, ...conditional]) {
+      if (!isSimpleSelector(selector)) continue;
+      simpleMasks.set(selector, (simpleMasks.get(selector) ?? 0) | (1 << inputIndex));
+      generic.delete(selector);
+      conditional.delete(selector);
+      genericSimple++;
+    }
+
     const genericSorted = [...generic].sort();
     genericCss.set(input.id, genericCssText(genericSorted));
     shards.set(input.id, listShards);
@@ -233,6 +256,7 @@ export function buildCosmetic(
         : {}),
     };
     stats.set(input.id, {
+      genericSimple,
       generic: genericSorted.length,
       genericShared: shared?.count ?? 0,
       conditional: conditional.size,
@@ -245,7 +269,20 @@ export function buildCosmetic(
     });
   }
 
+  const byMask = new Map<number, string[]>();
+  for (const [selector, mask] of simpleMasks) {
+    const group = byMask.get(mask);
+    if (group) group.push(selector);
+    else byMask.set(mask, [selector]);
+  }
+
   return {
+    simple: {
+      lists: inputs.map((input) => input.id),
+      groups: [...byMask]
+        .sort(([a], [b]) => a - b)
+        .map(([mask, selectors]) => [mask, selectors.sort()] as const),
+    },
     meta: {
       shardCount,
       elemhide: [...elemhide].sort(),

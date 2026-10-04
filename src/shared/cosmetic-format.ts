@@ -1,24 +1,109 @@
 // Формат косметических данных, общий для сборки (генерация) и service worker (поиск).
 //
 // cosmetic/meta.json              — CosmeticMeta: исключения по доменам и сведения о списках
-// cosmetic/<list>.generic.css     — общие селекторы списка без исключений (файл для insertCSS)
+// cosmetic/generic-simple.json    — GenericSimpleFile: простые общие селекторы («.class», «#id»)
+//                                   всех списков; применяются по содержимому страницы
+// cosmetic/<list>.generic.css     — остальные общие селекторы списка без исключений (файл для
+//                                   insertCSS)
 // cosmetic/<list>.generic.without-<other>.css — они же без повторов из списка <other>
 // cosmetic/<list>/sNN.json        — Shard: доменные селекторы и исключения, разбитые по хешу домена
 import type { FilterListId } from './filter-lists.ts';
+import { SURVEY_MAX_TOKEN_LENGTH } from './messages.ts';
 import { hostKeys, type SuffixList } from './psl.ts';
 import type { ProceduralFilter } from './procedural.ts';
 
 export const COSMETIC_DIR = 'cosmetic';
 export const COSMETIC_META_PATH = `${COSMETIC_DIR}/meta.json`;
+export const COSMETIC_SIMPLE_PATH = `${COSMETIC_DIR}/generic-simple.json`;
 export const COSMETIC_SHARD_COUNT = 16;
 
 /** Объявление, которым скрываются элементы. Вместе с origin: "USER" страница не может его перебить. */
 export const HIDE_DECLARATION = '{display:none!important}';
 
+/**
+ * Простой общий селектор — один класс или один id без экранирования. Таких девять из десяти, а на
+ * отдельной странице из них встречаются единицы. Поэтому в страницу они попадают не все сразу, а
+ * по её содержимому: content script сообщает, какие class и id на ней есть
+ * (src/content/survey.ts), service worker вставляет CSS только для совпавших. Так же устроен uBO.
+ */
+export const SIMPLE_SELECTOR_RE = /^[.#]-?[A-Za-z_][\w-]*$/;
+
+/** Длиннее SURVEY_MAX_TOKEN_LENGTH content script class и id не сообщает. */
+export function isSimpleSelector(selector: string): boolean {
+  return selector.length <= SURVEY_MAX_TOKEN_LENGTH && SIMPLE_SELECTOR_RE.test(selector);
+}
+
+/** Простые общие селекторы всех списков (и безусловные, и с исключениями на отдельных доменах). */
+export interface GenericSimpleFile {
+  /** Списки по порядку битов маски: бит i — список lists[i]. */
+  readonly lists: readonly FilterListId[];
+  /** [маска списков, селекторы, которые есть ровно в этих списках]. */
+  readonly groups: readonly (readonly [number, readonly string[]])[];
+}
+
+/** Таблица поиска простых селекторов, подготовленная для service worker. */
+export interface SimpleIndex {
+  readonly bits: ReadonlyMap<FilterListId, number>;
+  /** Селектор → маска списков. */
+  readonly masks: ReadonlyMap<string, number>;
+  /**
+   * Селектор в нижнем регистре → селекторы. Нужна страницам в режиме совместимости: там class и id
+   * сравниваются без учёта регистра. Строится при первой надобности.
+   */
+  lower: Map<string, string[]> | null;
+}
+
+export function prepareSimpleIndex(file: GenericSimpleFile): SimpleIndex {
+  const masks = new Map<string, number>();
+  for (const [mask, selectors] of file.groups) {
+    for (const selector of selectors) masks.set(selector, mask);
+  }
+  return { bits: new Map(file.lists.map((id, index) => [id, 1 << index])), masks, lower: null };
+}
+
+/**
+ * Простые селекторы списков lists, чьи class или id встретились на странице. tokens — «.class» и
+ * «#id» со страницы; quirks — страница в режиме совместимости (tokens тогда в нижнем регистре).
+ * Возвращает селектор → маску тех включённых списков, в которых он есть.
+ */
+export function matchSimple(
+  index: SimpleIndex,
+  tokens: readonly string[],
+  lists: readonly FilterListId[],
+  quirks: boolean,
+): Map<string, number> {
+  let enabled = 0;
+  for (const id of lists) enabled |= index.bits.get(id) ?? 0;
+  const matched = new Map<string, number>();
+  if (enabled === 0) return matched;
+  const take = (selector: string): void => {
+    const mask = (index.masks.get(selector) ?? 0) & enabled;
+    if (mask !== 0) matched.set(selector, mask);
+  };
+  if (!quirks) {
+    for (const token of tokens) take(token);
+    return matched;
+  }
+  if (!index.lower) {
+    index.lower = new Map();
+    for (const selector of index.masks.keys()) {
+      const key = selector.toLowerCase();
+      const same = index.lower.get(key);
+      if (same) same.push(selector);
+      else index.lower.set(key, [selector]);
+    }
+  }
+  for (const token of tokens) index.lower.get(token)?.forEach(take);
+  return matched;
+}
+
 export interface CosmeticListMeta {
-  /** Путь к CSS с общими селекторами без исключений или null, если их нет. */
+  /** Путь к CSS с непростыми общими селекторами без исключений или null, если их нет. */
   readonly genericFile: string | null;
-  /** Общие селекторы, у которых есть исключения на отдельных доменах (применяются через lookup). */
+  /**
+   * Непростые общие селекторы, у которых есть исключения на отдельных доменах (применяются через
+   * lookup). Простые — в GenericSimpleFile.
+   */
   readonly conditional: readonly string[];
   /**
    * Список во многом повторяет общие селекторы списка list (AdGuard Base включает в себя EasyList).

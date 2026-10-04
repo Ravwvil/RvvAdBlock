@@ -3,7 +3,15 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DnrRule } from '../../src/converter/dnr-types.ts';
 import type { CosmeticMeta, Shard } from '../../src/shared/cosmetic-format.ts';
-import { genericFilesFor, HIDE_DECLARATION } from '../../src/shared/cosmetic-format.ts';
+import {
+  COSMETIC_SIMPLE_PATH,
+  genericFilesFor,
+  HIDE_DECLARATION,
+  isSimpleSelector,
+  matchSimple,
+  prepareSimpleIndex,
+  type GenericSimpleFile,
+} from '../../src/shared/cosmetic-format.ts';
 import {
   ENTITY_RULE_ID_BASE,
   ENTITY_RULES_PATH,
@@ -361,8 +369,8 @@ test.describe('продакшен-сборка', () => {
     const full = selectorsOf(base.genericFile);
     const rest = selectorsOf(base.genericWithout?.file);
     const easylist = new Set(selectorsOf(meta.lists.easylist.genericFile));
-    // Повторов больше десяти тысяч: столько селекторов браузер больше не разбирает дважды.
-    expect(full.length - rest.length).toBeGreaterThan(10_000);
+    // Повторов — сотни (простые селекторы сюда не входят: они в общей таблице).
+    expect(full.length - rest.length).toBeGreaterThan(400);
     expect(rest.some((selector) => easylist.has(selector))).toBe(false);
     // Вместе с EasyList файл без повторов даёт ровно те же селекторы, что полный.
     const together = new Set([...easylist, ...rest]);
@@ -374,9 +382,57 @@ test.describe('продакшен-сборка', () => {
     expect(genericFilesFor(meta, ['adguardbase'])).toEqual([base.genericFile]);
   });
 
+  test('простые общие селекторы — в общей таблице, в CSS-файлах их нет', () => {
+    const meta = readJson<CosmeticMeta>(join(DIST_PROD, 'cosmetic', 'meta.json'));
+    const simple = readJson<GenericSimpleFile>(join(DIST_PROD, COSMETIC_SIMPLE_PATH));
+    expect(simple.lists).toEqual(FILTER_LISTS.map((list) => list.id));
+    const all = simple.groups.flatMap(([, selectors]) => selectors);
+    expect(all.length).toBeGreaterThan(10_000);
+    expect(new Set(all).size).toBe(all.length);
+    expect(all.filter((selector) => !isSimpleSelector(selector))).toEqual([]);
+    for (const [mask] of simple.groups) {
+      expect(mask).toBeGreaterThan(0);
+      expect(mask).toBeLessThan(2 ** simple.lists.length);
+    }
+
+    // Селектор, общий для EasyList и AdGuard Base, записан один раз — с маской обоих списков.
+    const index = prepareSimpleIndex(simple);
+    const both = (index.bits.get('easylist') ?? 0) | (index.bits.get('adguardbase') ?? 0);
+    expect(
+      all.filter((selector) => ((index.masks.get(selector) ?? 0) & both) === both).length,
+    ).toBeGreaterThan(10_000);
+    const lists = FILTER_LISTS.map((list) => list.id);
+    expect([...matchSimple(index, ['#AD_300', '.page-content'], lists, false).keys()]).toEqual([
+      '#AD_300',
+    ]);
+    expect(matchSimple(index, ['#AD_300'], ['ruadlist'], false).size).toBe(0);
+
+    // В CSS-файлах и в «условных» селекторах простых не осталось; файлы стали небольшими.
+    let cssBytes = 0;
+    for (const list of Object.values(meta.lists)) {
+      expect(list.conditional.filter(isSimpleSelector)).toEqual([]);
+      for (const file of [list.genericFile, list.genericWithout?.file]) {
+        if (!file) continue;
+        const css = readFileSync(join(DIST_PROD, file), 'utf8');
+        cssBytes += css.length;
+        const selectors = css
+          .split('\n')
+          .filter(Boolean)
+          .map((line) => line.replace(HIDE_DECLARATION, '').replace(/,$/, ''));
+        expect(selectors.filter(isSimpleSelector), file).toEqual([]);
+      }
+    }
+    expect(cssBytes).toBeLessThan(150_000);
+  });
+
   test('все CSS-селекторы корректны в Chromium', async () => {
     const meta = readJson<CosmeticMeta>(join(DIST_PROD, 'cosmetic', 'meta.json'));
     const selectors = new Set<string>();
+    // Простые общие селекторы вставляются по одному правилу на селектор — как и доменные.
+    for (const [, group] of readJson<GenericSimpleFile>(join(DIST_PROD, COSMETIC_SIMPLE_PATH))
+      .groups) {
+      group.forEach((s) => selectors.add(s));
+    }
     const styles = new Set<string>();
     const procedural: ProceduralSelector[] = [];
     const genericFiles: { css: string; rules: number }[] = [];

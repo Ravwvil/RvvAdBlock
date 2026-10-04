@@ -1,8 +1,13 @@
 // Service worker расширения.
 // Все обработчики событий регистрируются синхронно на верхнем уровне модуля, чтобы Chrome
 // мог «разбудить» остановленный service worker по событию. Состояние в памяти не хранится.
-import type { CosmeticRequest } from '../shared/messages.ts';
-import { handleCosmeticRequest } from './cosmetic.ts';
+import {
+  SURVEY_MAX_TOKEN_LENGTH,
+  SURVEY_MAX_TOKENS,
+  type CosmeticRequest,
+  type SurveyRequest,
+} from '../shared/messages.ts';
+import { handleCosmeticRequest, handleSurveyRequest } from './cosmetic.ts';
 import { handleEntityHost } from './entity-rules.ts';
 import { handleTabCreated } from './popups.ts';
 import { createSerialQueue } from './queue.ts';
@@ -44,7 +49,30 @@ function isCosmeticRequest(message: unknown): message is CosmeticRequest {
   );
 }
 
+function isSurveyRequest(message: unknown): message is SurveyRequest {
+  if (typeof message !== 'object' || message === null) return false;
+  const m = message as { type?: unknown; tokens?: unknown; quirks?: unknown; top?: unknown };
+  return (
+    m.type === 'cosmetic:survey' &&
+    Array.isArray(m.tokens) &&
+    m.tokens.length <= SURVEY_MAX_TOKENS &&
+    m.tokens.every((t) => typeof t === 'string' && t.length <= SURVEY_MAX_TOKEN_LENGTH) &&
+    (m.quirks === undefined || typeof m.quirks === 'boolean') &&
+    (m.top === undefined || m.top === null || (typeof m.top === 'string' && m.top.length <= 253))
+  );
+}
+
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+  if (isSurveyRequest(message)) {
+    // Обзор страницы: какие class и id на ней появились — вставить общие селекторы для них.
+    handleSurveyRequest(sender, message.tokens, message.quirks === true, message.top)
+      .catch((error: unknown) => {
+        console.error('Ошибка обзора страницы:', error);
+        return {};
+      })
+      .then(sendResponse, () => undefined);
+    return true;
+  }
   if (isCosmeticRequest(message)) {
     // Косметика, скриптлеты entity / «host>>» и сетевые правила для entity — параллельно, каждое
     // со своей обработкой ошибок. Ответ (процедурные фильтры) зависит только от косметики и

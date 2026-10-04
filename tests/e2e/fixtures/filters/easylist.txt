@@ -8,8 +8,17 @@
 /banner-ad.
 ##.test-ad
 ##.excepted-ad
-! Этот же селектор есть в AdGuard Base — см. там.
+! Эти же селекторы есть в AdGuard Base — см. там.
 ##.shared-ad
+##div[data-shared-ad]
+! Непростой общий селектор: попадает в CSS-файл списка, который вставляется в каждый фрейм.
+##div[data-test-ad]
+! Простые («.class», «#id») подбираются по содержимому страницы; эти появляются на ней позже.
+##.late-ad
+###late-id
+##.late-nested-ad
+##.clobber-ad
+##.clobber-child-ad
 site.localhost#@#.excepted-ad
 site.localhost##.site-only-ad
 ! Исключение для всплывающих окон действует на фильтры всех списков.

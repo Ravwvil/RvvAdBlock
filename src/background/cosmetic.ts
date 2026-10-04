@@ -2,21 +2,30 @@
 // через chrome.scripting.insertCSS с origin: "USER". Такие стили не являются частью DOM,
 // страница не может их удалить, а user-стили с !important нельзя перебить стилями страницы.
 //
+// Простые общие селекторы («.class», «#id») вставляются не все сразу, а по содержимому страницы:
+// content script сообщает, какие class и id на ней появились (handleSurveyRequest).
+//
 // Данные (cosmetic/*) лежат в пакете расширения и подгружаются лениво, по шардам.
 // Кэш в памяти — только оптимизация: после остановки service worker он строится заново.
 import { isSiteProtected } from '../shared/allowlist.ts';
 import {
   chainIntersects,
   COSMETIC_META_PATH,
+  COSMETIC_SIMPLE_PATH,
   genericFilesFor,
   hideCss,
   lookupKeys,
+  matchSimple,
+  prepareSimpleIndex,
   shardIndex,
   shardPath,
   type CosmeticMeta,
+  type GenericSimpleFile,
   type Shard,
+  type SimpleIndex,
 } from '../shared/cosmetic-format.ts';
 import type { FilterListId } from '../shared/filter-lists.ts';
+import type { SurveyResponse } from '../shared/messages.ts';
 import { markerCss, PROCEDURAL_TOKEN_RE, type ProceduralFilter } from '../shared/procedural.ts';
 import { enabledLists } from '../shared/settings.ts';
 import type { SuffixList } from '../shared/psl.ts';
@@ -45,6 +54,7 @@ interface PreparedMeta {
 }
 
 let metaPromise: Promise<PreparedMeta> | null = null;
+let simplePromise: Promise<SimpleIndex> | null = null;
 const shardCache = new Map<string, Promise<Shard>>();
 
 async function fetchJson<T>(path: string): Promise<T> {
@@ -64,6 +74,12 @@ function loadMeta(): Promise<PreparedMeta> {
   return metaPromise;
 }
 
+function loadSimple(): Promise<SimpleIndex> {
+  simplePromise ??= fetchJson<GenericSimpleFile>(COSMETIC_SIMPLE_PATH).then(prepareSimpleIndex);
+  simplePromise.catch(() => (simplePromise = null));
+  return simplePromise;
+}
+
 function loadShard(path: string): Promise<Shard> {
   let shard = shardCache.get(path);
   if (!shard) {
@@ -77,6 +93,7 @@ function loadShard(path: string): Promise<Shard> {
 /** Сбрасывает кэши (для тестов). */
 export function resetCosmeticCache(): void {
   metaPromise = null;
+  simplePromise = null;
   shardCache.clear();
 }
 
@@ -109,6 +126,41 @@ function genericFiles(scope: CosmeticScope): string[] {
   return genericFilesFor(scope.prepared.meta, scope.lists);
 }
 
+interface ListHostData {
+  readonly hide: Set<string>;
+  readonly except: Set<string>;
+  readonly styles: Map<string, string>;
+  readonly procedural: Map<string, ProceduralFilter>;
+}
+
+/** Записи списка для ключей хоста (сам хост, родительские домены, entity) — из его шардов. */
+async function listHostData(
+  scope: CosmeticScope,
+  id: FilterListId,
+  keys: readonly string[],
+): Promise<ListHostData> {
+  const { shardCount } = scope.prepared.meta;
+  const pathOf = (key: string): string => shardPath(id, shardIndex(key, shardCount));
+  const paths = [...new Set(keys.map(pathOf))];
+  const shards = new Map(
+    await Promise.all(paths.map(async (path) => [path, await loadShard(path)] as const)),
+  );
+  const data: ListHostData = {
+    hide: new Set(),
+    except: new Set(),
+    styles: new Map(),
+    procedural: new Map(),
+  };
+  for (const key of keys) {
+    const entry = shards.get(pathOf(key))?.[key];
+    entry?.h?.forEach((s) => data.hide.add(s));
+    entry?.x?.forEach((s) => data.except.add(s));
+    entry?.s?.forEach(([k, css]) => data.styles.set(k, css));
+    entry?.p?.forEach(([k, filter]) => data.procedural.set(k, filter));
+  }
+  return data;
+}
+
 /** Доменные селекторы, общие селекторы с исключениями, стили и процедурные фильтры хоста. */
 async function specificData(
   scope: CosmeticScope,
@@ -121,22 +173,12 @@ async function specificData(
   for (const id of scope.lists) {
     const listMeta = meta.lists[id];
     if (!listMeta) continue;
-    const pathOf = (key: string): string => shardPath(id, shardIndex(key, meta.shardCount));
-    const paths = [...new Set(keys.map(pathOf))];
-    const shards = new Map(
-      await Promise.all(paths.map(async (path) => [path, await loadShard(path)] as const)),
-    );
-    const hide = new Set<string>();
-    const except = new Set<string>();
-    const listStyles = new Map<string, string>();
-    const listProcedural = new Map<string, ProceduralFilter>();
-    for (const key of keys) {
-      const entry = shards.get(pathOf(key))?.[key];
-      entry?.h?.forEach((s) => hide.add(s));
-      entry?.x?.forEach((s) => except.add(s));
-      entry?.s?.forEach(([k, css]) => listStyles.set(k, css));
-      entry?.p?.forEach(([k, filter]) => listProcedural.set(k, filter));
-    }
+    const {
+      hide,
+      except,
+      styles: listStyles,
+      procedural: listProcedural,
+    } = await listHostData(scope, id, keys);
     if (scope.allowGeneric) {
       for (const s of listMeta.conditional) if (!except.has(s)) selectors.add(s);
     }
@@ -223,4 +265,68 @@ export async function handleCosmeticRequest(
   // Документ мог уже исчезнуть (переход, закрытие вкладки) — это не ошибка.
   await Promise.allSettled(injections);
   return useProcedural ? { procedural } : NOTHING;
+}
+
+const STOP: SurveyResponse = { stop: true };
+const CONTINUE: SurveyResponse = {};
+
+/**
+ * Обрабатывает обзор страницы от content script: tokens — «.class» и «#id», которые на ней
+ * появились. Вставляет CSS для простых общих селекторов, которые им соответствуют. Текст токенов
+ * в CSS не попадает: вставляются только селекторы из таблицы пакета. Ответ stop — общие
+ * селекторы на этой странице не применяются вовсе.
+ */
+export async function handleSurveyRequest(
+  sender: chrome.runtime.MessageSender,
+  tokens: readonly string[],
+  quirks: boolean,
+  reportedTop?: string | null,
+): Promise<SurveyResponse> {
+  const tabId = sender.tab?.id;
+  const documentId = sender.documentId;
+  if (tabId === undefined || tabId < 0 || !documentId) return STOP;
+
+  const [settings, prepared, suffixes, simple] = await Promise.all([
+    loadSettings(),
+    loadMeta(),
+    loadSuffixList(),
+    loadSimple(),
+  ]);
+  const { own: frameHost, top: topHost } = documentHosts(sender, reportedTop);
+  if (!isSiteProtected(settings, topHost) || !frameHost) return STOP;
+  const scope = scopeFor(prepared, suffixes, frameHost, topHost, enabledLists(settings));
+  if (!scope?.allowGeneric) return STOP;
+
+  const matched = matchSimple(simple, tokens, scope.lists, quirks);
+  if (matched.size === 0) return CONTINUE;
+
+  // Селектор скрывает, если хотя бы в одном включённом списке у него нет исключения для хоста.
+  let used = 0;
+  for (const mask of matched.values()) used |= mask;
+  const bitOf = (id: FilterListId): number => simple.bits.get(id) ?? 0;
+  const lists = scope.lists.filter((id) => (bitOf(id) & used) !== 0);
+  const keys = lookupKeys(frameHost, suffixes);
+  const excepts = new Map(
+    await Promise.all(
+      lists.map(async (id) => [id, (await listHostData(scope, id, keys)).except] as const),
+    ),
+  );
+  const selectors: string[] = [];
+  for (const [selector, mask] of matched) {
+    const hides = lists.some(
+      (id) => (bitOf(id) & mask) !== 0 && excepts.get(id)?.has(selector) !== true,
+    );
+    if (hides) selectors.push(selector);
+  }
+  if (selectors.length === 0) return CONTINUE;
+  try {
+    await chrome.scripting.insertCSS({
+      target: { tabId, documentIds: [documentId] },
+      css: hideCss(selectors.sort()),
+      origin: 'USER',
+    });
+  } catch {
+    // Документ мог уже исчезнуть (переход, закрытие вкладки) — это не ошибка.
+  }
+  return CONTINUE;
 }

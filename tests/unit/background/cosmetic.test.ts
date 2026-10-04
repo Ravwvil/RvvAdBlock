@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as CosmeticModule from '../../../src/background/cosmetic.ts';
 import { compileList } from '../../../src/converter/compile.ts';
 import { buildCosmetic } from '../../../src/converter/cosmetic-build.ts';
-import { COSMETIC_META_PATH, shardPath } from '../../../src/shared/cosmetic-format.ts';
+import {
+  COSMETIC_META_PATH,
+  COSMETIC_SIMPLE_PATH,
+  shardPath,
+} from '../../../src/shared/cosmetic-format.ts';
 import { FILTER_LIST_IDS, type FilterListId } from '../../../src/shared/filter-lists.ts';
 import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
 import { installChromeMock, type ChromeMock } from '../helpers/chrome-mock.ts';
@@ -10,11 +14,18 @@ import { TEST_PSL_FILE } from '../helpers/psl.ts';
 
 const LISTS: Record<FilterListId, string> = {
   easylist: [
+    // Простые общие селекторы («.class», «#id») применяются по обзору страницы…
     '##.ad-generic',
     '##.ad-excepted',
     'nice.com#@#.ad-excepted',
-    'example.com##.ad-specific',
     '~sub.example.com##.ad-not-on-sub',
+    '~sub.example.com##.ad-two-lists',
+    '##.AdBox',
+    // …остальные — файлом и строкой CSS.
+    '##div[data-ad]',
+    '##a[href*="adclick"]',
+    'nice.com#@#a[href*="adclick"]',
+    'example.com##.ad-specific',
     'google.*##.ad-entity',
     'mail.yandex.*##.ad-sub-entity',
     '@@||upvid.*^$ghide',
@@ -24,7 +35,7 @@ const LISTS: Record<FilterListId, string> = {
     'nogeneric.com##.ad-specific-nogeneric',
   ].join('\n'),
   easyprivacy: '',
-  ruadlist: '##.ad-ru\nexample.com##.ad-ru-specific',
+  ruadlist: '##.ad-ru\n##.ad-two-lists\n##[data-ru-ad]\nexample.com##.ad-ru-specific',
   adguardru: '',
   ublock: [
     'styled.com##.sticky:style(top: 0 !important)',
@@ -41,7 +52,7 @@ const LISTS: Record<FilterListId, string> = {
   adguardurltracking: '',
   adguardmobile: '',
   // Наполовину повторяет EasyList: рядом с ним вставляется файл без повторов.
-  adguardbase: '##.ad-generic\n##.ad-base-only',
+  adguardbase: '##.ad-generic\n##.ad-base-only\n##div[data-ad]\n##[data-base-only]',
 };
 
 let mock: ChromeMock;
@@ -57,6 +68,7 @@ function serveCosmeticData(): void {
   );
   const files = new Map<string, unknown>([
     [COSMETIC_META_PATH, out.meta],
+    [COSMETIC_SIMPLE_PATH, out.simple],
     ['psl.json', TEST_PSL_FILE],
   ]);
   for (const [id, shards] of out.shards) shards.forEach((s, i) => files.set(shardPath(id, i), s));
@@ -92,24 +104,22 @@ describe('planCosmetics', () => {
       'cosmetic/ruadlist.generic.css',
       'cosmetic/adguardbase.generic.without-easylist.css',
     ]);
+    // Простых общих селекторов («.ad-generic», «.ad-excepted») здесь нет: они — по обзору страницы.
     expect(plan?.css).toBe(
       [
-        '.ad-excepted{display:none!important}',
-        '.ad-not-on-sub{display:none!important}',
         '.ad-ru-specific{display:none!important}',
         '.ad-specific{display:none!important}',
+        'a[href*="adclick"]{display:none!important}',
         '',
       ].join('\n'),
     );
   });
 
-  it('исключения по домену и «~поддомен» соблюдаются', async () => {
-    expect((await cosmetic.planCosmetics('nice.com', null, ALL))?.css).not.toContain(
-      '.ad-excepted',
+  it('исключение по домену снимает непростой общий селектор', async () => {
+    expect((await cosmetic.planCosmetics('nice.com', null, ALL))?.css).toBe('');
+    expect((await cosmetic.planCosmetics('sub.example.com', null, ALL))?.css).toContain(
+      '.ad-specific',
     );
-    const sub = await cosmetic.planCosmetics('sub.example.com', null, ALL);
-    expect(sub?.css).toContain('.ad-specific');
-    expect(sub?.css).not.toContain('.ad-not-on-sub');
   });
 
   it('entity-домены «google.*» — сайт на любом публичном суффиксе', async () => {
@@ -296,6 +306,164 @@ describe('handleCosmeticRequest', () => {
     const { documentId, ...withoutDocument } = sender();
     await cosmetic.handleCosmeticRequest(withoutDocument);
     expect(mock.chrome.scripting.insertCSS).not.toHaveBeenCalled();
+  });
+});
+
+describe('handleSurveyRequest: простые общие селекторы по содержимому страницы', () => {
+  const sender = (host = 'www.example.com'): chrome.runtime.MessageSender => ({
+    id: 'test-extension-id',
+    url: `https://${host}/page`,
+    frameId: 0,
+    documentId: 'doc-1',
+    tab: { id: 7, url: `https://${host}/page` } as chrome.tabs.Tab,
+  });
+  // Через хранилище, а не напрямую: по событию изменения service worker сбрасывает кэш настроек.
+  const setSettings = (patch: Partial<Settings>): Promise<void> =>
+    mock.chrome.storage.local.set({
+      [SETTINGS_KEY]: { ...defaultSettings(), mode: 'all', ...patch },
+    });
+  const without = (...off: FilterListId[]): Settings['rulesets'] => ({
+    ...defaultSettings().rulesets,
+    ...Object.fromEntries(off.map((id) => [id, false])),
+  });
+  /** CSS, вставленный за время вызова; null — вставки не было. */
+  async function survey(
+    tokens: string[],
+    from = sender(),
+    quirks = false,
+  ): Promise<{ css: string | null; response: unknown }> {
+    mock.chrome.scripting.insertCSS.mockClear();
+    const response = await cosmetic.handleSurveyRequest(from, tokens, quirks);
+    const calls = mock.chrome.scripting.insertCSS.mock.calls.map(([injection]) => injection);
+    expect(calls.length).toBeLessThanOrEqual(1);
+    return { css: calls[0]?.css ?? null, response };
+  }
+  const hide = (...selectors: string[]): string =>
+    selectors.map((selector) => `${selector}{display:none!important}\n`).join('');
+
+  it('вставляет селекторы только для class и id, которые есть на странице', async () => {
+    mock.chrome.scripting.insertCSS.mockClear();
+    const response = await cosmetic.handleSurveyRequest(
+      sender(),
+      ['.content', '.ad-ru', '#header', '.ad-generic', '#ad-generic'],
+      false,
+    );
+    expect(response).toEqual({});
+    expect(mock.chrome.scripting.insertCSS.mock.calls.map(([injection]) => injection)).toEqual([
+      {
+        target: { tabId: 7, documentIds: ['doc-1'] },
+        css: hide('.ad-generic', '.ad-ru'),
+        origin: 'USER',
+      },
+    ]);
+  });
+
+  it('ничего не подошло — ничего не вставляется, обзор продолжается', async () => {
+    expect(await survey(['.content', '#header', '.ad-specific'])).toEqual({
+      css: null,
+      response: {},
+    });
+    expect(await survey([])).toEqual({ css: null, response: {} });
+  });
+
+  it('текст со страницы в CSS не попадает: вставляются только селекторы из таблицы', async () => {
+    const { css } = await survey(['.x{}*{display:none}', '.ad-generic', '.ad-generic ,body']);
+    expect(css).toBe(hide('.ad-generic'));
+  });
+
+  it('исключение #@# для сайта снимает селектор', async () => {
+    expect((await survey(['.ad-excepted', '.ad-generic'])).css).toBe(
+      hide('.ad-excepted', '.ad-generic'),
+    );
+    expect((await survey(['.ad-excepted', '.ad-generic'], sender('nice.com'))).css).toBe(
+      hide('.ad-generic'),
+    );
+    expect((await survey(['.ad-excepted'], sender('www.nice.com'))).css).toBeNull();
+  });
+
+  it('«~поддомен» действует только на правило своего списка', async () => {
+    expect((await survey(['.ad-not-on-sub'])).css).toBe(hide('.ad-not-on-sub'));
+    expect((await survey(['.ad-not-on-sub'], sender('sub.example.com'))).css).toBeNull();
+    // Тот же селектор без исключения есть в RU AdList — он и скрывает.
+    expect((await survey(['.ad-two-lists'], sender('sub.example.com'))).css).toBe(
+      hide('.ad-two-lists'),
+    );
+    await setSettings({ rulesets: without('ruadlist') });
+    expect((await survey(['.ad-two-lists'], sender('sub.example.com'))).css).toBeNull();
+    expect((await survey(['.ad-two-lists'])).css).toBe(hide('.ad-two-lists'));
+  });
+
+  it('учитывает только включённые списки', async () => {
+    // «.ad-generic» есть в EasyList и AdGuard Base, «.ad-base-only» — только во втором.
+    await setSettings({ rulesets: without('easylist') });
+    expect((await survey(['.ad-generic', '.ad-base-only', '.AdBox'])).css).toBe(
+      hide('.ad-base-only', '.ad-generic'),
+    );
+    await setSettings({ rulesets: without('easylist', 'adguardbase') });
+    expect((await survey(['.ad-generic', '.ad-base-only'])).css).toBeNull();
+  });
+
+  it('режим совместимости: class и id сравниваются без учёта регистра', async () => {
+    expect((await survey(['.adbox'])).css).toBeNull();
+    expect((await survey(['.AdBox'])).css).toBe(hide('.AdBox'));
+    // Content script присылает нижний регистр; селектор вставляется как в списке.
+    expect((await survey(['.adbox', '.ad-generic'], sender(), true)).css).toBe(
+      hide('.AdBox', '.ad-generic'),
+    );
+  });
+
+  it('общие селекторы на странице не применяются — content script может прекратить обзор', async () => {
+    const stop = { css: null, response: { stop: true } };
+    expect(await survey(['.ad-generic'], sender('nogeneric.com'))).toEqual(stop);
+    expect(await survey(['.ad-generic'], sender('www.upvid.co'))).toEqual(stop);
+    expect(await survey(['.ad-generic'], sender('nohide.com'))).toEqual(stop);
+    await setSettings({ allowlist: ['example.com'] });
+    expect(await survey(['.ad-generic'])).toEqual(stop);
+    await setSettings({ mode: 'selected', sites: ['other.org'] });
+    expect(await survey(['.ad-generic'])).toEqual(stop);
+    await setSettings({ enabled: false });
+    expect(await survey(['.ad-generic'])).toEqual(stop);
+    await setSettings({});
+    expect(
+      await survey(['.ad-generic'], { id: 'test-extension-id', url: 'https://a.com/' }),
+    ).toEqual(stop);
+  });
+
+  it('фрейм другого сайта: решает сайт вкладки, исключения — по хосту фрейма', async () => {
+    const frame = {
+      ...sender(),
+      frameId: 3,
+      url: 'https://nice.com/frame',
+      documentId: 'doc-2',
+    };
+    await setSettings({ mode: 'selected', sites: ['example.com'] });
+    mock.chrome.scripting.insertCSS.mockClear();
+    await cosmetic.handleSurveyRequest(frame, ['.ad-generic', '.ad-excepted'], false);
+    expect(mock.chrome.scripting.insertCSS.mock.calls.map(([injection]) => injection)).toEqual([
+      {
+        target: { tabId: 7, documentIds: ['doc-2'] },
+        css: hide('.ad-generic'),
+        origin: 'USER',
+      },
+    ]);
+  });
+
+  it('документ исчез, пока шёл обзор, — это не ошибка', async () => {
+    mock.chrome.scripting.insertCSS.mockRejectedValueOnce(new Error('No document with id'));
+    expect(await cosmetic.handleSurveyRequest(sender(), ['.ad-generic'], false)).toEqual({});
+  });
+
+  it('таблица загружается один раз', async () => {
+    await survey(['.ad-generic']);
+    await survey(['.ad-ru']);
+    await survey(['.adbox'], sender(), true);
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(
+          ([url]) => typeof url === 'string' && url.endsWith(COSMETIC_SIMPLE_PATH),
+        ),
+    ).toHaveLength(1);
   });
 });
 
