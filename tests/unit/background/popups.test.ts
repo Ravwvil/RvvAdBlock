@@ -36,14 +36,19 @@ async function setup(patch: Partial<Settings> = {}, files = packageFiles()): Pro
   servePackageFiles(files);
   ({ handleTabCreated } = await import('../../../src/background/popups.ts'));
   mock.state.tabs.set(OPENER, { url: 'https://site.com/page' });
+  clicks = new Map();
+  mock.chrome.scripting.executeScript.mockImplementation((injection) =>
+    Promise.resolve((clicks.get(injection.target.tabId) ?? []) as never),
+  );
   clicked('https://site.com');
 }
 
-/** Запись content script о нажатии во фрейме вкладки-источника (по умолчанию — только что). */
-function clicked(origin: string, href = '', time = Date.now()): void {
-  mock.chrome.scripting.executeScript.mockImplementation(() =>
-    Promise.resolve([{ result: null }, { result: { time, href, origin } }] as never),
-  );
+/** Записи content script о нажатиях: id вкладки → ответы её фреймов на executeScript. */
+let clicks: Map<number, unknown[]>;
+
+/** Нажатие во фрейме вкладки (по умолчанию — во вкладке-источнике и только что). */
+function clicked(origin: string, href = '', time = Date.now(), tabId = OPENER): void {
+  clicks.set(tabId, [{ result: null }, { result: { time, href, origin } }]);
 }
 
 /** Вкладка, если она ещё открыта, через ms миллисекунд переходит на другой адрес. */
@@ -82,6 +87,36 @@ describe('handleTabCreated', () => {
     expect(mock.chrome.tabs.remove).toHaveBeenCalledWith(POPUP);
   });
 
+  it('запись о нажатии читает сразу, не дожидаясь загрузки страницы-источника', async () => {
+    await setup();
+    await opened({ pendingUrl: AD });
+    expect(mock.chrome.scripting.executeScript).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: { tabId: OPENER, allFrames: true },
+        injectImmediately: true,
+      }),
+    );
+  });
+
+  it('пользователь нажал в новой вкладке — дальше это его переходы, вкладка остаётся', async () => {
+    await setup();
+    // Вкладка открылась по обычной ссылке; через 3 секунды пользователь нажал в ней ссылку на
+    // партнёрский адрес из фильтров.
+    setTimeout(() => clicked('https://shop.example', AD, Date.now(), POPUP), 2900);
+    navigates(3000, { url: 'https://shop.example/', pendingUrl: AD });
+    expect(await opened({ url: 'https://shop.example/' })).toBe(false);
+    expect(mock.chrome.tabs.remove).not.toHaveBeenCalled();
+    // После нажатия наблюдение прекращается: вкладку больше не опрашивают.
+    const polls = mock.chrome.tabs.get.mock.calls.filter(([id]) => id === POPUP).length;
+    expect(polls).toBeLessThan(25);
+  });
+
+  it('нажатие во вкладке до её создания (запись от прежней страницы) не считается', async () => {
+    await setup();
+    clicked('https://shop.example', '', Date.now() - 1, POPUP);
+    expect(await opened({ pendingUrl: AD })).toBe(true);
+  });
+
   it('вкладку без источника (закладки, другая программа) не проверяет', async () => {
     await setup();
     expect(await opened({ pendingUrl: AD }, null)).toBe(false);
@@ -105,7 +140,7 @@ describe('handleTabCreated', () => {
   it('без недавнего нажатия в источнике вкладку открыла не страница — она остаётся', async () => {
     await setup();
     // Нажатий не было вовсе (или content script не работает на этой странице).
-    mock.chrome.scripting.executeScript.mockImplementation(() => Promise.resolve([] as never));
+    clicks.clear();
     expect(await opened({ pendingUrl: AD })).toBe(false);
     // Нажатие было давно: без действия пользователя страница окно открыть не могла.
     clicked('https://site.com', '', Date.now() - 5001);
@@ -128,8 +163,10 @@ describe('handleTabCreated', () => {
     // Сведения об источнике готовы только через 100 мс, а исходный адрес рекламной сети виден
     // 30 мс: потом во вкладке уже адрес рекламодателя.
     const click = { time: Date.now(), href: '', origin: 'https://site.com' };
-    mock.chrome.scripting.executeScript.mockImplementation(
-      () => new Promise((resolve) => setTimeout(() => resolve([{ result: click }] as never), 100)),
+    mock.chrome.scripting.executeScript.mockImplementation((injection) =>
+      injection.target.tabId === OPENER
+        ? new Promise((resolve) => setTimeout(() => resolve([{ result: click }] as never), 100))
+        : Promise.resolve([] as never),
     );
     navigates(30, { url: 'https://shop.example/' });
     expect(await opened({ pendingUrl: AD })).toBe(true);
@@ -227,19 +264,17 @@ describe('handleTabCreated', () => {
     expect(await opened({ pendingUrl: 'https://any.example/' })).toBe(false);
     clicked('https://video.example');
     expect(await opened({ pendingUrl: 'https://any.example/' })).toBe(true);
-    expect(mock.chrome.scripting.executeScript).toHaveBeenLastCalledWith(
+    expect(mock.chrome.scripting.executeScript).toHaveBeenCalledWith(
       expect.objectContaining({ target: { tabId: OPENER, allFrames: true } }),
     );
   });
 
   it('из нескольких фреймов берётся самое позднее нажатие', async () => {
     await setup();
-    mock.chrome.scripting.executeScript.mockImplementation(() =>
-      Promise.resolve([
-        { result: { time: Date.now() - 900, href: '', origin: 'https://video.example' } },
-        { result: { time: Date.now() - 100, href: '', origin: 'https://site.com' } },
-      ] as never),
-    );
+    clicks.set(OPENER, [
+      { result: { time: Date.now() - 900, href: '', origin: 'https://video.example' } },
+      { result: { time: Date.now() - 100, href: '', origin: 'https://site.com' } },
+    ]);
     expect(await opened({ pendingUrl: 'https://any.example/' })).toBe(false);
   });
 

@@ -25,16 +25,21 @@ test.describe('сетевые правила для entity-доменов', () =
 
     // Первый визит на entitysite.*: правило создаётся (сам запрос мог успеть пройти).
     const site = await openTestPage(extension.context, server, 'www.entitysite.localhost');
+    // Точное равенство: Chrome возвращает правило ровно таким, каким оно задано, без добавленных
+    // полей, — поэтому повторная сверка в service worker его не пересоздаёт.
     await expect
       .poll(() => entityRules(extension))
       .toEqual([
-        expect.objectContaining({
+        {
+          id: ENTITY_RULE_ID_BASE,
+          priority: 1,
           action: { type: 'block' },
-          condition: expect.objectContaining({
+          condition: {
+            urlFilter: '||entityad.localhost^',
             initiatorDomains: ['entitysite.localhost'],
             resourceTypes: ['script'],
-          }),
-        }),
+          },
+        },
       ]);
     expect(
       await extension.evaluate((key) => chrome.storage.local.get(key), ENTITY_HOSTS_KEY),

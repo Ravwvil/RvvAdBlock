@@ -23,9 +23,10 @@ import {
   type ScriptletsMeta,
   type ScriptletWorld,
 } from '../shared/scriptlets.ts';
-import { httpHostOf } from '../shared/domain.ts';
 import type { Settings } from '../shared/settings.ts';
 import { isSiteProtected } from '../shared/site-scope.ts';
+import type { Schedule } from './queue.ts';
+import { documentHosts } from './sender.ts';
 import { loadSettings } from './settings-store.ts';
 
 let metaPromise: Promise<ScriptletsMeta> | null = null;
@@ -94,9 +95,6 @@ export async function reconcileScriptlets(settings: Settings): Promise<void> {
   if (toUpdate.length > 0) await chrome.scripting.updateContentScripts(toUpdate);
 }
 
-/** Последовательное выполнение изменений регистраций (та же очередь, что у настроек). */
-export type Schedule = (task: () => Promise<void>) => Promise<void>;
-
 /**
  * Внедряет бандлы entity и «host>>», подходящие документу-отправителю, и запоминает его хост.
  * Для уже запомненного хоста бандл зарегистрирован и сработал сам — внедрять повторно нельзя.
@@ -104,14 +102,13 @@ export type Schedule = (task: () => Promise<void>) => Promise<void>;
 export async function handleDynamicScriptlets(
   sender: chrome.runtime.MessageSender,
   schedule: Schedule,
+  reportedTop?: string | null,
 ): Promise<void> {
   const tabId = sender.tab?.id;
   const documentId = sender.documentId;
   if (tabId === undefined || tabId < 0 || !documentId) return;
-  // Для about:blank и подобных фреймов берём origin документа.
-  const own = httpHostOf(sender.url) ?? httpHostOf(sender.origin);
+  const { own, top } = documentHosts(sender, reportedTop);
   if (!own) return;
-  const top = sender.frameId === 0 ? own : httpHostOf(sender.tab?.url);
 
   const [settings, meta, learned] = await Promise.all([
     loadSettings(),
@@ -141,8 +138,10 @@ export async function handleDynamicScriptlets(
   // Документ мог уже исчезнуть (переход, закрытие вкладки) — это не ошибка.
   await Promise.allSettled(injections);
 
-  // Запоминать хост есть смысл, только если на нём возможна регистрация.
-  if (!registered || dynamic.length === 0) return;
+  // Запоминать хост есть смысл, только если на нём возможна регистрация. Хосты из окна
+  // инкогнито не запоминаются: запись пережила бы его закрытие. Там бандл внедряется при каждом
+  // визите, как при первом.
+  if (!registered || dynamic.length === 0 || sender.tab?.incognito) return;
   await schedule(async () => {
     const current = await loadLearnedHosts();
     const next = addLearnedHosts(

@@ -6,7 +6,6 @@
 //
 // Правила переживают перезапуск браузера и обновление расширения; reconcileEntityRules лишь
 // сверяет их с шаблонами, настройками и запомненными хостами.
-import { httpHostOf } from '../shared/domain.ts';
 import {
   addEntityHosts,
   ENTITY_HOSTS_KEY,
@@ -18,9 +17,11 @@ import {
   type EntityHosts,
   type EntityRulesFile,
 } from '../shared/entity-rules.ts';
-import type { Settings } from '../shared/settings.ts';
+import { enabledLists, type Settings } from '../shared/settings.ts';
 import { isSiteProtected } from '../shared/site-scope.ts';
-import { enabledLists } from './cosmetic.ts';
+import { stableStringify } from '../shared/stable-json.ts';
+import type { Schedule } from './queue.ts';
+import { documentHosts } from './sender.ts';
 import { loadSettings } from './settings-store.ts';
 
 interface PreparedEntityRules {
@@ -56,18 +57,6 @@ async function loadEntityHosts(): Promise<EntityHosts> {
 
 type Rule = chrome.declarativeNetRequest.Rule;
 
-/** JSON с отсортированными ключами: Chrome может вернуть правило с другим порядком полей. */
-function stable(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
-  if (value !== null && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([, v]) => v !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stable(v)}`).join(',')}}`;
-  }
-  return JSON.stringify(value);
-}
-
 /**
  * Приводит динамические правила для entity в соответствие с настройками и запомненными хостами.
  * Трогает только свои правила (id от ENTITY_RULE_ID_BASE) и только те, что изменились.
@@ -84,10 +73,11 @@ export async function reconcileEntityRules(settings: Settings): Promise<void> {
   const current = (await chrome.declarativeNetRequest.getDynamicRules()).filter(
     (rule) => rule.id >= ENTITY_RULE_ID_BASE,
   );
-  const currentById = new Map(current.map((rule) => [rule.id, stable(rule)]));
+  // Сравнение по смыслу: Chrome может вернуть правило с другим порядком полей.
+  const currentById = new Map(current.map((rule) => [rule.id, stableStringify(rule)]));
   const desiredIds = new Set(desired.map((rule) => rule.id));
 
-  const addRules = desired.filter((rule) => currentById.get(rule.id) !== stable(rule));
+  const addRules = desired.filter((rule) => currentById.get(rule.id) !== stableStringify(rule));
   const removeRuleIds = [
     ...current.filter((rule) => !desiredIds.has(rule.id)).map((rule) => rule.id),
     ...addRules.filter((rule) => currentById.has(rule.id)).map((rule) => rule.id),
@@ -97,22 +87,20 @@ export async function reconcileEntityRules(settings: Settings): Promise<void> {
   await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules });
 }
 
-/** Последовательное выполнение изменений (та же очередь, что у настроек). */
-export type Schedule = (task: () => Promise<void>) => Promise<void>;
-
 /**
  * Запоминает хост документа-отправителя, если он подходит под entity из шаблонов и ещё не
  * запомнен, и создаёт для него правила. Вызывается по запросу content script, то есть только на
- * сайтах с включённой защитой.
+ * сайтах с включённой защитой. Хосты из окна инкогнито не запоминаются: запись в хранилище и
+ * правило пережили бы его закрытие.
  */
 export async function handleEntityHost(
   sender: chrome.runtime.MessageSender,
   schedule: Schedule,
+  reportedTop?: string | null,
 ): Promise<void> {
-  // Для about:blank и подобных фреймов берём origin документа.
-  const own = httpHostOf(sender.url) ?? httpHostOf(sender.origin);
+  if (sender.tab?.incognito) return;
+  const { own, top } = documentHosts(sender, reportedTop);
   if (!own) return;
-  const top = sender.frameId === 0 ? own : httpHostOf(sender.tab?.url);
 
   const [settings, prepared] = await Promise.all([loadSettings(), loadEntityRules()]);
   if (!isSiteProtected(settings, top)) return;

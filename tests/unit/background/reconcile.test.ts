@@ -3,7 +3,7 @@ import { FILTER_LIST_IDS, type FilterListId } from '../../../src/shared/filter-l
 import { NO_ROOM_KEY } from '../../../src/shared/rulesets-status.ts';
 import { defaultSettings, type Settings } from '../../../src/shared/settings.ts';
 import { YOUTUBE_SCRIPT_ID } from '../../../src/shared/youtube.ts';
-import { installChromeMock, type ChromeMock } from '../helpers/chrome-mock.ts';
+import { installChromeMock, servePackageFiles, type ChromeMock } from '../helpers/chrome-mock.ts';
 
 let mock: ChromeMock;
 let reconcile: (settings: Settings) => Promise<void>;
@@ -27,6 +27,33 @@ const rulesetsWithout = (...off: FilterListId[]): Settings['rulesets'] =>
   >;
 const allExcept = (...off: FilterListId[]): string[] =>
   FILTER_LIST_IDS.filter((id) => !off.includes(id)).sort();
+
+describe('reconcile: шаги независимы', () => {
+  it('сбой одного шага не оставляет без сверки остальные; ошибка выходит наружу', async () => {
+    await setup([]);
+    // Файл шаблонов правил для entity не читается — как повреждённый пакет.
+    servePackageFiles(
+      new Map([
+        ['entity-rules.json', undefined],
+        ['scriptlets/meta.json', { bundles: [], dynamic: [], excludedHosts: [] }],
+      ]),
+    );
+    const failure = reconcile(settings({ allowlist: ['example.com'] }));
+    await expect(failure).rejects.toBeInstanceOf(AggregateError);
+    await expect(failure).rejects.toMatchObject({
+      errors: [
+        expect.objectContaining({
+          message: expect.stringContaining('entity-rules.json') as string,
+        }),
+      ],
+    });
+    // Шаги до и после сбойного выполнены: списки, белый список, скрипт YouTube, значок.
+    expect(mock.state.enabledRulesets.sort()).toEqual([...FILTER_LIST_IDS].sort());
+    expect(mock.state.dynamicRules).toEqual([expect.objectContaining({ id: 1 })]);
+    expect(mock.state.contentScripts.some((s) => s.id === YOUTUBE_SCRIPT_ID)).toBe(true);
+    expect(mock.state.icon).not.toBeNull();
+  });
+});
 
 describe('reconcile: rulesets', () => {
   beforeEach(async () => {

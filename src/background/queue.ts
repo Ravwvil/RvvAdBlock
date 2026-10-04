@@ -5,6 +5,9 @@ export interface SerialQueue {
   run<T>(task: () => Promise<T>): Promise<T>;
 }
 
+/** Выполнить задачу в общей очереди (запоминание хостов, пересборка регистраций и правил). */
+export type Schedule = (task: () => Promise<void>) => Promise<void>;
+
 export function createSerialQueue(): SerialQueue {
   let tail: Promise<unknown> = Promise.resolve();
   return {

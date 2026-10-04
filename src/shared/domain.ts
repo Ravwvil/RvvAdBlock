@@ -87,17 +87,27 @@ const SHARED_SECOND_LEVELS = new Set([
 ]);
 
 /**
- * Сайт, к которому относится хост, — приближённо, без списка публичных суффиксов: два последних
- * уровня домена, а в национальной зоне с общим вторым уровнем (co.uk, com.tr) — три. IP-адрес —
- * сам себе сайт. Нужен, чтобы отличить «свой» адрес от «чужого» там, где этого не делает Chrome
- * (фильтры $popup с $third-party). Ошибается на редких зонах и на хостингах вроде github.io.
+ * Похожа ли часть хоста на публичный суффикс — приближённо, без списка публичных суффиксов: одна
+ * метка (com, ru, online) либо национальная зона с общим вторым уровнем (co.uk, com.tr).
+ * Ошибается на редких зонах (pp.ua, msk.ru) и на хостингах вроде github.io и pages.dev: их
+ * суффиксами не считает.
+ */
+export function isPublicSuffixLike(suffix: string): boolean {
+  const labels = suffix.split('.');
+  if (labels.length === 1) return suffix !== '';
+  const [second = '', zone = ''] = labels;
+  return labels.length === 2 && zone.length === 2 && SHARED_SECOND_LEVELS.has(second);
+}
+
+/**
+ * Сайт, к которому относится хост: публичный суффикс (см. isPublicSuffixLike) и ещё один уровень
+ * домена. IP-адрес — сам себе сайт. Нужен, чтобы отличить «свой» адрес от «чужого» там, где
+ * этого не делает Chrome (фильтры $popup с $third-party).
  */
 export function siteOf(host: string): string {
   if (isIPv4(host) || host.includes(':')) return host;
   const labels = host.split('.');
   if (labels.length <= 2) return host;
-  const tld = labels[labels.length - 1] ?? '';
-  const second = labels[labels.length - 2] ?? '';
-  const size = tld.length === 2 && SHARED_SECOND_LEVELS.has(second) ? 3 : 2;
+  const size = isPublicSuffixLike(labels.slice(-2).join('.')) ? 3 : 2;
   return labels.slice(-size).join('.');
 }

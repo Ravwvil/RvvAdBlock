@@ -2,7 +2,7 @@
 // service worker может быть остановлен в любой момент и при следующем запуске
 // восстанавливает состояние DNR отсюда.
 import { toAsciiHostname } from './domain.ts';
-import { FILTER_LISTS, type FilterListId } from './filter-lists.ts';
+import { FILTER_LIST_IDS, FILTER_LISTS, type FilterListId } from './filter-lists.ts';
 import type { SiteMode } from './site-scope.ts';
 
 export const SETTINGS_KEY = 'settings';
@@ -44,6 +44,11 @@ export function defaultSettings(): Settings {
     scriptlets: true,
     popups: true,
   };
+}
+
+/** Списки, включённые в настройках, в порядке приоритета (общий выключатель не учитывается). */
+export function enabledLists(settings: Pick<Settings, 'rulesets'>): FilterListId[] {
+  return FILTER_LIST_IDS.filter((id) => settings.rulesets[id]);
 }
 
 /** Приводит запись белого списка к каноническому виду: punycode, нижний регистр, без «www.». */

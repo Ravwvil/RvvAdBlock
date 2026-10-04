@@ -568,16 +568,37 @@ function splitByDocumentScope(base: DnrCondition, types: readonly ResourceType[]
   const sorted = uniqueSorted(types);
   if (!scoped || !sorted.includes('main_frame')) return [{ ...base, resourceTypes: sorted }];
   const { initiatorDomains, excludedInitiatorDomains, ...rest } = base;
+  const others = sorted.filter((t) => t !== 'main_frame');
+  const conditions: DnrCondition[] = others.length > 0 ? [{ ...base, resourceTypes: others }] : [];
+
   const top: DnrCondition = { ...rest, resourceTypes: ['main_frame'] };
-  if (initiatorDomains) top.requestDomains = initiatorDomains;
+  if (initiatorDomains) {
+    // Адрес страницы должен подходить и под $domain=, и под $to=: остаётся их пересечение.
+    const domains = rest.requestDomains
+      ? intersectDomains(initiatorDomains, rest.requestDomains)
+      : initiatorDomains;
+    if (domains.length === 0) return conditions;
+    top.requestDomains = domains;
+  }
   if (excludedInitiatorDomains) {
     top.excludedRequestDomains = uniqueSorted([
       ...(rest.excludedRequestDomains ?? []),
       ...excludedInitiatorDomains,
     ]);
   }
-  const others = sorted.filter((t) => t !== 'main_frame');
-  return others.length > 0 ? [top, { ...base, resourceTypes: others }] : [top];
+  return [top, ...conditions];
+}
+
+/** Домены, входящие в оба списка: одинаковые или поддомен одного в другом (остаётся более узкий). */
+function intersectDomains(a: readonly string[], b: readonly string[]): string[] {
+  const out = new Set<string>();
+  for (const x of a) {
+    for (const y of b) {
+      if (x === y || x.endsWith(`.${y}`)) out.add(x);
+      else if (y.endsWith(`.${x}`)) out.add(y);
+    }
+  }
+  return [...out].sort();
 }
 
 interface FilterContext {
@@ -918,15 +939,17 @@ function convertToDnr(
   const template = convert({ ...options, includeDomains: [ENTITY_PLACEHOLDER] });
   if (isSkip(template)) return plain ?? template;
 
-  // Исключения косметики понимают entity сами: домен-заглушка заменяется именами entity. Для
-  // $document (отключение скриптлетов по шаблонам адресов) entity не годится.
-  const hostExceptions = template.hostExceptions
-    .filter((e) => !e.document && e.domains.includes(ENTITY_PLACEHOLDER))
-    .map((e) => ({
-      ...e,
-      domains: e.domains.flatMap((d) => (d === ENTITY_PLACEHOLDER ? entities : [d])),
-    }));
-  return {
+  const hostExceptions = template.hostExceptions.flatMap((e) => {
+    // Домен исключения взят из шаблона адреса, а не из $domain=: у варианта с обычными доменами
+    // оно такое же, дублировать незачем.
+    if (!e.domains.includes(ENTITY_PLACEHOLDER)) return plain === null ? [e] : [];
+    // Для $document (отключение скриптлетов по шаблонам адресов) entity не годится.
+    if (e.document) return [];
+    // Исключения косметики понимают entity сами: заглушка заменяется именами entity.
+    const domains = e.domains.flatMap((d) => (d === ENTITY_PLACEHOLDER ? entities : [d]));
+    return [{ ...e, domains }];
+  });
+  const result: NetworkConversion = {
     rules: [
       ...(plain?.rules ?? []),
       ...template.rules.map((rule) => ({ ...rule, mergeHost: null, entities })),
@@ -936,6 +959,13 @@ function convertToDnr(
     modifierExceptions: plain?.modifierExceptions ?? [],
     popups: [],
   };
+  // От фильтра ничего не осталось (например, исключение модификатора только для entity) —
+  // это пропуск, а не удачная конвертация.
+  const isEmpty =
+    result.rules.length === 0 &&
+    result.hostExceptions.length === 0 &&
+    result.modifierExceptions.length === 0;
+  return isEmpty ? skip('entity-domain') : result;
 }
 
 function convertVariant(

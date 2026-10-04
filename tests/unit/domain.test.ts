@@ -3,6 +3,7 @@ import {
   hostnameChain,
   httpHostOf,
   isIPv4,
+  isPublicSuffixLike,
   isSameOrSubdomain,
   isValidHostname,
   siteOf,
@@ -86,6 +87,28 @@ describe('httpHostOf', () => {
     expect(httpHostOf('null')).toBeNull();
     expect(httpHostOf('')).toBeNull();
     expect(httpHostOf(undefined)).toBeNull();
+  });
+});
+
+describe('isPublicSuffixLike', () => {
+  it.each([
+    ['com', true],
+    ['ru', true],
+    ['online', true],
+    ['co.uk', true],
+    ['com.tr', true],
+    ['org.ua', true],
+    // Обычный сайт с коротким именем в национальной зоне — не суффикс.
+    ['ya.ru', false],
+    ['vk.ru', false],
+    ['yandex.ru', false],
+    ['yahoo.com', false],
+    // Длинная зона и три метки.
+    ['com.shop', false],
+    ['a.co.uk', false],
+    ['', false],
+  ])('%s → %s', (suffix, expected) => {
+    expect(isPublicSuffixLike(suffix)).toBe(expected);
   });
 });
 

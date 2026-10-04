@@ -36,25 +36,32 @@ chrome.tabs.onCreated.addListener((tab) => {
 
 function isCosmeticRequest(message: unknown): message is CosmeticRequest {
   if (typeof message !== 'object' || message === null) return false;
-  const m = message as { type?: unknown; token?: unknown };
-  return m.type === 'cosmetic:request' && (m.token === undefined || typeof m.token === 'string');
+  const m = message as { type?: unknown; token?: unknown; top?: unknown };
+  return (
+    m.type === 'cosmetic:request' &&
+    (m.token === undefined || typeof m.token === 'string') &&
+    (m.top === undefined || m.top === null || (typeof m.top === 'string' && m.top.length <= 253))
+  );
 }
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   if (isCosmeticRequest(message)) {
-    // Косметика и скриптлеты entity / «host>>» — параллельно, каждое со своей обработкой ошибок.
-    const cosmetic = handleCosmeticRequest(sender, message.token).catch((error: unknown) => {
-      console.error('Ошибка косметической фильтрации:', error);
-      return { procedural: [] };
-    });
-    const scriptlets = handleDynamicScriptlets(sender, (task) => queue.run(task)).catch(
-      (error: unknown) => console.error('Ошибка внедрения скриптлетов:', error),
+    // Косметика, скриптлеты entity / «host>>» и сетевые правила для entity — параллельно, каждое
+    // со своей обработкой ошибок. Ответ (процедурные фильтры) зависит только от косметики и
+    // остального не ждёт: запоминание хостов идёт через общую очередь и может задержаться.
+    const schedule = (task: () => Promise<void>): Promise<void> => queue.run(task);
+    handleDynamicScriptlets(sender, schedule, message.top).catch((error: unknown) =>
+      console.error('Ошибка внедрения скриптлетов:', error),
     );
-    // Сетевые правила для entity-доменов ответ не задерживают.
-    handleEntityHost(sender, (task) => queue.run(task)).catch((error: unknown) =>
+    handleEntityHost(sender, schedule, message.top).catch((error: unknown) =>
       console.error('Ошибка правил для entity-доменов:', error),
     );
-    void Promise.all([cosmetic, scriptlets]).then(([response]) => sendResponse(response));
+    handleCosmeticRequest(sender, message.token, message.top)
+      .catch((error: unknown) => {
+        console.error('Ошибка косметической фильтрации:', error);
+        return { procedural: [] };
+      })
+      .then(sendResponse, () => undefined);
     return true;
   }
   void handleUiRequest(message, sender, queue).then(sendResponse);

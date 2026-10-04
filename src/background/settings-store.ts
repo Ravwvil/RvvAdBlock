@@ -10,9 +10,16 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 export function loadSettings(): Promise<Settings> {
-  cache ??= chrome.storage.local
-    .get(SETTINGS_KEY)
-    .then((items) => normalizeSettings(items[SETTINGS_KEY]));
+  if (!cache) {
+    const loading = chrome.storage.local
+      .get(SETTINGS_KEY)
+      .then((items) => normalizeSettings(items[SETTINGS_KEY]));
+    cache = loading;
+    // Ошибку не кэшируем — следующий вызов прочитает хранилище заново.
+    loading.catch(() => {
+      if (cache === loading) cache = null;
+    });
+  }
   return cache;
 }
 

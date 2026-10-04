@@ -134,6 +134,27 @@ describe('$redirect — подмена на заглушку', () => {
     });
   });
 
+  it('$domain= вместе с $to= для самой страницы — пересечение, а не замена', () => {
+    const conditions = (line: string) => rules(line).map((r) => r.condition);
+    // Страница должна подходить под оба условия: остаётся более узкий домен.
+    expect(conditions('$removeparam=utm,domain=a.com,to=shop.a.com|b.com')).toEqual([
+      { requestDomains: ['shop.a.com'], resourceTypes: ['main_frame'] },
+      {
+        initiatorDomains: ['a.com'],
+        requestDomains: ['b.com', 'shop.a.com'],
+        resourceTypes: ['sub_frame', 'xmlhttprequest'],
+      },
+    ]);
+    // Общих доменов нет — правила для страницы нет, для остальных запросов оно остаётся.
+    expect(conditions('$removeparam=utm,domain=a.com,to=b.com')).toEqual([
+      {
+        initiatorDomains: ['a.com'],
+        requestDomains: ['b.com'],
+        resourceTypes: ['sub_frame', 'xmlhttprequest'],
+      },
+    ]);
+  });
+
   it('@@…$redirect и $redirect=none — исключения модификатора, а не allow', () => {
     for (const line of ['@@||a.com^$redirect', '||a.com^$redirect=none']) {
       expect(convert(line)).toEqual({

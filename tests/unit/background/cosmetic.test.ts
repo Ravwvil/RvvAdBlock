@@ -233,6 +233,37 @@ describe('handleCosmeticRequest', () => {
     expect(mock.chrome.scripting.insertCSS).not.toHaveBeenCalled();
   });
 
+  it('страница, загруженная заранее (пререндер): решает её сайт, а не адрес вкладки', async () => {
+    // Во вкладке ещё показана другая страница; frameId главного фрейма пререндера не нулевой.
+    const prerendered = {
+      frameId: 9,
+      documentLifecycle: 'prerender' as const,
+      tab: { id: 7, url: 'https://other.org/' } as chrome.tabs.Tab,
+    };
+    setSettings({ mode: 'selected', sites: ['example.com'] });
+    await cosmetic.handleCosmeticRequest(sender(prerendered));
+    expect(mock.chrome.scripting.insertCSS).toHaveBeenCalledTimes(2);
+    // Фрейм чужого сайта внутри такой страницы: сайт страницы сообщает content script.
+    await cosmetic.handleCosmeticRequest(
+      sender({ ...prerendered, ...adFrame }),
+      undefined,
+      'www.example.com',
+    );
+    expect(mock.chrome.scripting.insertCSS.mock.calls.length).toBeGreaterThan(2);
+  });
+
+  it('пререндер невключённого сайта из вкладки включённого — ничего не вставляется', async () => {
+    setSettings({ mode: 'selected', sites: ['other.org'] });
+    await cosmetic.handleCosmeticRequest(
+      sender({
+        frameId: 9,
+        documentLifecycle: 'prerender',
+        tab: { id: 7, url: 'https://other.org/' } as chrome.tabs.Tab,
+      }),
+    );
+    expect(mock.chrome.scripting.insertCSS).not.toHaveBeenCalled();
+  });
+
   it('для фрейма about:blank использует origin документа', async () => {
     await cosmetic.handleCosmeticRequest(
       sender({ frameId: 2, url: 'about:blank', origin: 'https://www.example.com' }),

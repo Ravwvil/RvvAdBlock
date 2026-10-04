@@ -84,6 +84,27 @@ describe('конвертер: entity в $domain=', () => {
     });
   });
 
+  it('исключение модификатора только для entity — пропуск, а не пустая конвертация', () => {
+    expect(
+      convertNetworkFilter('@@||ads.example/x.js$xhr,redirect-rule,domain=site.*', {
+        resolveRedirect,
+      }),
+    ).toEqual({ skip: 'entity-domain' });
+    // Вместе с обычным доменом исключение остаётся — для него.
+    expect(
+      convert('@@||ads.example/x.js$xhr,redirect-rule,domain=site.*|plain.com').modifierExceptions,
+    ).toMatchObject([{ kind: 'redirect', includeDomains: ['plain.com'] }]);
+  });
+
+  it('исключение косметики с доменом из шаблона адреса не зависит от entity в $domain=', () => {
+    expect(convert('@@||x.example^$ghide,domain=site.*').hostExceptions).toEqual([
+      { kind: 'generichide', domains: ['x.example'] },
+    ]);
+    expect(convert('@@||x.example^$ghide,domain=site.*|plain.com').hostExceptions).toEqual([
+      { kind: 'generichide', domains: ['x.example'] },
+    ]);
+  });
+
   it('исключаемая entity по-прежнему пропуск', () => {
     expect(convertNetworkFilter('/ad.js$domain=a.com|~sub.a.*')).toEqual({ skip: 'entity-domain' });
     expect(convertNetworkFilter('/ad.js$domain=~site.*')).toEqual({ skip: 'entity-domain' });

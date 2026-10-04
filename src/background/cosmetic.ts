@@ -15,10 +15,10 @@ import {
   type CosmeticMeta,
   type Shard,
 } from '../shared/cosmetic-format.ts';
-import { httpHostOf } from '../shared/domain.ts';
-import { FILTER_LIST_IDS, type FilterListId } from '../shared/filter-lists.ts';
+import type { FilterListId } from '../shared/filter-lists.ts';
 import { markerCss, PROCEDURAL_TOKEN_RE, type ProceduralFilter } from '../shared/procedural.ts';
-import type { Settings } from '../shared/settings.ts';
+import { enabledLists } from '../shared/settings.ts';
+import { documentHosts } from './sender.ts';
 import { loadSettings } from './settings-store.ts';
 
 export interface CosmeticPlan {
@@ -163,10 +163,6 @@ export async function planCosmetics(
   return { files: genericFiles(scope), ...(await specificData(scope)) };
 }
 
-export function enabledLists(settings: Settings): FilterListId[] {
-  return FILTER_LIST_IDS.filter((id) => settings.rulesets[id]);
-}
-
 const NOTHING: CosmeticResponse = { procedural: [] };
 
 /**
@@ -177,6 +173,7 @@ const NOTHING: CosmeticResponse = { procedural: [] };
 export async function handleCosmeticRequest(
   sender: chrome.runtime.MessageSender,
   token?: string,
+  reportedTop?: string | null,
 ): Promise<CosmeticResponse> {
   const tabId = sender.tab?.id;
   const documentId = sender.documentId;
@@ -187,11 +184,8 @@ export async function handleCosmeticRequest(
 
   // Защита включается и выключается для всей вкладки, включая фреймы, — как и правило
   // allowAllRequests: решает сайт вкладки (список включённых сайтов или белый список).
-  const topHost = sender.frameId === 0 ? httpHostOf(sender.url) : httpHostOf(sender.tab?.url);
+  const { own: frameHost, top: topHost } = documentHosts(sender, reportedTop);
   if (!isSiteProtected(settings, topHost)) return NOTHING;
-
-  // Для about:blank и подобных фреймов берём origin документа.
-  const frameHost = httpHostOf(sender.url) ?? httpHostOf(sender.origin);
   if (!frameHost) return NOTHING;
 
   const scope = scopeFor(prepared, frameHost, topHost, enabledLists(settings));

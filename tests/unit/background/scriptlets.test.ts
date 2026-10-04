@@ -119,6 +119,21 @@ describe('handleDynamicScriptlets', () => {
     expect(mock.chrome.scripting.executeScript).not.toHaveBeenCalled();
   });
 
+  it('в окне инкогнито бандл внедряется, но хост не запоминается', async () => {
+    const { handleDynamicScriptlets } = await import('../../../src/background/scriptlets.ts');
+    const incognito = (): chrome.runtime.MessageSender => {
+      const base = sender('https://www.fmovies.to/film');
+      return { ...base, tab: { ...base.tab, incognito: true } as chrome.tabs.Tab };
+    };
+    await handleDynamicScriptlets(incognito(), now);
+    expect(mock.chrome.scripting.executeScript).toHaveBeenCalledTimes(1);
+    expect(mock.state.storage.scriptletHosts).toBeUndefined();
+    expect(mock.state.contentScripts).toEqual([]);
+    // При следующем визите — снова внедрение, как при первом.
+    await handleDynamicScriptlets(incognito(), now);
+    expect(mock.chrome.scripting.executeScript).toHaveBeenCalledTimes(2);
+  });
+
   it('без подходящих ключей и на сайте из белого списка ничего не внедряет', async () => {
     const { handleDynamicScriptlets } = await import('../../../src/background/scriptlets.ts');
     await handleDynamicScriptlets(sender('https://other.org/'), now);

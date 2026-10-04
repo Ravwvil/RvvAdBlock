@@ -33,11 +33,15 @@ import {
   type PopupList,
   type PreparedPopupList,
 } from '../shared/popups.ts';
+import { enabledLists } from '../shared/settings.ts';
 import { findAllowlistEntry, isSiteProtected } from '../shared/site-scope.ts';
-import { enabledLists } from './cosmetic.ts';
 import { loadSettings } from './settings-store.ts';
 
-/** Сколько вкладка, открытая страницей, остаётся кандидатом на закрытие (как в uBO). */
+/**
+ * Сколько вкладка, открытая страницей, остаётся кандидатом на закрытие. uBO отсчитывает те же
+ * 10 секунд заново при каждой проверке; здесь срок — от создания вкладки: чем дольше вкладка под
+ * наблюдением, тем вероятнее закрыть её после перехода, который сделал сам пользователь.
+ */
 export const POPUP_WINDOW_MS = 10_000;
 /**
  * Сколько нажатие «разрешает» странице открыть окно: столько в Chrome живёт user activation.
@@ -100,6 +104,9 @@ async function lastClick(tabId: number): Promise<FrameClick | null> {
       target: { tabId, allFrames: true },
       func: readClickRecord,
       args: [CLICK_RECORD_KEY],
+      // Иначе Chrome ждёт document_idle во всех фреймах: на ещё загружающейся странице ответ
+      // пришёл бы через секунды, и окно закрылось бы поздно или не закрылось вовсе.
+      injectImmediately: true,
     });
     let latest: FrameClick | null = null;
     for (const { result } of frames) {
@@ -198,8 +205,14 @@ export async function handleTabCreated(tab: chrome.tabs.Tab): Promise<void> {
     const { opener } = source;
     if (opener === null) break;
     if (opener && unchecked.splice(0).some((url) => shouldClose(opener, url))) {
-      // Вкладку могли закрыть за это время — это не ошибка.
-      await chrome.tabs.remove(tabId).catch(() => undefined);
+      // Пользователь уже нажимал в этой вкладке — значит, это его переход, а не реклама (в uBO
+      // для этого есть «последняя нажатая ссылка»). Запись читается, пока жив документ, в
+      // котором нажали: адрес из фильтров в этот момент обычно ещё только загружается.
+      const clicked = await lastClick(tabId);
+      if (clicked === null || clicked.time < created) {
+        // Вкладку могли закрыть за это время — это не ошибка.
+        await chrome.tabs.remove(tabId).catch(() => undefined);
+      }
       break;
     }
     const delay = POLL_DELAYS_MS[step] ?? POLL_INTERVAL_MS;

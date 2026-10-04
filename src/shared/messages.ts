@@ -35,6 +35,12 @@ export type UiRequest =
 export interface CosmeticRequest {
   readonly type: 'cosmetic:request';
   readonly token?: string;
+  /**
+   * Только из фреймов: хост страницы, в которой находится фрейм, как его видит content script.
+   * Service worker использует его для страниц, которые Chrome загружает заранее (пререндер): у
+   * них sender.tab указывает на другую страницу (см. src/background/sender.ts).
+   */
+  readonly top?: string | null;
 }
 
 export type Request = UiRequest | CosmeticRequest;

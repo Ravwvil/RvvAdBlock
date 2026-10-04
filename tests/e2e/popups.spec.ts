@@ -198,9 +198,52 @@ test.describe('всплывающие окна', () => {
     expect(typed.isClosed()).toBe(false);
     await typed.close();
 
-    // Ссылка, открытая средней кнопкой мыши, — тоже вкладка браузера, а не окно страницы.
-    const middle = await openBy(extension, page, '#link-ad', 'middle');
+    // Ссылка, открытая средней кнопкой мыши, — тоже вкладка браузера, а не окно страницы. Адрес
+    // ссылки обычный, а перенаправляет она на рекламный хост: от закрытия такую вкладку спасает
+    // только то, что открыл её браузер, — доверенной ссылкой её конечный адрес не является.
+    const middle = await openBy(extension, page, '#link-redirect', 'middle');
     await expectOpen(extension, middle, AD);
+  });
+
+  test('нажатие на ещё загружающейся странице: окно закрывается, не дожидаясь её загрузки', async ({
+    extension,
+    server,
+  }) => {
+    await (await extension.extensionPage()).bringToFront();
+    const page = await extension.context.newPage();
+    // Скрипт в конце страницы отвечает через 4 секунды: всё это время документ «загружается».
+    await page.goto(`${server.origin('site.localhost')}/popups.html?slow`, { waitUntil: 'commit' });
+    await page.locator('#link-shadow').waitFor();
+    const tabId = await openBy(extension, page, '#open-ad');
+    await expect.poll(() => isClosed(extension, tabId), { timeout: 2500 }).toBe(true);
+    expect(await page.evaluate(() => document.readyState)).toBe('loading');
+  });
+
+  test('ссылка, содержимое которой лежит в shadow root, тоже считается нажатой ссылкой', async ({
+    extension,
+    server,
+  }) => {
+    const page = await openPopupsPage(extension, server);
+    const tabId = await openBy(extension, page, '#link-shadow');
+    await expectOpen(extension, tabId, AD);
+  });
+
+  test('пользователь нажал ссылку в новой вкладке — она не закрывается под рукой', async ({
+    extension,
+    server,
+  }) => {
+    const page = await openPopupsPage(extension, server);
+    // Сайт открыл обычную вкладку; в первые секунды пользователь нажимает в ней партнёрскую
+    // ссылку, которая идёт через хост из фильтров $popup.
+    const [opened] = await Promise.all([
+      extension.context.waitForEvent('page'),
+      openBy(extension, page, '#open-plain'),
+    ]);
+    await opened.locator('#go-partner').click();
+    await opened.waitForURL(/\/landing-ad\.html$/);
+    await opened.waitForTimeout(1000);
+    expect(opened.isClosed()).toBe(false);
+    expect(server.requested('popad.localhost', '/redirect')).toBe(true);
   });
 
   test('окно из фрейма чужого сайта: $domain= сверяется с фреймом, где было нажатие', async ({

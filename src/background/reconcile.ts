@@ -3,9 +3,8 @@
 // Идемпотентно: можно вызывать сколько угодно раз, лишних вызовов API не делается.
 // Вызывается при установке/обновлении (набор включённых rulesets не переживает обновление
 // расширения), при старте браузера и после каждого изменения настроек.
-import { FILTER_LIST_IDS } from '../shared/filter-lists.ts';
 import { NO_ROOM_KEY, normalizeNoRoom } from '../shared/rulesets-status.ts';
-import type { Settings } from '../shared/settings.ts';
+import { enabledLists, type Settings } from '../shared/settings.ts';
 import { YOUTUBE_SCRIPT_ID, youtubeScript } from '../shared/youtube.ts';
 import { reconcileEntityRules } from './entity-rules.ts';
 import { reconcileScriptlets } from './scriptlets.ts';
@@ -23,7 +22,7 @@ const iconPaths = (name: 'icon' | 'icon-off'): Record<string, string> =>
   Object.fromEntries(ICON_SIZES.map((size) => [String(size), `/icons/${name}-${size}.png`]));
 
 export function desiredRulesets(settings: Settings): string[] {
-  return settings.enabled ? FILTER_LIST_IDS.filter((id) => settings.rulesets[id]) : [];
+  return settings.enabled ? enabledLists(settings) : [];
 }
 
 /**
@@ -190,11 +189,26 @@ async function reconcileYoutube(settings: Settings): Promise<void> {
   }
 }
 
+/**
+ * Шаги независимы: сбой одного (например, не прочитался файл из пакета) не должен оставить без
+ * сверки остальные. Ошибки собираются и выходят наружу одной, когда все шаги выполнены.
+ */
 export async function reconcile(settings: Settings): Promise<void> {
-  await reconcileRulesets(settings);
-  await reconcileScope(settings);
-  await reconcileEntityRules(settings);
-  await reconcileYoutube(settings);
-  await reconcileScriptlets(settings);
-  await reconcileAction(settings);
+  const steps = [
+    reconcileRulesets,
+    reconcileScope,
+    reconcileEntityRules,
+    reconcileYoutube,
+    reconcileScriptlets,
+    reconcileAction,
+  ];
+  const errors: unknown[] = [];
+  for (const step of steps) {
+    try {
+      await step(settings);
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length > 0) throw new AggregateError(errors, 'Не удалось применить настройки');
 }

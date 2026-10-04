@@ -3,6 +3,7 @@
 // (entity-rules.json в пакете), а service worker создаёт по ним динамические правила для хостов,
 // на которых пользователь побывал (src/background/entity-rules.ts). Формат и чистые функции —
 // общие для сборки и service worker.
+import { isPublicSuffixLike } from './domain.ts';
 import type { FilterListId } from './filter-lists.ts';
 import { hostnameChain } from './scriptlet-keys.ts';
 
@@ -48,20 +49,29 @@ export const ENTITY_HOSTS_KEY = 'entityHosts';
 export const MAX_ENTITY_HOSTS = 500;
 
 /**
- * Под какие entity подходит хост: пары [entity, домен]. Домен — та часть хоста, которой
- * соответствует entity: у «www.site.co.uk» для «site.*» и «site.co.*» это «site.co.uk» (правило
- * DNR с таким доменом покрывает и поддомены). Без списка публичных суффиксов: лишнее совпадение
- * возможно только с доменом, у которого та же «имя.*» часть.
+ * Entity, под которые подходит хост: пары [entity, домен]. Домен — та часть хоста, которой
+ * соответствует entity: у «www.site.co.uk» для «site.*» это «site.co.uk» (правило DNR с таким
+ * доменом покрывает и поддомены).
+ *
+ * Часть, которую entity заменяет на «*», должна быть похожа на публичный суффикс. Без этой
+ * проверки «oxy.*» подошёл бы хосту oxy.company.com, а «radio.*» — radio.ya.ru, тогда как правила
+ * для таких entity бывают вида «блокировать все сторонние скрипты». Цена приближения — сайт на
+ * суффиксе, которого isPublicSuffixLike не знает (pp.ua, pages.dev), под entity не попадёт.
  */
-export function matchEntities(host: string, entities: ReadonlySet<string>): [string, string][] {
+export function hostEntities(host: string): [string, string][] {
   const pairs: [string, string][] = [];
   for (const domain of hostnameChain(host)) {
     for (let end = domain.lastIndexOf('.'); end > 0; end = domain.lastIndexOf('.', end - 1)) {
-      const entity = `${domain.slice(0, end)}.*`;
-      if (entities.has(entity)) pairs.push([entity, domain]);
+      if (isPublicSuffixLike(domain.slice(end + 1)))
+        pairs.push([`${domain.slice(0, end)}.*`, domain]);
     }
   }
   return pairs;
+}
+
+/** Какие из заданных entity подходят хосту: пары [entity, домен]. */
+export function matchEntities(host: string, entities: ReadonlySet<string>): [string, string][] {
+  return hostEntities(host).filter(([entity]) => entities.has(entity));
 }
 
 /** Добавляет пары; при переполнении вытесняет самые старые. Без новых пар возвращает тот же список. */

@@ -1,5 +1,6 @@
 // Popup: текущий сайт, статус защиты, переключатели, число заблокированного на странице.
 import { findAllowlistEntry, isSiteProtected } from '../shared/allowlist.ts';
+import { httpHostOf } from '../shared/domain.ts';
 import type { UiRequest } from '../shared/messages.ts';
 import { toUnicodeHostname } from '../shared/punycode.ts';
 import { canonicalAllowlistHost, type Settings } from '../shared/settings.ts';
@@ -28,16 +29,6 @@ let settings: Settings;
 let tab: TabInfo | null = null;
 let changed = false;
 
-function hostOf(url: string | undefined): string | null {
-  if (!url) return null;
-  try {
-    const { protocol, hostname } = new URL(url);
-    return protocol === 'http:' || protocol === 'https:' ? hostname : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Вкладка, для которой открыт popup. `?tabId=` — для автотестов, где popup открыт как страница. */
 async function currentTab(): Promise<TabInfo | null> {
   const param = new URLSearchParams(location.search).get('tabId');
@@ -46,7 +37,7 @@ async function currentTab(): Promise<TabInfo | null> {
       ? await chrome.tabs.get(Number(param))
       : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
   if (tabInfo?.id === undefined) return null;
-  return { id: tabInfo.id, host: hostOf(tabInfo.url) };
+  return { id: tabInfo.id, host: httpHostOf(tabInfo.url) };
 }
 
 function render(): void {

@@ -4,6 +4,7 @@ import { buildPopupList, urlFilterToRegex } from '../../../src/converter/popup.t
 import { isSkip } from '../../../src/converter/reasons.ts';
 import {
   matchPopup,
+  MAX_POPUP_URL_LENGTH,
   preparePopupList,
   type PopupList,
   type PopupRule,
@@ -252,6 +253,20 @@ describe('matchPopup', () => {
     expect(matchPopup(lists, from('site.com', 'https://ad.example/login'))).toBe(false);
     expect(matchPopup(lists, from('other.org', 'https://ad.example/login'))).toBe(true);
     expect(matchPopup(lists, from('site.com', 'https://ad.example/offer'))).toBe(true);
+  });
+
+  it('entity в $domain=: только сам сайт, а не чужой поддомен с тем же именем', () => {
+    const lists = prepare({ rules: [{ p: 1, d: ['vipbox.*'] }] });
+    expect(matchPopup(lists, from('vipbox.co.uk', 'https://any.org/'))).toBe(true);
+    expect(matchPopup(lists, from('vipbox.company.com', 'https://any.org/'))).toBe(false);
+  });
+
+  it('слишком длинный адрес сверяется только по хостам, без регулярных выражений', () => {
+    const lists = prepare({ hosts: ['ad.example'], rules: [{ re: '\\/click\\?' }] });
+    const tail = 'x'.repeat(MAX_POPUP_URL_LENGTH);
+    expect(matchPopup(lists, from('site.com', `https://x.example/click?${tail}`))).toBe(false);
+    expect(matchPopup(lists, from('site.com', 'https://x.example/click?short'))).toBe(true);
+    expect(matchPopup(lists, from('site.com', `https://ad.example/?${tail}`))).toBe(true);
   });
 
   it('некомпилируемое выражение из файла не ломает проверку', () => {

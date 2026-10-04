@@ -20,7 +20,6 @@ function randomToken(): string {
 }
 
 const token = randomToken();
-const request: CosmeticRequest = { type: 'cosmetic:request', token };
 
 function onResponse(response: unknown): void {
   const procedural = (response as { procedural?: unknown } | undefined)?.procedural;
@@ -66,12 +65,14 @@ function scopeOf(raw: unknown): SiteScope {
 function trackClicks(): void {
   const remember = (event: Event): void => {
     if (!event.isTrusted) return;
-    const target = event.composedPath()[0];
-    const link = target instanceof Element ? target.closest('a[href]') : null;
-    const record: ClickRecord = {
-      time: Date.now(),
-      href: link instanceof HTMLAnchorElement ? link.href : '',
-    };
+    // Весь путь события, а не closest(): ссылка может быть снаружи shadow root, в котором нажали.
+    const link = event
+      .composedPath()
+      .find(
+        (node): node is HTMLAnchorElement =>
+          node instanceof HTMLAnchorElement && node.hasAttribute('href'),
+      );
+    const record: ClickRecord = { time: Date.now(), href: link?.href ?? '' };
     (globalThis as Record<string, unknown>)[CLICK_RECORD_KEY] = record;
   };
   // mousedown — любая кнопка мыши (средняя, правая с меню «Открыть в новой вкладке»),
@@ -84,8 +85,16 @@ async function start(): Promise<void> {
   // Ключ совпадает с SETTINGS_KEY (src/shared/settings.ts); сам модуль сюда не подключается,
   // чтобы content script оставался маленьким.
   const stored = await chrome.storage.local.get('settings');
-  if (!isSiteProtected(scopeOf(stored.settings), tabHost())) return;
+  const top = tabHost();
+  if (!isSiteProtected(scopeOf(stored.settings), top)) return;
   if ((stored.settings as { popups?: unknown } | undefined)?.popups !== false) trackClicks();
+  // Сайт страницы сообщают только фреймы: service worker использует его для фреймов страниц,
+  // которые Chrome загружает заранее (см. src/background/sender.ts).
+  const request: CosmeticRequest = {
+    type: 'cosmetic:request',
+    token,
+    ...(location.ancestorOrigins.length > 0 ? { top } : {}),
+  };
   onResponse(await chrome.runtime.sendMessage(request));
 }
 

@@ -224,6 +224,34 @@ describe('handleEntityHost', () => {
     expect(mock.state.storage[ENTITY_HOSTS_KEY]).toEqual([['fmovies.*', 'fmovies.to']]);
   });
 
+  it('в окне инкогнито хост не запоминается и правило не создаётся', async () => {
+    await setup();
+    const base = sender('https://fmovies.to/');
+    await handleEntityHost(
+      { ...base, tab: { ...base.tab, incognito: true } as chrome.tabs.Tab },
+      now,
+    );
+    expect(mock.state.storage[ENTITY_HOSTS_KEY]).toBeUndefined();
+    expect(entityRuleIds()).toEqual([]);
+  });
+
+  it('страница, загруженная заранее: решает её сайт, а не адрес вкладки', async () => {
+    await setup({ mode: 'selected', sites: ['fmovies.to'] });
+    const prerendered = {
+      ...sender('https://fmovies.to/', 'https://other.org/'),
+      frameId: 9,
+      documentLifecycle: 'prerender',
+    } as chrome.runtime.MessageSender;
+    await handleEntityHost(prerendered, now);
+    expect(mock.state.storage[ENTITY_HOSTS_KEY]).toEqual([['fmovies.*', 'fmovies.to']]);
+  });
+
+  it('хост, у которого entity — лишь имя поддомена, не запоминается', async () => {
+    await setup();
+    await handleEntityHost(sender('https://kino.company.com/'), now);
+    expect(mock.state.storage[ENTITY_HOSTS_KEY]).toBeUndefined();
+  });
+
   it('повреждённый список хостов в хранилище не мешает', async () => {
     await setup({}, 'мусор');
     await handleEntityHost(sender('https://fmovies.to/'), now);

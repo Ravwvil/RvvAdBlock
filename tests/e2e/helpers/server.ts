@@ -91,7 +91,7 @@ function embedPage(o: (host: string) => string): string {
  * Страница, которая открывает новые вкладки и окна всеми способами (фильтры $popup — в фикстурах
  * ublock.txt и easylist.txt). Кнопка — потому что без нажатия Chrome сам блокирует window.open.
  */
-function popupsPage(o: (host: string) => string): string {
+function popupsPage(o: (host: string) => string, slow: boolean): string {
   const ad = `${o('popad.localhost')}/landing.html`;
   const plain = `${o('plain.localhost')}/landing.html`;
   const buttons: Record<string, string> = {
@@ -111,12 +111,26 @@ ${Object.keys(buttons)
   .map((id) => `<button id="${id}">${id}</button>`)
   .join('\n')}
 <a id="link-ad" href="${ad}" target="_blank">ad link</a>
+<a id="link-redirect" href="${o('plain.localhost')}/redirect?to=${encodeURIComponent(ad)}" target="_blank">redirect link</a>
+<a id="link-shadow" href="${ad}" target="_blank"><x-label></x-label></a>
 <iframe id="popframe" src="${o('popframe.localhost')}/popframe.html"></iframe>
 <script>
 ${Object.entries(buttons)
   .map(([id, code]) => `document.getElementById('${id}').onclick = () => { ${code}; };`)
   .join('\n')}
+// Ссылка, содержимое которой лежит в shadow root: нажатие приходится внутрь него.
+customElements.define('x-label', class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' }).innerHTML =
+      '<span style="display:inline-block;padding:8px">shadow link</span>';
+  }
+});
 </script>
+${
+  // Страница, которая долго не заканчивает загрузку: скрипт в конце держит разбор документа.
+  slow ? '<script src="/slow.js"></script>' : ''
+}
 </body></html>`;
 }
 
@@ -133,8 +147,14 @@ document.getElementById('frame-open').onclick = () => {
 </body></html>`;
 }
 
-const LANDING_PAGE = `<!doctype html>
-<html><head><meta charset="utf-8"><title>landing</title></head><body><p id="landing">landing</p></body></html>`;
+/** Страница, на которую ведут окна; на ней — ссылка на партнёрский адрес из фильтров $popup. */
+const landingPage = (o: (host: string) => string): string => `<!doctype html>
+<html><head><meta charset="utf-8"><title>landing</title></head><body>
+<p id="landing">landing</p>
+<a id="go-partner" href="${o('popad.localhost')}/redirect?to=${encodeURIComponent(
+  `${o('plain.localhost')}/landing-ad.html`,
+)}">partner link</a>
+</body></html>`;
 
 /** Ответ плеера с рекламными полями, как у /youtubei/v1/player. */
 const PLAYER_RESPONSE = {
@@ -441,7 +461,12 @@ export async function startServer(): Promise<TestServer> {
       res.end(embedPage(origin));
     } else if (path === '/popups.html') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
-      res.end(popupsPage(origin));
+      res.end(popupsPage(origin, url.searchParams.has('slow')));
+    } else if (path === '/slow.js') {
+      setTimeout(() => {
+        res.setHeader('content-type', 'text/javascript');
+        res.end('');
+      }, 4000);
     } else if (path === '/popframe.html') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(popupFramePage(origin));
@@ -451,7 +476,7 @@ export async function startServer(): Promise<TestServer> {
       path === '/allowed.html'
     ) {
       res.setHeader('content-type', 'text/html; charset=utf-8');
-      res.end(LANDING_PAGE);
+      res.end(landingPage(origin));
     } else if (path === '/redirect') {
       // Рекламная сеть: адрес сразу ведёт на сайт рекламодателя. Пауза — как сетевая задержка.
       setTimeout(() => {

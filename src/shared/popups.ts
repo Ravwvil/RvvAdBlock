@@ -5,7 +5,8 @@
 // сверяет сам service worker: с адресом вкладки, которую открыла страница.
 import { siteOf } from './domain.ts';
 import type { FilterListId } from './filter-lists.ts';
-import { hostnameChain, lookupKeys } from './scriptlet-keys.ts';
+import { hostEntities } from './entity-rules.ts';
+import { hostnameChain } from './scriptlet-keys.ts';
 
 export const POPUPS_DIR = 'popups';
 
@@ -50,6 +51,13 @@ export interface PopupRequest {
   readonly sourceHost: string;
 }
 
+/**
+ * Адрес вкладки задаёт страница, а выражений около тысячи, многие с несколькими «.*»: на адресе
+ * в сотни килобайт перебор занял бы service worker надолго. Для более длинного адреса
+ * проверяются только хосты, без регулярных выражений. Настоящие рекламные адреса короче.
+ */
+export const MAX_POPUP_URL_LENGTH = 8192;
+
 interface PreparedRule {
   readonly rule: PopupRule;
   /** Компилируется при первом обращении; null — исходник не компилируется. */
@@ -71,7 +79,8 @@ export function preparePopupList(list: PopupList): PreparedPopupList {
 }
 
 interface MatchContext {
-  readonly url: string;
+  /** null — адрес слишком длинный, регулярные выражения по нему не запускаются. */
+  readonly url: string | null;
   /** Хост адреса и его родительские домены. */
   readonly chain: readonly string[];
   /** То же и entity-ключи («site.*») — для $to=. */
@@ -80,6 +89,10 @@ interface MatchContext {
   readonly sourceKeys: ReadonlySet<string>;
   readonly thirdParty: boolean;
 }
+
+/** Хост, его родительские домены и entity («site.*»), под которые он подходит. */
+const hostKeys = (host: string): Set<string> =>
+  new Set([...hostnameChain(host), ...hostEntities(host).map(([entity]) => entity)]);
 
 const intersects = (items: readonly string[], keys: ReadonlySet<string>): boolean =>
   items.some((item) => keys.has(item));
@@ -106,7 +119,7 @@ function ruleMatches(prepared: PreparedRule, ctx: MatchContext): boolean {
   if (rule.t && !intersects(rule.t, ctx.targetKeys)) return false;
   if (rule.nt && intersects(rule.nt, ctx.targetKeys)) return false;
   if (rule.re === undefined) return true;
-  return regexOf(prepared)?.test(ctx.url) ?? false;
+  return ctx.url !== null && (regexOf(prepared)?.test(ctx.url) ?? false);
 }
 
 /**
@@ -115,10 +128,10 @@ function ruleMatches(prepared: PreparedRule, ctx: MatchContext): boolean {
  */
 export function matchPopup(lists: readonly PreparedPopupList[], request: PopupRequest): boolean {
   const ctx: MatchContext = {
-    url: request.url,
+    url: request.url.length > MAX_POPUP_URL_LENGTH ? null : request.url,
     chain: hostnameChain(request.host),
-    targetKeys: new Set(lookupKeys(request.host)),
-    sourceKeys: new Set(lookupKeys(request.sourceHost)),
+    targetKeys: hostKeys(request.host),
+    sourceKeys: hostKeys(request.sourceHost),
     thirdParty: siteOf(request.host) !== siteOf(request.sourceHost),
   };
   const blocked = lists.some(

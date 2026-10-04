@@ -35,8 +35,20 @@ describe('matchEntities', () => {
     expect(matchEntities('fmovies.to', new Set())).toEqual([]);
   });
 
-  it('entity из одной метки подходит хосту целиком', () => {
-    expect(matchEntities('www.example.com', entities)).toEqual([['www.*', 'www.example.com']]);
+  it('заменяемая на «*» часть должна быть похожа на публичный суффикс', () => {
+    const short = new Set(['oxy.*', 'fc.*', 'radio.*', 'www.*', 'fmovies.*']);
+    // Поддомен чужого сайта с тем же именем — не сайт из entity.
+    expect(matchEntities('www.example.com', short)).toEqual([]);
+    expect(matchEntities('oxy.company.com', short)).toEqual([]);
+    expect(matchEntities('fc.yahoo.com', short)).toEqual([]);
+    expect(matchEntities('radio.ya.ru', short)).toEqual([]);
+    expect(matchEntities('radio.yandex.ru', short)).toEqual([]);
+    // Сам сайт — подходит, в том числе в национальной зоне с общим вторым уровнем.
+    expect(matchEntities('oxy.st', short)).toEqual([['oxy.*', 'oxy.st']]);
+    expect(matchEntities('cdn.fc.com.tr', short)).toEqual([['fc.*', 'fc.com.tr']]);
+    // Суффиксы, которых приближение не знает: под entity не попадают.
+    expect(matchEntities('fmovies.pp.ua', short)).toEqual([]);
+    expect(matchEntities('fmovies.pages.dev', short)).toEqual([]);
   });
 });
 

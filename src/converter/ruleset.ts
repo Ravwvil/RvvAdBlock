@@ -3,6 +3,7 @@
 import { isBlockingRule, type DnrCondition, type DnrRule, type DnrRuleDraft } from './dnr-types.ts';
 import { applyModifierExceptions, type ModifierExceptionStats } from './modifier-exceptions.ts';
 import { hostnameChain } from '../shared/domain.ts';
+import { stableStringify } from '../shared/stable-json.ts';
 import type { ConvertedRule, ModifierException } from './network.ts';
 
 export interface RulesetStats {
@@ -108,19 +109,8 @@ export function resolveRedirectRules(
   return { rules: out, dropped };
 }
 
-/** JSON с отсортированными ключами — ключ для группировки и дедупликации. */
-export function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) return '[' + value.map(stableStringify).join(',') + ']';
-  if (value !== null && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([, v]) => v !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return (
-      '{' + entries.map(([k, v]) => JSON.stringify(k) + ':' + stableStringify(v)).join(',') + '}'
-    );
-  }
-  return JSON.stringify(value);
-}
+// JSON с отсортированными ключами — ключ для группировки и дедупликации.
+export { stableStringify };
 
 /** Убирает домены, у которых в наборе уже есть родительский домен. */
 function dropRedundantDomains(hosts: Set<string>): string[] {
