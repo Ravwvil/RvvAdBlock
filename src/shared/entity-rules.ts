@@ -1,11 +1,10 @@
-// Сетевые правила для entity-доменов («site.*» в $domain= — сайт на любом домене верхнего уровня).
+// Сетевые правила для entity-доменов («site.*» в $domain= — сайт на любом публичном суффиксе).
 // declarativeNetRequest такие домены не выражает, поэтому из фильтров получаются шаблоны правил
 // (entity-rules.json в пакете), а service worker создаёт по ним динамические правила для хостов,
 // на которых пользователь побывал (src/background/entity-rules.ts). Формат и чистые функции —
 // общие для сборки и service worker.
-import { isPublicSuffixLike } from './domain.ts';
 import type { FilterListId } from './filter-lists.ts';
-import { hostnameChain } from './scriptlet-keys.ts';
+import { hostEntities, type SuffixList } from './psl.ts';
 
 export const ENTITY_RULES_PATH = 'entity-rules.json';
 /**
@@ -49,43 +48,17 @@ export const ENTITY_HOSTS_KEY = 'entityHosts';
 export const MAX_ENTITY_HOSTS = 500;
 
 /**
- * Все entity, под которые хост подходит по написанию: пары [entity, домен]. Домен — та часть
- * хоста, которой соответствует entity: у «www.site.co.uk» для «site.*» это «site.co.uk» (правило
- * DNR с таким доменом покрывает и поддомены). Совпадение «широкое»: сюда попадает и
- * [«oxy.*», «oxy.company.com»] — см. isExactEntityMatch.
+ * Какие из заданных entity подходят хосту: пары [entity, домен]. Домен — та часть хоста, которой
+ * соответствует entity: у «www.site.co.uk» для «site.*» это «site.co.uk» (правило DNR с таким
+ * доменом покрывает и поддомены). Совпадение точное, по списку публичных суффиксов: «oxy.*» — это
+ * oxy.st и oxy.pp.ua, но не oxy.company.com.
  */
-export function hostEntities(host: string): [string, string][] {
-  const pairs: [string, string][] = [];
-  for (const domain of hostnameChain(host)) {
-    for (let end = domain.lastIndexOf('.'); end > 0; end = domain.lastIndexOf('.', end - 1)) {
-      pairs.push([`${domain.slice(0, end)}.*`, domain]);
-    }
-  }
-  return pairs;
-}
-
-/**
- * Точное ли совпадение: часть домена, которую entity заменяет на «*», похожа на публичный
- * суффикс. Списка публичных суффиксов в пакете нет, а без проверки «oxy.*» подошёл бы хосту
- * oxy.company.com и «radio.*» — radio.ya.ru. Поэтому правило такое:
- * - всё, что блокирует, закрывает или меняет запрос, действует только при точном совпадении;
- * - всё, что разрешает (исключения), — и при широком: лишнее исключение на чужом сайте лишь
- *   пропустит рекламу, а недостающее на своём (site.pp.ua, site.pages.dev) сломало бы сайт.
- */
-export function isExactEntityMatch(entity: string, domain: string): boolean {
-  // entity — «имя.*», домен — «имя.суффикс».
-  return isPublicSuffixLike(domain.slice(entity.length - 1));
-}
-
-/** Какие из заданных entity подходят хосту (широкое совпадение): пары [entity, домен]. */
-export function matchEntities(host: string, entities: ReadonlySet<string>): [string, string][] {
-  return hostEntities(host).filter(([entity]) => entities.has(entity));
-}
-
-/** Шаблон разрешает запросы (исключение), а не блокирует и не меняет их. */
-export function isPermissiveTemplate(template: Pick<EntityRuleTemplate, 'rule'>): boolean {
-  const type = (template.rule.action as { type?: unknown }).type;
-  return type === 'allow' || type === 'allowAllRequests';
+export function matchEntities(
+  host: string,
+  entities: ReadonlySet<string>,
+  suffixes: SuffixList,
+): [string, string][] {
+  return hostEntities(host, suffixes).filter(([entity]) => entities.has(entity));
 }
 
 /** Добавляет пары; при переполнении вытесняет самые старые. Без новых пар возвращает тот же список. */
@@ -122,32 +95,30 @@ export interface EntityDynamicRule {
 
 /**
  * Динамические правила для запомненных хостов: по правилу на шаблон включённого списка, у
- * которого есть хотя бы один хост. Блокирующим шаблонам хост годится только при точном
- * совпадении с entity, разрешающим — при любом (см. isExactEntityMatch). Домены отсортированы —
- * правило не меняется от порядка визитов.
+ * которого есть хотя бы один хост. Запомненные пары перепроверяются по списку публичных
+ * суффиксов: прежние сборки запоминали хосты по менее точным правилам, да и сам список меняется.
+ * Домены отсортированы — правило не меняется от порядка визитов.
  */
 export function entityDynamicRules(
   file: EntityRulesFile,
   enabledLists: readonly FilterListId[],
   learned: EntityHosts,
+  suffixes: SuffixList,
 ): EntityDynamicRule[] {
-  const byEntity = new Map<string, { domain: string; exact: boolean }[]>();
+  const byEntity = new Map<string, Set<string>>();
   for (const [entity, domain] of learned) {
-    const hosts = byEntity.get(entity) ?? [];
-    hosts.push({ domain, exact: isExactEntityMatch(entity, domain) });
-    byEntity.set(entity, hosts);
+    const exact = hostEntities(domain, suffixes).some(([e, d]) => e === entity && d === domain);
+    if (!exact) continue;
+    const domains = byEntity.get(entity) ?? new Set<string>();
+    domains.add(domain);
+    byEntity.set(entity, domains);
   }
   const lists = new Set<string>(enabledLists);
   const rules: EntityDynamicRule[] = [];
   file.templates.forEach((template, index) => {
     if (!lists.has(template.list)) return;
-    const permissive = isPermissiveTemplate(template);
     const domains = new Set<string>();
-    for (const entity of template.entities) {
-      for (const host of byEntity.get(entity) ?? []) {
-        if (permissive || host.exact) domains.add(host.domain);
-      }
-    }
+    for (const entity of template.entities) byEntity.get(entity)?.forEach((d) => domains.add(d));
     if (domains.size === 0) return;
     rules.push({
       id: ENTITY_RULE_ID_BASE + index,

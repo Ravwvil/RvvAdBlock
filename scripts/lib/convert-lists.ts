@@ -28,8 +28,10 @@ import {
 } from '../../src/shared/entity-rules.ts';
 import { MAX_NUMBER_OF_UNSAFE_DYNAMIC_RULES } from '../../src/shared/dnr-limits.ts';
 import { POPUPS_DIR, popupListPath } from '../../src/shared/popups.ts';
+import { PSL_PATH } from '../../src/shared/psl.ts';
 import type { RulesetResource } from './manifest.ts';
 import { ROOT } from './paths.ts';
+import { buildSuffixList } from './psl.ts';
 import { readRawList } from './raw-lists.ts';
 import { readRegexSupport, regexKey, type RegexCheck } from './regex-support.ts';
 import { writeScriptletBundles } from './scriptlet-bundles.ts';
@@ -266,6 +268,14 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
   for (const { list, popups } of built) {
     writeFileSync(join(options.outDir, popupListPath(list.id)), JSON.stringify(popups));
   }
+  // Список публичных суффиксов — для entity («site.*») и «своего/чужого» сайта в service worker.
+  const psl = buildSuffixList(options.profile);
+  writeFileSync(join(options.outDir, PSL_PATH), JSON.stringify(psl.file));
+  console.log(
+    `Список публичных суффиксов (версия ${psl.version ?? '—'}): правил из нескольких меток ` +
+      `${psl.file.rules.length}, шаблонов ${psl.file.wildcards.length}, исключений ` +
+      `${psl.file.exceptions.length}.`,
+  );
   const redirectFiles = usedRedirectFiles([
     ...built.map((b) => b.ruleset.rules),
     entityRules.templates.map((t) => t.rule as Pick<DnrRule, 'action'>),

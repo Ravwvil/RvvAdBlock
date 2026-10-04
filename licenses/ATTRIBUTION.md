@@ -117,6 +117,19 @@ RvvAdBlock включает правила, полученные из переч
   - модули скриптлетов `src/js/resources/` и их зависимости `arglist-parser.js`, `jsonpath.js`,
     `urlskip.js`.
 
+## Список публичных суффиксов
+
+- Авторы: Mozilla Foundation и участники проекта Public Suffix List — <https://publicsuffix.org/>
+- Источник: <https://publicsuffix.org/list/public_suffix_list.dat>
+- Лицензия: Mozilla Public License 2.0 — <https://mozilla.org/MPL/2.0/>.
+  Текст: [MPL-2.0.txt](MPL-2.0.txt).
+- Исходный файл лежит в репозитории **без изменений** (`vendor/psl/public_suffix_list.dat`, версия и
+  sha256 — в `vendor/psl/meta.json`). В пакет входит производный от него `psl.json`: правила из
+  нескольких меток, шаблоны `*.x` и исключения `!x`, переведённые в punycode; комментарии и
+  правила из одной метки удалены. По списку расширение определяет, где в адресе кончается сайт и
+  начинается суффикс (`co.uk`, `github.io`), — для фильтров с доменами вида `site.*` и для
+  условия «чужой сайт» у всплывающих окон.
+
 ## Скрипт для YouTube
 
 Логика встроенного скрипта для YouTube (`src/youtube/`, в пакете — `youtube.js`) перенесена в

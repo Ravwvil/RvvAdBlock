@@ -162,6 +162,19 @@ test.describe('всплывающие окна', () => {
     await expectOpen(extension, tabId, /pop3p\.localhost:\d+\/landing\.html$/);
   });
 
+  test('$third-party на общем публичном суффиксе: соседний сайт — чужой, свой поддомен — нет', async ({
+    extension,
+    server,
+  }) => {
+    // platform.localhost в списке публичных суффиксов сборки — как github.io в настоящем.
+    const neighbour = await openPopupsPage(extension, server, 'other.platform.localhost');
+    await expectClosed(extension, await openBy(extension, neighbour, '#open-platform'));
+
+    const own = await openPopupsPage(extension, server, 'www.shop.platform.localhost');
+    const tabId = await openBy(extension, own, '#open-platform');
+    await expectOpen(extension, tabId, /shop\.platform\.localhost:\d+\/landing\.html$/);
+  });
+
   test('$domain=: фильтр действует только на окна, открытые с указанного сайта', async ({
     extension,
     server,

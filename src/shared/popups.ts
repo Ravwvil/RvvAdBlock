@@ -3,9 +3,8 @@
 //
 // popups/<список>.json — PopupList. DNR всплывающие окна не различает, поэтому эти фильтры
 // сверяет сам service worker: с адресом вкладки, которую открыла страница.
-import { siteOf } from './domain.ts';
 import type { FilterListId } from './filter-lists.ts';
-import { hostEntities, isExactEntityMatch } from './entity-rules.ts';
+import { hostKeys, registrableDomain, type SuffixList } from './psl.ts';
 import { hostnameChain } from './scriptlet-keys.ts';
 
 export const POPUPS_DIR = 'popups';
@@ -83,33 +82,11 @@ interface MatchContext {
   readonly url: string | null;
   /** Хост адреса и его родительские домены. */
   readonly chain: readonly string[];
-  /** Ключи хоста адреса — для $to=. */
-  readonly target: HostKeys;
-  /** Ключи хоста источника — для $domain=. */
-  readonly source: HostKeys;
+  /** Хост адреса, его родительские домены и entity («site.*») — для $to=. */
+  readonly target: ReadonlySet<string>;
+  /** То же для хоста источника — для $domain=. */
+  readonly source: ReadonlySet<string>;
   readonly thirdParty: boolean;
-}
-
-/**
- * Хост, его родительские домены и entity («site.*»), под которые он подходит. exact — только
- * точные совпадения с entity, wide — любые (см. isExactEntityMatch): условие, из-за которого
- * вкладка закроется, сверяется по exact, а условие, которое её спасает, — по wide.
- */
-interface HostKeys {
-  readonly exact: ReadonlySet<string>;
-  readonly wide: ReadonlySet<string>;
-}
-
-function hostKeys(host: string): HostKeys {
-  const chain = hostnameChain(host);
-  const pairs = hostEntities(host);
-  return {
-    exact: new Set([
-      ...chain,
-      ...pairs.filter(([e, d]) => isExactEntityMatch(e, d)).map(([entity]) => entity),
-    ]),
-    wide: new Set([...chain, ...pairs.map(([entity]) => entity)]),
-  };
 }
 
 const intersects = (items: readonly string[], keys: ReadonlySet<string>): boolean =>
@@ -127,41 +104,42 @@ function regexOf(prepared: PreparedRule): RegExp | null {
   return prepared.regex;
 }
 
-/** blocking — фильтр закрывает вкладку; иначе это исключение, которое её оставляет. */
-function ruleMatches(prepared: PreparedRule, ctx: MatchContext, blocking: boolean): boolean {
+function ruleMatches(prepared: PreparedRule, ctx: MatchContext): boolean {
   const { rule } = prepared;
-  // Домены «где действует» у блокирующего фильтра — точно, «где не действует» — широко; у
-  // исключения — наоборот: неточность entity всегда в сторону «не закрывать».
-  const applies = blocking ? 'exact' : 'wide';
-  const excluded = blocking ? 'wide' : 'exact';
   if (rule.h !== undefined && !ctx.chain.includes(rule.h)) return false;
   if (rule.p === 1 && !ctx.thirdParty) return false;
   if (rule.p === -1 && ctx.thirdParty) return false;
-  if (rule.d && !intersects(rule.d, ctx.source[applies])) return false;
-  if (rule.nd && intersects(rule.nd, ctx.source[excluded])) return false;
-  if (rule.t && !intersects(rule.t, ctx.target[applies])) return false;
-  if (rule.nt && intersects(rule.nt, ctx.target[excluded])) return false;
+  if (rule.d && !intersects(rule.d, ctx.source)) return false;
+  if (rule.nd && intersects(rule.nd, ctx.source)) return false;
+  if (rule.t && !intersects(rule.t, ctx.target)) return false;
+  if (rule.nt && intersects(rule.nt, ctx.target)) return false;
   if (rule.re === undefined) return true;
   return ctx.url !== null && (regexOf(prepared)?.test(ctx.url) ?? false);
 }
 
 /**
  * Подходит ли адрес под фильтры $popup: есть блокирующий фильтр и нет исключения. Исключение из
- * любого списка отменяет фильтр любого списка — как в uBO, где списки объединены.
+ * любого списка отменяет фильтр любого списка — как в uBO, где списки объединены. Entity в
+ * $domain= и $to= и «свой/чужой сайт» ($third-party) — по списку публичных суффиксов.
  */
-export function matchPopup(lists: readonly PreparedPopupList[], request: PopupRequest): boolean {
+export function matchPopup(
+  lists: readonly PreparedPopupList[],
+  request: PopupRequest,
+  suffixes: SuffixList,
+): boolean {
   const ctx: MatchContext = {
     url: request.url.length > MAX_POPUP_URL_LENGTH ? null : request.url,
     chain: hostnameChain(request.host),
-    target: hostKeys(request.host),
-    source: hostKeys(request.sourceHost),
-    thirdParty: siteOf(request.host) !== siteOf(request.sourceHost),
+    target: new Set(hostKeys(request.host, suffixes)),
+    source: new Set(hostKeys(request.sourceHost, suffixes)),
+    thirdParty:
+      registrableDomain(request.host, suffixes) !== registrableDomain(request.sourceHost, suffixes),
   };
   const blocked = lists.some(
     (list) =>
       ctx.chain.some((host) => list.hosts.has(host)) ||
-      list.rules.some((rule) => ruleMatches(rule, ctx, true)),
+      list.rules.some((rule) => ruleMatches(rule, ctx)),
   );
   if (!blocked) return false;
-  return !lists.some((list) => list.exceptions.some((rule) => ruleMatches(rule, ctx, false)));
+  return !lists.some((list) => list.exceptions.some((rule) => ruleMatches(rule, ctx)));
 }

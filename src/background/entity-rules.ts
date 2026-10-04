@@ -12,8 +12,6 @@ import {
   ENTITY_RULE_ID_BASE,
   ENTITY_RULES_PATH,
   entityDynamicRules,
-  isExactEntityMatch,
-  isPermissiveTemplate,
   matchEntities,
   normalizeEntityHosts,
   type EntityHosts,
@@ -22,6 +20,7 @@ import {
 import { enabledLists, type Settings } from '../shared/settings.ts';
 import { isSiteProtected } from '../shared/site-scope.ts';
 import { stableStringify } from '../shared/stable-json.ts';
+import { loadSuffixList } from './psl.ts';
 import type { Schedule } from './queue.ts';
 import { documentHosts } from './sender.ts';
 import { loadSettings } from './settings-store.ts';
@@ -30,8 +29,6 @@ interface PreparedEntityRules {
   readonly file: EntityRulesFile;
   /** Все entity из шаблонов — чтобы быстро понять, нужен ли хост вообще. */
   readonly entities: ReadonlySet<string>;
-  /** Entity разрешающих шаблонов: им годится и неточное совпадение с хостом. */
-  readonly permissive: ReadonlySet<string>;
 }
 
 let filePromise: Promise<PreparedEntityRules> | null = null;
@@ -42,11 +39,7 @@ function loadEntityRules(): Promise<PreparedEntityRules> {
       throw new Error(`Не удалось загрузить ${ENTITY_RULES_PATH}: ${response.status}`);
     }
     const file = (await response.json()) as EntityRulesFile;
-    return {
-      file,
-      entities: new Set(file.templates.flatMap((t) => t.entities)),
-      permissive: new Set(file.templates.filter(isPermissiveTemplate).flatMap((t) => t.entities)),
-    };
+    return { file, entities: new Set(file.templates.flatMap((t) => t.entities)) };
   });
   // Ошибку не кэшируем — следующий вызов попробует снова.
   filePromise.catch(() => (filePromise = null));
@@ -76,6 +69,7 @@ export async function reconcileEntityRules(settings: Settings): Promise<void> {
         (await loadEntityRules()).file,
         enabledLists(settings),
         await loadEntityHosts(),
+        await loadSuffixList(),
       ) as Rule[])
     : [];
   const current = (await chrome.declarativeNetRequest.getDynamicRules()).filter(
@@ -110,12 +104,13 @@ export async function handleEntityHost(
   const { own, top } = documentHosts(sender, reportedTop);
   if (!own) return;
 
-  const [settings, prepared] = await Promise.all([loadSettings(), loadEntityRules()]);
+  const [settings, prepared, suffixes] = await Promise.all([
+    loadSettings(),
+    loadEntityRules(),
+    loadSuffixList(),
+  ]);
   if (!isSiteProtected(settings, top)) return;
-  // Запоминаются только пары, по которым будет создано хотя бы одно правило.
-  const pairs = matchEntities(own, prepared.entities).filter(
-    ([entity, domain]) => isExactEntityMatch(entity, domain) || prepared.permissive.has(entity),
-  );
+  const pairs = matchEntities(own, prepared.entities, suffixes);
   if (pairs.length === 0) return;
   // Чаще всего хост уже запомнен — тогда очередь не нужна.
   const known = await loadEntityHosts();

@@ -57,6 +57,25 @@ test.describe('сетевые правила для entity-доменов', () =
     expect(server.requested('entityad.localhost', '/ad.js')).toBe(true);
   });
 
+  test('site.* — сайт на любом публичном суффиксе, но не чужой поддомен с тем же именем', async ({
+    extension,
+    server,
+  }) => {
+    // company.localhost — обычный сайт, entitysite у него — поддомен: под «entitysite.*» не подходит.
+    await openTestPage(extension.context, server, 'entitysite.company.localhost');
+    expect(server.requested('entityad.localhost', '/ad.js')).toBe(true);
+    // platform.localhost — публичный суффикс (как github.io): entitysite на нём — тот самый сайт.
+    const site = await openTestPage(extension.context, server, 'www.entitysite.platform.localhost');
+    await expect
+      .poll(() => extension.evaluate((key) => chrome.storage.local.get(key), ENTITY_HOSTS_KEY))
+      .toEqual({ [ENTITY_HOSTS_KEY]: [['entitysite.*', 'entitysite.platform.localhost']] });
+    await expect.poll(async () => (await entityRules(extension)).length).toBe(1);
+
+    server.reset();
+    await site.reload();
+    expect(server.requested('entityad.localhost', '/ad.js')).toBe(false);
+  });
+
   test('правило живёт вместе со списком и переживает остановку service worker', async ({
     extension,
     server,

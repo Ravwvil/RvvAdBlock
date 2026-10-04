@@ -54,7 +54,7 @@ const LIST_TEXT: Record<SiteMode, Record<string, string>> = {
 };
 
 /** Файлы лицензий из каталога licenses/ (кроме лицензий списков — они берутся из filters-meta). */
-const EXTENSION_LICENSE_FILES = ['GPL-3.0.txt'];
+const EXTENSION_LICENSE_FILES = ['GPL-3.0.txt', 'MPL-2.0.txt'];
 const ATTRIBUTION_FILE = 'ATTRIBUTION.md';
 
 const globalToggle = byId<HTMLButtonElement>('global-toggle');

@@ -1,6 +1,7 @@
 // Минимальный мок chrome.* для unit-тестов кода service worker.
 // Хранит состояние в памяти и позволяет проверять вызовы API.
 import { vi } from 'vitest';
+import { TEST_PSL_FILE } from './psl.ts';
 
 type Listener = (...args: never[]) => unknown;
 
@@ -201,11 +202,15 @@ export const EMPTY_ENTITY_RULES = { blockCount: 0, templates: [] };
 
 /**
  * Раздаёт через fetch файлы «пакета» по путям вида chrome-extension://test-extension-id/<path>.
- * Файл шаблонов правил для entity есть всегда (пустой, если тест не задал свой): без него
- * reconcile не работает.
+ * Файл шаблонов правил для entity (пустой) и список публичных суффиксов (тестовый) есть всегда,
+ * если тест не задал свои: без них не работают reconcile и всё, что сверяет «site.*».
  */
 export function servePackageFiles(files: ReadonlyMap<string, unknown>): void {
-  const all = new Map<string, unknown>([['entity-rules.json', EMPTY_ENTITY_RULES], ...files]);
+  const all = new Map<string, unknown>([
+    ['entity-rules.json', EMPTY_ENTITY_RULES],
+    ['psl.json', TEST_PSL_FILE],
+    ...files,
+  ]);
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) => {

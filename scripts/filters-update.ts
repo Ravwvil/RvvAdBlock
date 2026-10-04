@@ -1,8 +1,8 @@
-// Скачивает встроенные списки фильтров в filters/raw/, код uBO в vendor/ubo/ и запускает
-// конвертацию. Сеть используется ТОЛЬКО здесь, на этапе сборки; расширение ничего не скачивает
-// в рантайме.
+// Скачивает встроенные списки фильтров в filters/raw/, код uBO в vendor/ubo/, список публичных
+// суффиксов в vendor/psl/ и запускает конвертацию. Сеть используется ТОЛЬКО здесь, на этапе
+// сборки; расширение ничего не скачивает в рантайме.
 // Директивы !#include разворачиваются сразу (см. lib/includes.ts). Учитывает HTTPS_PROXY / NO_PROXY.
-//   node scripts/filters-update.ts [--only=<id>]
+//   node scripts/filters-update.ts [--only=<id списка>|psl]
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,6 +12,7 @@ import { collectRegexCandidates, runConversion } from './lib/convert-lists.ts';
 import { download } from './lib/download.ts';
 import { expandIncludes, type TextFetcher } from './lib/includes.ts';
 import { ROOT } from './lib/paths.ts';
+import { updatePslVendor } from './lib/psl.ts';
 import { listTextProblem, parseListHeader, type RawListMeta } from './lib/raw-lists.ts';
 import { verifyRegexesInChromium, writeRegexSupport } from './lib/regex-support.ts';
 import { updateUboVendor } from './lib/ubo-vendor.ts';
@@ -21,6 +22,19 @@ const RAW_DIR = join(ROOT, 'filters', 'raw');
 const BOM = String.fromCharCode(0xfeff);
 
 const { values } = parseArgs({ options: { only: { type: 'string' } } });
+
+// Список публичных суффиксов: вместе со всем остальным или отдельно (--only=psl).
+if (!values.only || values.only === 'psl') {
+  process.stdout.write('Обновляю список публичных суффиксов в vendor/psl … ');
+  const psl = await updatePslVendor(async (url) => (await download(url)).bytes);
+  console.log(
+    psl.previous === psl.meta.version
+      ? `версия ${psl.meta.version ?? '—'} (не изменилась)`
+      : `версия ${psl.meta.version ?? '—'} (была ${psl.previous ?? '—'})`,
+  );
+  if (values.only === 'psl') process.exit(0);
+}
+
 const lists = FILTER_LISTS.filter((l) => !values.only || l.id === values.only);
 if (lists.length === 0) throw new Error(`Неизвестный список: ${values.only}`);
 

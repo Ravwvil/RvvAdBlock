@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { convertNetworkFilter, type NetworkConversion } from '../../../src/converter/network.ts';
 import { buildPopupList, urlFilterToRegex } from '../../../src/converter/popup.ts';
 import { isSkip } from '../../../src/converter/reasons.ts';
+import { TEST_PSL } from '../helpers/psl.ts';
 import {
   matchPopup,
   MAX_POPUP_URL_LENGTH,
@@ -193,17 +194,17 @@ describe('matchPopup', () => {
 
   it('хост из набора: сам хост и поддомены', () => {
     const lists = prepare({ hosts: ['ad.example'] });
-    expect(matchPopup(lists, from('site.com', 'https://ad.example/x'))).toBe(true);
-    expect(matchPopup(lists, from('site.com', 'https://go.ad.example/x'))).toBe(true);
-    expect(matchPopup(lists, from('site.com', 'https://notad.example/x'))).toBe(false);
-    expect(matchPopup(lists, from('site.com', 'https://example/x'))).toBe(false);
+    expect(matchPopup(lists, from('site.com', 'https://ad.example/x'), TEST_PSL)).toBe(true);
+    expect(matchPopup(lists, from('site.com', 'https://go.ad.example/x'), TEST_PSL)).toBe(true);
+    expect(matchPopup(lists, from('site.com', 'https://notad.example/x'), TEST_PSL)).toBe(false);
+    expect(matchPopup(lists, from('site.com', 'https://example/x'), TEST_PSL)).toBe(false);
   });
 
   it('регулярное выражение: без учёта регистра, если не задано иначе', () => {
     const lists = prepare({ rules: [{ re: '\\/Click\\?' }, { re: '\\/Exact\\?', cs: true }] });
-    expect(matchPopup(lists, from('site.com', 'https://x.example/click?1'))).toBe(true);
-    expect(matchPopup(lists, from('site.com', 'https://x.example/exact?1'))).toBe(false);
-    expect(matchPopup(lists, from('site.com', 'https://x.example/Exact?1'))).toBe(true);
+    expect(matchPopup(lists, from('site.com', 'https://x.example/click?1'), TEST_PSL)).toBe(true);
+    expect(matchPopup(lists, from('site.com', 'https://x.example/exact?1'), TEST_PSL)).toBe(false);
+    expect(matchPopup(lists, from('site.com', 'https://x.example/Exact?1'), TEST_PSL)).toBe(true);
   });
 
   it('$third-party и $~third-party — по сайту, а не по хосту', () => {
@@ -213,36 +214,40 @@ describe('matchPopup', () => {
         { h: 'help.site.com', p: -1 },
       ],
     });
-    expect(matchPopup(lists, from('site.com', 'https://ad.example/'))).toBe(true);
-    expect(matchPopup(lists, from('www.ad.example', 'https://cdn.ad.example/'))).toBe(false);
-    expect(matchPopup(lists, from('www.site.com', 'https://help.site.com/'))).toBe(true);
-    expect(matchPopup(lists, from('other.org', 'https://help.site.com/'))).toBe(false);
+    expect(matchPopup(lists, from('site.com', 'https://ad.example/'), TEST_PSL)).toBe(true);
+    expect(matchPopup(lists, from('www.ad.example', 'https://cdn.ad.example/'), TEST_PSL)).toBe(
+      false,
+    );
+    expect(matchPopup(lists, from('www.site.com', 'https://help.site.com/'), TEST_PSL)).toBe(true);
+    expect(matchPopup(lists, from('other.org', 'https://help.site.com/'), TEST_PSL)).toBe(false);
     // Национальная зона с общим вторым уровнем: разные сайты.
     const uk = prepare({ rules: [{ h: 'ad.co.uk', p: 1 }] });
-    expect(matchPopup(uk, from('shop.co.uk', 'https://ad.co.uk/'))).toBe(true);
+    expect(matchPopup(uk, from('shop.co.uk', 'https://ad.co.uk/'), TEST_PSL)).toBe(true);
   });
 
   it('$domain=: хост источника, его родительские домены и entity; исключённые домены', () => {
     const lists = prepare({
       rules: [{ p: 1, d: ['video.example', 'vipbox.*'], nd: ['ok.video.example'] }],
     });
-    expect(matchPopup(lists, from('video.example', 'https://any.org/'))).toBe(true);
-    expect(matchPopup(lists, from('cdn.video.example', 'https://any.org/'))).toBe(true);
-    expect(matchPopup(lists, from('www.vipbox.tv', 'https://any.org/'))).toBe(true);
-    expect(matchPopup(lists, from('ok.video.example', 'https://any.org/'))).toBe(false);
-    expect(matchPopup(lists, from('other.example', 'https://any.org/'))).toBe(false);
+    expect(matchPopup(lists, from('video.example', 'https://any.org/'), TEST_PSL)).toBe(true);
+    expect(matchPopup(lists, from('cdn.video.example', 'https://any.org/'), TEST_PSL)).toBe(true);
+    expect(matchPopup(lists, from('www.vipbox.tv', 'https://any.org/'), TEST_PSL)).toBe(true);
+    expect(matchPopup(lists, from('ok.video.example', 'https://any.org/'), TEST_PSL)).toBe(false);
+    expect(matchPopup(lists, from('other.example', 'https://any.org/'), TEST_PSL)).toBe(false);
     // Свой адрес под $third-party не подходит.
-    expect(matchPopup(lists, from('video.example', 'https://video.example/next'))).toBe(false);
+    expect(matchPopup(lists, from('video.example', 'https://video.example/next'), TEST_PSL)).toBe(
+      false,
+    );
   });
 
   it('$to= и исключённые адресаты', () => {
     const lists = prepare({
       rules: [{ re: '\\/i\\/', t: ['cyou', 'promo.*'], nt: ['good.cyou'] }],
     });
-    expect(matchPopup(lists, from('site.com', 'https://x.cyou/i/1'))).toBe(true);
-    expect(matchPopup(lists, from('site.com', 'https://promo.net/i/1'))).toBe(true);
-    expect(matchPopup(lists, from('site.com', 'https://good.cyou/i/1'))).toBe(false);
-    expect(matchPopup(lists, from('site.com', 'https://x.com/i/1'))).toBe(false);
+    expect(matchPopup(lists, from('site.com', 'https://x.cyou/i/1'), TEST_PSL)).toBe(true);
+    expect(matchPopup(lists, from('site.com', 'https://promo.net/i/1'), TEST_PSL)).toBe(true);
+    expect(matchPopup(lists, from('site.com', 'https://good.cyou/i/1'), TEST_PSL)).toBe(false);
+    expect(matchPopup(lists, from('site.com', 'https://x.com/i/1'), TEST_PSL)).toBe(false);
   });
 
   it('исключение из любого списка отменяет фильтр любого списка', () => {
@@ -250,46 +255,60 @@ describe('matchPopup', () => {
       { hosts: ['ad.example'] },
       { exceptions: [{ re: urlFilterToRegex('||ad.example/login'), d: ['site.com'] }] },
     );
-    expect(matchPopup(lists, from('site.com', 'https://ad.example/login'))).toBe(false);
-    expect(matchPopup(lists, from('other.org', 'https://ad.example/login'))).toBe(true);
-    expect(matchPopup(lists, from('site.com', 'https://ad.example/offer'))).toBe(true);
+    expect(matchPopup(lists, from('site.com', 'https://ad.example/login'), TEST_PSL)).toBe(false);
+    expect(matchPopup(lists, from('other.org', 'https://ad.example/login'), TEST_PSL)).toBe(true);
+    expect(matchPopup(lists, from('site.com', 'https://ad.example/offer'), TEST_PSL)).toBe(true);
   });
 
-  it('entity в $domain=: только сам сайт, а не чужой поддомен с тем же именем', () => {
+  it('entity в $domain= и $to=: сам сайт на любом публичном суффиксе, но не чужой поддомен', () => {
     const lists = prepare({ rules: [{ p: 1, d: ['vipbox.*'] }] });
-    expect(matchPopup(lists, from('vipbox.co.uk', 'https://any.org/'))).toBe(true);
-    expect(matchPopup(lists, from('vipbox.company.com', 'https://any.org/'))).toBe(false);
+    expect(matchPopup(lists, from('vipbox.co.uk', 'https://any.org/'), TEST_PSL)).toBe(true);
+    expect(matchPopup(lists, from('www.vipbox.pp.ua', 'https://any.org/'), TEST_PSL)).toBe(true);
+    expect(matchPopup(lists, from('vipbox.company.com', 'https://any.org/'), TEST_PSL)).toBe(false);
+    const to = prepare({ rules: [{ re: '\\/go', t: ['promo.*'] }] });
+    expect(matchPopup(to, from('site.com', 'https://promo.net/go'), TEST_PSL)).toBe(true);
+    expect(matchPopup(to, from('site.com', 'https://promo.pages.dev/go'), TEST_PSL)).toBe(true);
+    expect(matchPopup(to, from('site.com', 'https://promo.company.net/go'), TEST_PSL)).toBe(false);
+    // Исключения — по тем же правилам.
+    const excepted = prepare({ hosts: ['ad.example'], exceptions: [{ d: ['pepper.*'] }] });
+    expect(matchPopup(excepted, from('www.pepper.pl', 'https://ad.example/'), TEST_PSL)).toBe(
+      false,
+    );
+    expect(matchPopup(excepted, from('pepper.pp.ua', 'https://ad.example/'), TEST_PSL)).toBe(false);
+    expect(matchPopup(excepted, from('pepper.shop.org', 'https://ad.example/'), TEST_PSL)).toBe(
+      true,
+    );
   });
 
-  it('неточность entity — всегда в сторону «не закрывать»', () => {
-    // Исключение для «pepper.*» действует и на сайте с суффиксом, которого приближение не знает.
-    const excepted = prepare({ hosts: ['ad.example'], exceptions: [{ d: ['pepper.*'] }] });
-    expect(matchPopup(excepted, from('www.pepper.pl', 'https://ad.example/'))).toBe(false);
-    expect(matchPopup(excepted, from('pepper.pp.ua', 'https://ad.example/'))).toBe(false);
-    expect(matchPopup(excepted, from('other.org', 'https://ad.example/'))).toBe(true);
-    // «Кроме site.*» у блокирующего фильтра — тоже широко; у исключения — точно.
-    const blocking = prepare({ rules: [{ h: 'ad.example', nd: ['kino.*'] }] });
-    expect(matchPopup(blocking, from('kino.pp.ua', 'https://ad.example/'))).toBe(false);
-    const narrowed = prepare({ hosts: ['ad.example'], exceptions: [{ nd: ['kino.*'] }] });
-    expect(matchPopup(narrowed, from('kino.pp.ua', 'https://ad.example/'))).toBe(false);
-    expect(matchPopup(narrowed, from('kino.tv', 'https://ad.example/'))).toBe(true);
-    // То же для $to=.
-    const to = prepare({ rules: [{ re: '\\/go', t: ['promo.*'] }] });
-    expect(matchPopup(to, from('site.com', 'https://promo.net/go'))).toBe(true);
-    expect(matchPopup(to, from('site.com', 'https://promo.company.net/go'))).toBe(false);
+  it('«свой/чужой сайт» — по списку публичных суффиксов', () => {
+    const lists = prepare({ rules: [{ re: '\\/go', p: 1 }] });
+    // Два разных сайта на общем частном суффиксе — чужие друг другу.
+    expect(matchPopup(lists, from('a.github.io', 'https://b.github.io/go'), TEST_PSL)).toBe(true);
+    expect(matchPopup(lists, from('a.pp.ua', 'https://b.pp.ua/go'), TEST_PSL)).toBe(true);
+    // Поддомены одного сайта — свои.
+    expect(matchPopup(lists, from('x.a.github.io', 'https://y.a.github.io/go'), TEST_PSL)).toBe(
+      false,
+    );
+    expect(matchPopup(lists, from('www.shop.co.uk', 'https://cdn.shop.co.uk/go'), TEST_PSL)).toBe(
+      false,
+    );
   });
 
   it('слишком длинный адрес сверяется только по хостам, без регулярных выражений', () => {
     const lists = prepare({ hosts: ['ad.example'], rules: [{ re: '\\/click\\?' }] });
     const tail = 'x'.repeat(MAX_POPUP_URL_LENGTH);
-    expect(matchPopup(lists, from('site.com', `https://x.example/click?${tail}`))).toBe(false);
-    expect(matchPopup(lists, from('site.com', 'https://x.example/click?short'))).toBe(true);
-    expect(matchPopup(lists, from('site.com', `https://ad.example/?${tail}`))).toBe(true);
+    expect(matchPopup(lists, from('site.com', `https://x.example/click?${tail}`), TEST_PSL)).toBe(
+      false,
+    );
+    expect(matchPopup(lists, from('site.com', 'https://x.example/click?short'), TEST_PSL)).toBe(
+      true,
+    );
+    expect(matchPopup(lists, from('site.com', `https://ad.example/?${tail}`), TEST_PSL)).toBe(true);
   });
 
   it('некомпилируемое выражение из файла не ломает проверку', () => {
     const lists = prepare({ rules: [{ re: '(' }], hosts: ['ad.example'] });
-    expect(matchPopup(lists, from('site.com', 'https://x.example/'))).toBe(false);
-    expect(matchPopup(lists, from('site.com', 'https://ad.example/'))).toBe(true);
+    expect(matchPopup(lists, from('site.com', 'https://x.example/'), TEST_PSL)).toBe(false);
+    expect(matchPopup(lists, from('site.com', 'https://ad.example/'), TEST_PSL)).toBe(true);
   });
 });

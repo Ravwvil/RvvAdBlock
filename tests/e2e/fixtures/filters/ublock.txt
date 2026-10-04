@@ -46,6 +46,9 @@ frameparent.localhost>>##+js(set, frameFlag, true)
 ||popad.localhost^$popup
 ||pop3p.localhost^$popup,third-party
 /landing-ad.html$popup,domain=popsite.localhost
+! «Чужой сайт» — по списку публичных суффиксов: в фикстурном списке platform.localhost — суффикс,
+! поэтому shop.platform.localhost и other.platform.localhost — разные сайты.
+||shop.platform.localhost^$popup,third-party
 ! Окно из фрейма чужого сайта: $domain= сверяется с фреймом, в котором нажал пользователь.
 *$popup,third-party,domain=popframe.*
 ! Сетевое правило для entity: действует на сайте с любым доменом верхнего уровня.

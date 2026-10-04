@@ -10,6 +10,13 @@ import {
   type EntityRulesFile,
 } from '../../src/shared/entity-rules.ts';
 import type { ProceduralSelector } from '../../src/shared/procedural.ts';
+import {
+  hostEntities,
+  prepareSuffixList,
+  PSL_PATH,
+  registrableDomain,
+  type SuffixListFile,
+} from '../../src/shared/psl.ts';
 import { FILTER_LISTS } from '../../src/shared/filter-lists.ts';
 import type { FiltersMeta } from '../../src/shared/filters-meta.ts';
 import { NO_ROOM_KEY } from '../../src/shared/rulesets-status.ts';
@@ -243,6 +250,32 @@ test.describe('продакшен-сборка', () => {
       }
     }, rules);
     expect(error).toBeNull();
+  });
+
+  test('список публичных суффиксов: в пакете, разбирает настоящие суффиксы', () => {
+    const file = readJson<SuffixListFile>(join(DIST_PROD, PSL_PATH));
+    expect(file.rules.length).toBeGreaterThan(5000);
+    expect(file.wildcards.length).toBeGreaterThan(100);
+    // В пакете — только punycode в нижнем регистре.
+    for (const rule of [...file.rules, ...file.wildcards, ...file.exceptions]) {
+      expect(rule).toMatch(/^[a-z0-9_.-]+$/);
+    }
+    const list = prepareSuffixList(file);
+    const site = (host: string): string => registrableDomain(host, list);
+    expect(site('www.example.co.uk')).toBe('example.co.uk');
+    expect(site('music.yandex.ru')).toBe('yandex.ru');
+    expect(site('www.kino.pp.ua')).toBe('kino.pp.ua');
+    expect(site('user.github.io')).toBe('user.github.io');
+    expect(site('a.site.pages.dev')).toBe('site.pages.dev');
+    // Шаблон «*.ck» и исключение «!www.ck».
+    expect(site('a.b.ck')).toBe('a.b.ck');
+    expect(site('x.www.ck')).toBe('www.ck');
+    // IDN: суффикс «рф» из одной метки, «москва.рф» в списке нет.
+    expect(site('www.xn--80aanufhx.xn--p1ai')).toBe('xn--80aanufhx.xn--p1ai');
+    expect(hostEntities('eda.yandex.ru', list).map(([entity]) => entity)).toEqual([
+      'eda.yandex.*',
+      'yandex.*',
+    ]);
   });
 
   test('таблицы всплывающих окон: есть у каждого списка, выражения компилируются', async () => {

@@ -1,0 +1,7 @@
+// Фикстура для e2e: список публичных суффиксов из одного «частного» суффикса в две метки.
+// Остальные хосты *.localhost подчиняются правилу по умолчанию: суффикс — последняя метка.
+// ===BEGIN ICANN DOMAINS===
+// ===END ICANN DOMAINS===
+// ===BEGIN PRIVATE DOMAINS===
+platform.localhost
+// ===END PRIVATE DOMAINS===

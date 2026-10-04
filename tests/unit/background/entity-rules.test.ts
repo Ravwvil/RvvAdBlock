@@ -246,31 +246,30 @@ describe('handleEntityHost', () => {
     expect(mock.state.storage[ENTITY_HOSTS_KEY]).toEqual([['fmovies.*', 'fmovies.to']]);
   });
 
-  it('чужой поддомен с именем entity: блокирующего правила нет, разрешающее — есть', async () => {
+  it('чужой поддомен с именем entity не запоминается, сайт на суффиксе из двух меток — да', async () => {
     await setup();
-    // «fmovies.*» есть и в блокирующем шаблоне, и в разрешающем.
-    await handleEntityHost(sender('https://fmovies.company.com/'), now);
-    expect(mock.state.storage[ENTITY_HOSTS_KEY]).toEqual([['fmovies.*', 'fmovies.company.com']]);
-    expect(mock.state.dynamicRules).toEqual([
-      expect.objectContaining({
-        id: ENTITY_RULE_ID_BASE + 1,
-        action: { type: 'allow' },
-        condition: expect.objectContaining({ initiatorDomains: ['fmovies.company.com'] }) as object,
-      }),
-    ]);
-  });
-
-  it('неточное совпадение с entity одних блокирующих шаблонов не запоминается', async () => {
-    await setup();
-    servePackageFiles(
-      new Map<string, unknown>([
-        ['entity-rules.json', { blockCount: 1, templates: [FILE.templates[0]] }],
-        ['scriptlets/meta.json', { bundles: [], dynamic: [], excludedHosts: [] }],
-      ]),
-    );
     await handleEntityHost(sender('https://fmovies.company.com/'), now);
     expect(mock.state.storage[ENTITY_HOSTS_KEY]).toBeUndefined();
     expect(mock.chrome.declarativeNetRequest.updateDynamicRules).not.toHaveBeenCalled();
+
+    await handleEntityHost(sender('https://www.fmovies.pp.ua/'), now);
+    expect(mock.state.storage[ENTITY_HOSTS_KEY]).toEqual([['fmovies.*', 'fmovies.pp.ua']]);
+    expect(mock.state.dynamicRules.map((rule) => rule.condition.initiatorDomains)).toEqual([
+      ['fmovies.pp.ua'],
+      ['fmovies.pp.ua'],
+    ]);
+  });
+
+  it('пара, запомненная прежней сборкой по неточному совпадению, правил не даёт', async () => {
+    await setup({}, [
+      ['fmovies.*', 'fmovies.company.com'],
+      ['fmovies.*', 'fmovies.to'],
+    ]);
+    await reconcile(settings());
+    expect(mock.state.dynamicRules.map((rule) => rule.condition.initiatorDomains)).toEqual([
+      ['fmovies.to'],
+      ['fmovies.to'],
+    ]);
   });
 
   it('повреждённый список хостов в хранилище не мешает', async () => {

@@ -35,6 +35,8 @@ import {
 } from '../shared/popups.ts';
 import { enabledLists } from '../shared/settings.ts';
 import { findAllowlistEntry, isSiteProtected } from '../shared/site-scope.ts';
+import type { SuffixList } from '../shared/psl.ts';
+import { loadSuffixList } from './psl.ts';
 import { loadSettings } from './settings-store.ts';
 
 /**
@@ -135,6 +137,7 @@ interface Opener {
   /** Адрес ссылки, на которую нажал пользователь ('' — не на ссылку): такую вкладку не закрываем. */
   readonly trustedUrl: string;
   readonly lists: readonly PreparedPopupList[];
+  readonly suffixes: SuffixList;
   /** Режим «all»: вкладки сайтов из белого списка не закрываются. */
   readonly allowlist: readonly string[];
 }
@@ -148,8 +151,9 @@ async function openerContext(openerTabId: number, created: number): Promise<Open
   if (!settings.enabled || !settings.popups) return null;
   const topHost = httpHostOf((await chrome.tabs.get(openerTabId)).url);
   if (!topHost || !isSiteProtected(settings, topHost)) return null;
-  const [lists, click] = await Promise.all([
+  const [lists, suffixes, click] = await Promise.all([
     Promise.all(enabledLists(settings).map(loadPopupList)),
+    loadSuffixList(),
     lastClick(openerTabId),
   ]);
   if (!click || created - click.time > CLICK_WINDOW_MS) return null;
@@ -157,6 +161,7 @@ async function openerContext(openerTabId: number, created: number): Promise<Open
     sourceHost: httpHostOf(click.origin) ?? topHost,
     trustedUrl: click.href,
     lists,
+    suffixes,
     allowlist: settings.mode === 'all' ? settings.allowlist : [],
   };
 }
@@ -171,7 +176,7 @@ function shouldClose(opener: Opener, url: string): boolean {
   const host = httpHostOf(url);
   if (!host || sameAddress(url, opener.trustedUrl)) return false;
   if (findAllowlistEntry(host, opener.allowlist) !== null) return false;
-  return matchPopup(opener.lists, { url, host, sourceHost: opener.sourceHost });
+  return matchPopup(opener.lists, { url, host, sourceHost: opener.sourceHost }, opener.suffixes);
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));

@@ -4,62 +4,40 @@ import {
   ENTITY_RULE_ID_BASE,
   entityBlockIdRange,
   entityDynamicRules,
-  isExactEntityMatch,
   matchEntities,
   MAX_ENTITY_HOSTS,
   normalizeEntityHosts,
   type EntityHosts,
   type EntityRulesFile,
 } from '../../src/shared/entity-rules.ts';
+import { TEST_PSL } from './helpers/psl.ts';
 
 describe('matchEntities', () => {
-  const entities = new Set(['fmovies.*', 'mail.yandex.*', 'site.co.*', 'www.*']);
+  const entities = new Set(['fmovies.*', 'mail.yandex.*', 'oxy.*', 'radio.*', 'www.*']);
+  const match = (host: string) => matchEntities(host, entities, TEST_PSL);
 
   it('находит entity и домен, которому она соответствует', () => {
-    expect(matchEntities('fmovies.to', entities)).toEqual([['fmovies.*', 'fmovies.to']]);
+    expect(match('fmovies.to')).toEqual([['fmovies.*', 'fmovies.to']]);
     // Поддомен: правило DNR с доменом сайта покроет и его.
-    expect(matchEntities('ww2.fmovies.to', entities)).toEqual([['fmovies.*', 'fmovies.to']]);
-    expect(matchEntities('mail.yandex.ru', entities)).toEqual([
-      ['mail.yandex.*', 'mail.yandex.ru'],
-    ]);
+    expect(match('ww2.fmovies.to')).toEqual([['fmovies.*', 'fmovies.to']]);
+    expect(match('mail.yandex.ru')).toEqual([['mail.yandex.*', 'mail.yandex.ru']]);
   });
 
-  it('домен верхнего уровня из нескольких частей', () => {
-    expect(matchEntities('fmovies.co.uk', entities)).toEqual([['fmovies.*', 'fmovies.co.uk']]);
-    expect(matchEntities('site.co.uk', entities)).toEqual([['site.co.*', 'site.co.uk']]);
+  it('суффикс из нескольких меток: сайт на нём — под entity', () => {
+    expect(match('fmovies.co.uk')).toEqual([['fmovies.*', 'fmovies.co.uk']]);
+    expect(match('fmovies.pp.ua')).toEqual([['fmovies.*', 'fmovies.pp.ua']]);
+    expect(match('www.fmovies.pages.dev')).toEqual([['fmovies.*', 'fmovies.pages.dev']]);
   });
 
-  it('не подходит: другое имя, entity как часть имени, хост из одной метки', () => {
-    expect(matchEntities('notfmovies.to', entities)).toEqual([]);
-    expect(matchEntities('yandex.ru', entities)).toEqual([]);
-    expect(matchEntities('fmovies', entities)).toEqual([]);
-    expect(matchEntities('fmovies.to', new Set())).toEqual([]);
-  });
-
-  it('совпадение широкое: по написанию подходит и чужой поддомен с тем же именем', () => {
-    expect(matchEntities('www.example.com', entities)).toEqual([['www.*', 'www.example.com']]);
-    expect(matchEntities('fmovies.pp.ua', entities)).toEqual([['fmovies.*', 'fmovies.pp.ua']]);
-  });
-});
-
-describe('isExactEntityMatch', () => {
-  it.each([
-    // Сам сайт, в том числе в национальной зоне с общим вторым уровнем.
-    ['oxy.*', 'oxy.st', true],
-    ['fc.*', 'fc.com.tr', true],
-    ['mail.yandex.*', 'mail.yandex.ru', true],
-    ['site.co.*', 'site.co.uk', true],
-    // Поддомен чужого сайта с тем же именем — не сайт из entity.
-    ['www.*', 'www.example.com', false],
-    ['oxy.*', 'oxy.company.com', false],
-    ['fc.*', 'fc.yahoo.com', false],
-    ['radio.*', 'radio.ya.ru', false],
-    ['radio.*', 'radio.yandex.ru', false],
-    // Суффиксы, которых приближение не знает.
-    ['fmovies.*', 'fmovies.pp.ua', false],
-    ['fmovies.*', 'fmovies.pages.dev', false],
-  ])('%s и %s → %s', (entity, domain, expected) => {
-    expect(isExactEntityMatch(entity, domain)).toBe(expected);
+  it('не подходит: другое имя, чужой поддомен с тем же именем, хост из одной метки', () => {
+    expect(match('notfmovies.to')).toEqual([]);
+    expect(match('yandex.ru')).toEqual([]);
+    expect(match('fmovies')).toEqual([]);
+    // Имя entity здесь — лишь поддомен другого сайта.
+    expect(match('oxy.company.com')).toEqual([]);
+    expect(match('radio.ya.ru')).toEqual([]);
+    expect(match('www.example.com')).toEqual([]);
+    expect(matchEntities('fmovies.to', new Set(), TEST_PSL)).toEqual([]);
   });
 });
 
@@ -139,7 +117,7 @@ describe('entityDynamicRules', () => {
   ];
 
   it('правило на шаблон включённого списка с запомненными хостами; домены отсортированы', () => {
-    expect(entityDynamicRules(file, ['easylist', 'ublock'], learned)).toEqual([
+    expect(entityDynamicRules(file, ['easylist', 'ublock'], learned, TEST_PSL)).toEqual([
       {
         id: ENTITY_RULE_ID_BASE,
         priority: 1,
@@ -166,52 +144,29 @@ describe('entityDynamicRules', () => {
   });
 
   it('выключенный список и шаблон без хостов правил не дают; id от порядка не зависят', () => {
-    expect(entityDynamicRules(file, ['ublock'], [['shop.*', 'shop.ru']])).toEqual([
+    expect(entityDynamicRules(file, ['ublock'], [['shop.*', 'shop.ru']], TEST_PSL)).toEqual([
       expect.objectContaining({ id: ENTITY_RULE_ID_BASE + 2 }),
     ]);
-    expect(entityDynamicRules(file, [], learned)).toEqual([]);
-    expect(entityDynamicRules(file, ['easylist', 'ublock'], [])).toEqual([]);
+    expect(entityDynamicRules(file, [], learned, TEST_PSL)).toEqual([]);
+    expect(entityDynamicRules(file, ['easylist', 'ublock'], [], TEST_PSL)).toEqual([]);
   });
 
-  it('блокирующему шаблону годится только точное совпадение, разрешающему — любое', () => {
-    const mixed: EntityRulesFile = {
-      blockCount: 1,
-      templates: [
-        {
-          list: 'ublock',
-          entities: ['oxy.*'],
-          field: 'initiatorDomains',
-          rule: {
-            priority: 1,
-            action: { type: 'block' },
-            condition: { resourceTypes: ['script'] },
-          },
-        },
-        {
-          list: 'ublock',
-          entities: ['oxy.*'],
-          field: 'initiatorDomains',
-          rule: {
-            priority: 2,
-            action: { type: 'allow' },
-            condition: { urlFilter: '||cdn.example^' },
-          },
-        },
-      ],
-    };
-    // Пара с чужим поддоменом могла остаться в хранилище от прежней версии — блокировать по ней нельзя.
+  it('запомненные пары перепроверяются по списку публичных суффиксов', () => {
+    // Пара с чужим поддоменом могла остаться в хранилище от прежней сборки расширения.
     const hosts: EntityHosts = [
-      ['oxy.*', 'oxy.company.com'],
-      ['oxy.*', 'oxy.st'],
-      ['oxy.*', 'oxy.pp.ua'],
+      ['site.*', 'site.company.com'],
+      ['site.*', 'site.pp.ua'],
+      ['site.*', 'site.org'],
+      ['kino.*', 'www.kino.tv'],
     ];
-    expect(entityDynamicRules(mixed, ['ublock'], hosts).map((rule) => rule.condition)).toEqual([
-      { resourceTypes: ['script'], initiatorDomains: ['oxy.st'] },
-      { urlFilter: '||cdn.example^', initiatorDomains: ['oxy.company.com', 'oxy.pp.ua', 'oxy.st'] },
-    ]);
-    // Только неточные совпадения: блокирующего правила нет вовсе.
-    expect(entityDynamicRules(mixed, ['ublock'], [['oxy.*', 'oxy.company.com']])).toEqual([
-      expect.objectContaining({ id: ENTITY_RULE_ID_BASE + 1 }),
+    expect(
+      entityDynamicRules(file, ['easylist'], hosts, TEST_PSL).map((rule) => rule.condition),
+    ).toEqual([
+      {
+        urlFilter: '||ads.example^',
+        resourceTypes: ['script'],
+        initiatorDomains: ['site.org', 'site.pp.ua'],
+      },
     ]);
   });
 

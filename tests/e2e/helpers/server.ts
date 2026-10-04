@@ -104,6 +104,7 @@ function popupsPage(o: (host: string) => string, slow: boolean): string {
     'open-excepted': `window.open('${o('popad.localhost')}/allowed.html')`,
     'open-3p': `window.open('${o('pop3p.localhost')}/landing.html')`,
     'open-domain': `window.open('${o('plain.localhost')}/landing-ad.html')`,
+    'open-platform': `window.open('${o('shop.platform.localhost')}/landing.html')`,
   };
   return `<!doctype html>
 <html><head><meta charset="utf-8"><title>popups</title></head><body>
