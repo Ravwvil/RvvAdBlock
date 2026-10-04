@@ -136,6 +136,49 @@ test.describe('скриптлеты с доменами site.* и host>>', () =>
     expect(second.result.entityFlag).toBe(true);
   });
 
+  test('entity на суффиксе из двух меток: бандл узнаёт длину суффикса от скрипта-помощника', async ({
+    extension,
+    server,
+  }) => {
+    // platform.localhost — публичный суффикс в списке сборки: сайт — scriptlets.platform.localhost.
+    const host = 'scriptlets.platform.localhost';
+    const first = await openScriptletsPage(extension, server, host);
+    await expect
+      .poll(() => first.page.evaluate(() => (window as { entityFlag?: boolean }).entityFlag))
+      .toBe(true);
+    // Помощник не оставляет следов в мире страницы.
+    expect(await first.page.evaluate(() => '__rvvSuffixLabels' in window)).toBe(false);
+
+    // Зарегистрирован вместе с помощником для суффикса из двух меток.
+    await expect
+      .poll(async () =>
+        (await extension.evaluate(() => chrome.scripting.getRegisteredContentScripts(), 0))
+          .filter((s) => (s.matches ?? []).includes(`*://*.${host}/*`))
+          .map((s) => s.js?.[0]),
+      )
+      .toContain('scriptlets/psl-2.js');
+    const second = await openScriptletsPage(extension, server, host);
+    expect(second.result.entityFlag).toBe(true);
+    expect(await second.page.evaluate(() => '__rvvSuffixLabels' in window)).toBe(false);
+  });
+
+  test('entity не действует на чужом поддомене с тем же именем', async ({ extension, server }) => {
+    // company.localhost — обычный сайт; «scriptlets» у него — поддомен, а не сайт из «scriptlets.*».
+    const { page, result } = await openScriptletsPage(
+      extension,
+      server,
+      'scriptlets.company.localhost',
+    );
+    expect(result.entityFlag).toBeUndefined();
+    await page.waitForTimeout(700);
+    expect(await page.evaluate(() => (window as { entityFlag?: boolean }).entityFlag)).toBe(
+      undefined,
+    );
+    expect(await registeredOn(extension, '*://*.scriptlets.company.localhost/*')).toBe(false);
+    // Общее правило для всех сайтов здесь работает как обычно.
+    expect(result.genericFlag).toBe(true);
+  });
+
   test('entity не внедряется на сайте из белого списка', async ({ extension, server }) => {
     await extension.rpc({ type: 'allowSite', host: 'scriptlets.localhost' });
     const { page } = await openScriptletsPage(extension, server, 'scriptlets.localhost');

@@ -6,13 +6,30 @@
 // Правила с entity («site.*») и «host>>» в шаблоны регистрации не выражаются. Их бандлы (dynamic)
 // service worker внедряет по запросу content script, когда хост документа подходит, и
 // запоминает хост: со следующего визита бандл зарегистрирован и на нём (LearnedHosts).
+//
+// Подходит ли хост под entity, service worker решает по списку публичных суффиксов. Вызовы на
+// странице выбирает сам бандл, а списка у него нет, поэтому перед бандлом выполняется
+// скрипт-помощник scriptlets/psl-N.js: он сообщает длину публичного суффикса хоста (N меток).
 import { findAllowlistEntry, isSiteProtected, restrictToSites } from './site-scope.ts';
 import { isIPv4 } from './domain.ts';
 import type { FilterListId } from './filter-lists.ts';
-import { hostnameChain, lookupKeys } from './scriptlet-keys.ts';
+import { entitySuffixLabels, hostKeys, type SuffixList } from './psl.ts';
+import { hostnameChain } from './scriptlet-keys.ts';
 import type { Settings } from './settings.ts';
 
 export const SCRIPTLETS_DIR = 'scriptlets';
+/** Для суффиксов длиннее помощника нет (в списке публичных суффиксов таких нет). */
+export const MAX_SUFFIX_LABELS = 8;
+
+/**
+ * Скрипт-помощник для хоста с публичным суффиксом из labels меток; null — такого помощника нет
+ * (тогда бандл entity хоста не применяет).
+ */
+export function suffixHelperFile(labels: number): string | null {
+  return Number.isInteger(labels) && labels >= 1 && labels <= MAX_SUFFIX_LABELS
+    ? `${SCRIPTLETS_DIR}/psl-${labels}.js`
+    : null;
+}
 export const SCRIPTLETS_META_PATH = `${SCRIPTLETS_DIR}/meta.json`;
 /** Префикс id зарегистрированных скриптов (id не должен начинаться с «_»). */
 export const SCRIPTLET_SCRIPT_PREFIX = 'rvv-sl-';
@@ -124,7 +141,8 @@ function relevantExclusions(hosts: readonly string[], excluded: readonly string[
  * Регистрации бандлов для текущих настроек: только включённые списки, пока включены защита
  * и скриптлеты. Белый список, как и для скрипта YouTube, проверяется по адресу документа
  * (excludeMatches): фрейм другого сайта на странице из белого списка обрабатывается.
- * Бандлы entity и «host>>» регистрируются на запомненных хостах (learned).
+ * Бандлы entity и «host>>» регистрируются на запомненных хостах (learned) — отдельной
+ * регистрацией на каждую длину публичного суффикса, вместе со скриптом-помощником.
  *
  * В режиме «selected» шаблоны есть только для хостов включённых сайтов. Это и облегчает
  * расширение: каждый новый процесс вкладки или фрейма разбирает все шаблоны всех скриптов,
@@ -133,7 +151,8 @@ function relevantExclusions(hosts: readonly string[], excluded: readonly string[
 export function scriptletRegistrations(
   meta: ScriptletsMeta,
   settings: Settings,
-  learned: LearnedHosts = [],
+  learned: LearnedHosts,
+  suffixes: SuffixList,
 ): chrome.scripting.RegisteredContentScript[] {
   if (!settings.enabled || !settings.scriptlets) return [];
   const selected = settings.mode === 'selected';
@@ -145,19 +164,31 @@ export function scriptletRegistrations(
     if (!selected) return hosts;
     return hosts.includes(ALL_HOSTS) ? settings.sites : restrictToSites(hosts, settings.sites);
   };
-  const learnedByBundle = new Map<string, string[]>();
+  // Запомненные хосты бандла — по длине публичного суффикса: у каждой длины свой помощник.
+  const learnedByBundle = new Map<string, Map<string, string[]>>();
   for (const [id, host] of learned) {
-    learnedByBundle.set(id, [...(learnedByBundle.get(id) ?? []), host]);
+    const helper = suffixHelperFile(entitySuffixLabels(host, suffixes));
+    if (helper === null) continue;
+    const byHelper = learnedByBundle.get(id) ?? new Map<string, string[]>();
+    byHelper.set(helper, [...(byHelper.get(helper) ?? []), host]);
+    learnedByBundle.set(id, byHelper);
   }
-  const targets: ScriptletBundle[] = [
-    ...meta.bundles,
-    ...meta.dynamic.map(({ id, list, world, file }) => ({
-      id,
-      list,
-      world,
-      file,
-      hosts: learnedByBundle.get(id) ?? [],
-    })),
+  interface Target extends ScriptletBundle {
+    readonly js: readonly string[];
+  }
+  const targets: Target[] = [
+    ...meta.bundles.map((bundle) => ({ ...bundle, js: [bundle.file] })),
+    ...meta.dynamic.flatMap(({ id, list, world, file }) =>
+      [...(learnedByBundle.get(id) ?? [])].map(([helper, hosts]) => ({
+        // «…-s2» — хосты с суффиксом из двух меток.
+        id: `${id}-s${/psl-(\d+)\.js$/.exec(helper)?.[1] ?? ''}`,
+        list,
+        world,
+        file,
+        hosts,
+        js: [helper, file],
+      })),
+    ),
   ];
   return targets
     .filter((bundle) => settings.rulesets[bundle.list])
@@ -169,7 +200,7 @@ export function scriptletRegistrations(
         : relevantExclusions(bundle.hosts, excluded);
       return {
         id: bundle.id,
-        js: [bundle.file],
+        js: [...bundle.js],
         matches: hostPatterns(bundle.hosts),
         excludeMatches: hostPatterns(relevant),
         runAt: 'document_start',
@@ -183,15 +214,16 @@ export function scriptletRegistrations(
 
 /**
  * Бандлы entity и «host>>», которые нужно внедрить в документ с хостом own во вкладке с хостом
- * top: включённые списки, ключи подходят, сайт не в белом списке и не исключён. Для фрейма
- * известен только предок верхнего уровня; точный выбор по всем предкам делает сам бандл.
- * В режиме «selected» решает сайт вкладки: он должен быть включён.
+ * top: включённые списки, ключи подходят, сайт не в белом списке и не исключён. Entity — по
+ * списку публичных суффиксов. Для фрейма известен только предок верхнего уровня; точный выбор по
+ * всем предкам делает сам бандл. В режиме «selected» решает сайт вкладки: он должен быть включён.
  */
 export function dynamicBundlesFor(
   meta: ScriptletsMeta,
   settings: Settings,
   own: string,
   top: string | null,
+  suffixes: SuffixList,
 ): ScriptletDynamicBundle[] {
   if (!settings.enabled || !settings.scriptlets || own === '') return [];
   if (settings.mode === 'selected') {
@@ -201,7 +233,8 @@ export function dynamicBundlesFor(
   }
   const excluded = new Set(meta.excludedHosts);
   if (hostnameChain(own).some((host) => excluded.has(host))) return [];
-  const keys = new Set(lookupKeys(own, top && top !== own ? [top] : []));
+  const keys = new Set(hostKeys(own, suffixes));
+  if (top && top !== own) for (const key of hostKeys(top, suffixes)) keys.add(`${key}>>`);
   return meta.dynamic.filter(
     (bundle) => settings.rulesets[bundle.list] && bundle.keys.some((key) => keys.has(key)),
   );

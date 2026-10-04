@@ -13,6 +13,7 @@ import {
 import { defaultSettings, SETTINGS_KEY, type Settings } from '../../src/shared/settings.ts';
 import { youtubeScript } from '../../src/shared/youtube.ts';
 import { installChromeMock, servePackageFiles, type ChromeMock } from './helpers/chrome-mock.ts';
+import { TEST_PSL } from './helpers/psl.ts';
 
 const settings = (patch: Partial<Settings> = {}): Settings => ({ ...defaultSettings(), ...patch });
 
@@ -99,10 +100,10 @@ describe('restrictToSites', () => {
 
 describe('регистрация скриптлетов в режиме «selected»', () => {
   const matchesOf = (s: Settings) =>
-    Object.fromEntries(scriptletRegistrations(META, s).map((r) => [r.id, r.matches]));
+    Object.fromEntries(scriptletRegistrations(META, s, [], TEST_PSL).map((r) => [r.id, r.matches]));
 
   it('список сайтов пуст — ни одной регистрации', () => {
-    expect(scriptletRegistrations(META, settings())).toEqual([]);
+    expect(scriptletRegistrations(META, settings(), [], TEST_PSL)).toEqual([]);
   });
 
   it('шаблоны — только для включённых сайтов; общий бандл — тоже только для них', () => {
@@ -120,6 +121,8 @@ describe('регистрация скриптлетов в режиме «select
     const [first] = scriptletRegistrations(
       META,
       settings({ sites: ['vk.com'], allowlist: ['vk.com'] }),
+      [],
+      TEST_PSL,
     );
     expect(first?.matches).toEqual(['*://*.vk.com/*']);
     expect(first?.excludeMatches).toEqual([]);
@@ -130,9 +133,12 @@ describe('регистрация скриптлетов в режиме «select
       ['rvv-sl-ublock-main-dyn-set-constant', 'www.fmovies.to'],
       ['rvv-sl-ublock-main-dyn-set-constant', 'fmovies.cc'],
     ] as const;
-    const dyn = scriptletRegistrations(META, settings({ sites: ['fmovies.to'] }), learned).find(
-      (r) => r.id === 'rvv-sl-ublock-main-dyn-set-constant',
-    );
+    const dyn = scriptletRegistrations(
+      META,
+      settings({ sites: ['fmovies.to'] }),
+      learned,
+      TEST_PSL,
+    ).find((r) => r.id === 'rvv-sl-ublock-main-dyn-set-constant-s1');
     expect(dyn?.matches).toEqual(['*://*.www.fmovies.to/*']);
   });
 

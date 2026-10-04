@@ -6,6 +6,7 @@ import { COSMETIC_META_PATH, shardPath } from '../../../src/shared/cosmetic-form
 import { FILTER_LIST_IDS, type FilterListId } from '../../../src/shared/filter-lists.ts';
 import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
 import { installChromeMock, type ChromeMock } from '../helpers/chrome-mock.ts';
+import { TEST_PSL_FILE } from '../helpers/psl.ts';
 
 const LISTS: Record<FilterListId, string> = {
   easylist: [
@@ -53,7 +54,10 @@ function serveCosmeticData(): void {
       return { id, filters: compiled.cosmetic, hostExceptions: compiled.hostExceptions };
     }),
   );
-  const files = new Map<string, unknown>([[COSMETIC_META_PATH, out.meta]]);
+  const files = new Map<string, unknown>([
+    [COSMETIC_META_PATH, out.meta],
+    ['psl.json', TEST_PSL_FILE],
+  ]);
   for (const [id, shards] of out.shards) shards.forEach((s, i) => files.set(shardPath(id, i), s));
   vi.stubGlobal(
     'fetch',
@@ -103,14 +107,15 @@ describe('planCosmetics', () => {
     expect(sub?.css).not.toContain('.ad-not-on-sub');
   });
 
-  it('entity-домены «google.*» совпадают с любым доменом верхнего уровня', async () => {
-    expect((await cosmetic.planCosmetics('www.google.co.uk', null, ALL))?.css).toContain(
-      '.ad-entity',
-    );
-    expect((await cosmetic.planCosmetics('google.de', null, ALL))?.css).toContain('.ad-entity');
-    expect((await cosmetic.planCosmetics('notgoogle.com', null, ALL))?.css).not.toContain(
-      '.ad-entity',
-    );
+  it('entity-домены «google.*» — сайт на любом публичном суффиксе', async () => {
+    const hasEntity = async (host: string): Promise<boolean> =>
+      (await cosmetic.planCosmetics(host, null, ALL))?.css.includes('.ad-entity') ?? false;
+    expect(await hasEntity('www.google.co.uk')).toBe(true);
+    expect(await hasEntity('google.de')).toBe(true);
+    expect(await hasEntity('google.pp.ua')).toBe(true);
+    expect(await hasEntity('notgoogle.com')).toBe(false);
+    // Чужой поддомен с тем же именем — не тот сайт.
+    expect(await hasEntity('google.company.com')).toBe(false);
   });
 
   it('entity из нескольких частей «mail.yandex.*» — только этот поддомен', async () => {

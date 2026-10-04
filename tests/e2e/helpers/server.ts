@@ -42,6 +42,7 @@ function page(o: (host: string) => string): string {
 <div id="site-ad" class="site-only-ad">site-specific ad</div>
 <div id="excepted-ad" class="excepted-ad">excepted ad</div>
 <div id="ru-ad" class="ru-test-ad">ru ad</div>
+<div id="entity-ad" class="entity-ad">entity ad</div>
 <img id="banner" src="${o('cdn.localhost')}/img/banner-ad.png" alt="">
 <img id="pixel" src="${o('tracker.localhost')}/pixel/track.gif" alt="">
 <script src="${o('ads.localhost')}/ad.js"></script>

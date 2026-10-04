@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, type Settings } from '../../../src/shared/settings.ts';
+import { TEST_PSL } from '../helpers/psl.ts';
 import {
   hostPatterns,
   scriptletRegistrations,
@@ -50,7 +51,7 @@ describe('шаблоны хостов', () => {
 
 describe('scriptletRegistrations', () => {
   it('регистрация: document_start, все фреймы, мир бандла, переживает перезапуск', () => {
-    const [all, set] = scriptletRegistrations(meta, settings());
+    const [all, set] = scriptletRegistrations(meta, settings(), [], TEST_PSL);
     expect(set).toEqual({
       id: 'rvv-sl-ublock-main-set-constant',
       js: ['scriptlets/ublock/main-set-constant.js'],
@@ -67,7 +68,12 @@ describe('scriptletRegistrations', () => {
   });
 
   it('белый список исключается только из бандлов, которых он касается', () => {
-    const regs = scriptletRegistrations(meta, settings({ allowlist: ['m.vk.com', 'other.org'] }));
+    const regs = scriptletRegistrations(
+      meta,
+      settings({ allowlist: ['m.vk.com', 'other.org'] }),
+      [],
+      TEST_PSL,
+    );
     const byId = new Map(regs.map((r) => [r.id, r]));
     expect(byId.get('rvv-sl-ublock-main-set-constant')?.excludeMatches).toEqual([
       '*://*.m.vk.com/*',
@@ -79,7 +85,7 @@ describe('scriptletRegistrations', () => {
       '*://*.youtube.com/*',
     ]);
     // Запись белого списка для родительского домена тоже исключает хост бандла.
-    const parent = scriptletRegistrations(meta, settings({ allowlist: ['ru'] }));
+    const parent = scriptletRegistrations(meta, settings({ allowlist: ['ru'] }), [], TEST_PSL);
     expect(parent.find((r) => r.id.endsWith('remove-class'))?.excludeMatches).toEqual([
       '*://*.ru/*',
     ]);
@@ -89,9 +95,11 @@ describe('scriptletRegistrations', () => {
     const noUblock = scriptletRegistrations(
       meta,
       settings({ rulesets: { ...defaultSettings().rulesets, ublock: false } }),
+      [],
+      TEST_PSL,
     );
     expect(noUblock.map((r) => r.id)).toEqual(['rvv-sl-adguardru-isolated-remove-class']);
-    expect(scriptletRegistrations(meta, settings({ scriptlets: false }))).toEqual([]);
-    expect(scriptletRegistrations(meta, settings({ enabled: false }))).toEqual([]);
+    expect(scriptletRegistrations(meta, settings({ scriptlets: false }), [], TEST_PSL)).toEqual([]);
+    expect(scriptletRegistrations(meta, settings({ enabled: false }), [], TEST_PSL)).toEqual([]);
   });
 });

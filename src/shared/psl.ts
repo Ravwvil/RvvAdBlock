@@ -124,6 +124,15 @@ export function hostEntities(host: string, list: SuffixList): [string, string][]
 }
 
 /**
+ * Длина публичного суффикса хоста в метках — для бандла скриптлетов (он сам строит entity хоста,
+ * см. exactEntityKeys в scriptlet-keys.ts). У IP-адреса entity нет: «суффикс» — весь адрес.
+ */
+export function entitySuffixLabels(host: string, list: SuffixList): number {
+  if (isIPv4(host) || host.includes(':')) return host.split('.').length;
+  return publicSuffixLabels(host, list);
+}
+
+/**
  * Ключи поиска правил для хоста: сам хост, родительские домены и entity. «www.google.co.uk» →
  * www.google.co.uk, google.co.uk, co.uk, uk, www.google.*, google.*
  */

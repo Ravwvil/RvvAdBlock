@@ -19,12 +19,15 @@ import {
   SCRIPTLET_SCRIPT_PREFIX,
   SCRIPTLETS_META_PATH,
   scriptletRegistrations,
+  suffixHelperFile,
   type LearnedHosts,
   type ScriptletsMeta,
   type ScriptletWorld,
 } from '../shared/scriptlets.ts';
 import type { Settings } from '../shared/settings.ts';
 import { isSiteProtected } from '../shared/site-scope.ts';
+import { entitySuffixLabels } from '../shared/psl.ts';
+import { loadSuffixList } from './psl.ts';
 import type { Schedule } from './queue.ts';
 import { documentHosts } from './sender.ts';
 import { loadSettings } from './settings-store.ts';
@@ -73,7 +76,12 @@ export function sameRegistration(a: Registration, b: Registration): boolean {
 export async function reconcileScriptlets(settings: Settings): Promise<void> {
   const desired =
     settings.enabled && settings.scriptlets
-      ? scriptletRegistrations(await loadScriptletsMeta(), settings, await loadLearnedHosts())
+      ? scriptletRegistrations(
+          await loadScriptletsMeta(),
+          settings,
+          await loadLearnedHosts(),
+          await loadSuffixList(),
+        )
       : [];
   const current = (await chrome.scripting.getRegisteredContentScripts()).filter((script) =>
     script.id.startsWith(SCRIPTLET_SCRIPT_PREFIX),
@@ -110,23 +118,31 @@ export async function handleDynamicScriptlets(
   const { own, top } = documentHosts(sender, reportedTop);
   if (!own) return;
 
-  const [settings, meta, learned] = await Promise.all([
+  const [settings, meta, learned, suffixes] = await Promise.all([
     loadSettings(),
     loadScriptletsMeta(),
     loadLearnedHosts(),
+    loadSuffixList(),
   ]);
   if (!isSiteProtected(settings, top)) return;
   // На зарегистрированном хосте обычные бандлы и запомненные бандлы entity Chrome внедрил сам.
   const registered = isRegisteredHost(settings, own);
-  const dynamic = dynamicBundlesFor(meta, settings, own, top).filter(
+  const dynamic = dynamicBundlesFor(meta, settings, own, top, suffixes).filter(
     (bundle) => !(registered && learned.some(([id, host]) => id === bundle.id && host === own)),
   );
   const matched = [...(registered ? [] : staticBundlesFor(meta, settings, own)), ...dynamic];
   if (matched.length === 0) return;
 
+  // Перед каждым бандлом entity — скрипт-помощник с длиной публичного суффикса хоста: бандл
+  // читает её и сразу удаляет, поэтому помощник нужен каждому.
+  const helper = suffixHelperFile(entitySuffixLabels(own, suffixes));
+  const filesOf = (bundle: { readonly file: string }): string[] =>
+    helper !== null && dynamic.some((d) => d.file === bundle.file)
+      ? [helper, bundle.file]
+      : [bundle.file];
   const worlds: ScriptletWorld[] = ['MAIN', 'ISOLATED'];
   const injections = worlds.map(async (world) => {
-    const files = matched.filter((b) => b.world === world).map((b) => b.file);
+    const files = matched.filter((b) => b.world === world).flatMap(filesOf);
     if (files.length === 0) return;
     await chrome.scripting.executeScript({
       target: { tabId, documentIds: [documentId] },

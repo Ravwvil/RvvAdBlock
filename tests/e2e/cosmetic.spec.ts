@@ -25,6 +25,26 @@ test.describe('косметическая фильтрация', () => {
     expect(await displayOf(page, '#site-ad')).toBe('block');
   });
 
+  test('правило для site.* — на сайте с любым публичным суффиксом, но не на чужом поддомене', async ({
+    extension,
+    server,
+  }) => {
+    // В списке публичных суффиксов сборки есть platform.localhost (как github.io в настоящем).
+    const mirror = await openTestPage(
+      extension.context,
+      server,
+      'www.entitysite.platform.localhost',
+    );
+    await expect.poll(() => displayOf(mirror, '#entity-ad')).toBe('none');
+    const plain = await openTestPage(extension.context, server, 'entitysite.localhost');
+    await expect.poll(() => displayOf(plain, '#entity-ad')).toBe('none');
+
+    // company.localhost — обычный сайт, entitysite у него — поддомен: правило не для него.
+    const foreign = await openTestPage(extension.context, server, 'entitysite.company.localhost');
+    await expect.poll(() => displayOf(foreign, '#generic-ad')).toBe('none');
+    expect(await displayOf(foreign, '#entity-ad')).toBe('block');
+  });
+
   test('страница не может удалить вставленные стили', async ({ extension, server }) => {
     const page = await openTestPage(extension.context, server);
     await expect.poll(() => displayOf(page, '#generic-ad')).toBe('none');

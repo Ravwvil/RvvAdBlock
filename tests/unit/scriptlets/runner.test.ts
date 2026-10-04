@@ -1,13 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   documentHosts,
-  entityKeys,
+  exactEntityKeys,
   hostnameChain,
   lookupKeys,
   runScriptlets,
   selectCalls,
+  takeSuffixLabels,
+  wideEntityKeys,
   type ScriptletTable,
 } from '../../../src/scriptlets/runner.ts';
+import { SUFFIX_LABELS_KEY } from '../../../src/shared/scriptlet-keys.ts';
 
 const table = (patch: Partial<ScriptletTable>): ScriptletTable => ({
   args: [],
@@ -29,19 +32,51 @@ describe('ключи поиска', () => {
     expect(hostnameChain('localhost')).toEqual(['localhost']);
   });
 
-  it('entity без списка публичных суффиксов — как в uBO Lite', () => {
-    expect(entityKeys(hostnameChain('www.site.co.uk'))).toEqual(
+  it('entity хоста — при известной длине публичного суффикса', () => {
+    expect(exactEntityKeys('www.site.co.uk', 2)).toEqual(['www.site.*', 'site.*']);
+    expect(exactEntityKeys('www.site.co.uk', 1)).toEqual(['www.site.co.*', 'site.co.*', 'co.*']);
+    expect(exactEntityKeys('site.com', 1)).toEqual(['site.*']);
+    // Хост — сам суффикс, или суффикс длиннее хоста (IP-адрес): entity нет.
+    expect(exactEntityKeys('co.uk', 2)).toEqual([]);
+    expect(exactEntityKeys('192.168.0.1', 4)).toEqual([]);
+  });
+
+  it('без длины суффикса entity самого хоста в ключи не попадают', () => {
+    expect(lookupKeys('www.site.com')).toEqual(['www.site.com', 'site.com', 'com']);
+    expect(lookupKeys('www.site.com', [], 1)).toEqual([
+      'www.site.com',
+      'site.com',
+      'com',
+      'www.site.*',
+      'site.*',
+    ]);
+  });
+
+  it('entity страниц-предков — широкие: длины их суффиксов бандл не знает', () => {
+    expect(wideEntityKeys(hostnameChain('www.site.co.uk'))).toEqual(
       expect.arrayContaining(['site.co.*', 'site.*', 'www.site.*', 'co.*']),
     );
-    expect(entityKeys(['localhost'])).toEqual([]);
+    expect(wideEntityKeys(['localhost'])).toEqual([]);
   });
 
   it('«host>>» ищется только для страниц-предков, не для самого документа', () => {
-    const keys = lookupKeys('player.com', ['site.com']);
+    const keys = lookupKeys('player.com', ['site.com'], 1);
     expect(keys).toContain('player.com');
+    expect(keys).toContain('player.*');
     expect(keys).toContain('site.com>>');
     expect(keys).toContain('site.*>>');
     expect(keys).not.toContain('player.com>>');
+  });
+
+  it('takeSuffixLabels читает число помощника и удаляет свойство', () => {
+    const holder: Record<string, unknown> = { [SUFFIX_LABELS_KEY]: 2, other: 1 };
+    expect(takeSuffixLabels(holder)).toBe(2);
+    expect(holder).toEqual({ other: 1 });
+    expect(takeSuffixLabels(holder)).toBeUndefined();
+    // Не число помощника — как будто его не было.
+    for (const junk of [0, -1, 1.5, '2', null, {}]) {
+      expect(takeSuffixLabels({ [SUFFIX_LABELS_KEY]: junk })).toBeUndefined();
+    }
   });
 
   it('хост документа и предков — из origin (в том числе для about:blank)', () => {
@@ -66,11 +101,19 @@ describe('selectCalls', () => {
     ],
   });
 
-  it('хост с поддоменами, исключение ~host, entity', () => {
+  it('хост с поддоменами, исключение ~host', () => {
     expect(selectCalls(base, 'www.example.com')).toEqual([0, 1]);
     expect(selectCalls(base, 'a.sub.example.com')).toEqual([0]);
-    expect(selectCalls(base, 'site.net')).toEqual([2]);
     expect(selectCalls(base, 'other.org')).toEqual([]);
+  });
+
+  it('entity — только при известной длине суффикса и только для самого сайта', () => {
+    expect(selectCalls(base, 'site.net', [], 1)).toEqual([2]);
+    expect(selectCalls(base, 'www.site.co.uk', [], 2)).toEqual([2]);
+    // Имя «site» здесь — поддомен другого сайта.
+    expect(selectCalls(base, 'site.company.com', [], 1)).toEqual([]);
+    // Помощника перед бандлом не было — entity не применяются.
+    expect(selectCalls(base, 'site.net')).toEqual([]);
   });
 
   it('«host>>» — во фреймах страниц этого хоста', () => {
@@ -109,5 +152,26 @@ describe('runScriptlets', () => {
       }),
     );
     expect(calls).toEqual([['adsEnabled', 'false']]);
+  });
+
+  it('длину суффикса берёт у скрипта-помощника и не оставляет её в глобальном объекте', () => {
+    vi.stubGlobal('document', { location: { origin: 'https://www.kino.co.uk' } });
+    const calls: string[] = [];
+    const entityTable = table({
+      args: ['x'],
+      calls: [[0, 0]],
+      hosts: [['kino.*', [0]]],
+    });
+    const holder = globalThis as Record<string, unknown>;
+    // Помощник psl-2.js: суффикс «co.uk» — две метки, сайт — kino.co.uk.
+    holder[SUFFIX_LABELS_KEY] = 2;
+    runScriptlets([(arg) => calls.push(arg)], entityTable);
+    expect(calls).toEqual(['x']);
+    expect(SUFFIX_LABELS_KEY in holder).toBe(false);
+    // Без помощника — и с неверной длиной суффикса — entity «kino.*» не подходит.
+    runScriptlets([(arg) => calls.push(arg)], entityTable);
+    holder[SUFFIX_LABELS_KEY] = 1;
+    runScriptlets([(arg) => calls.push(arg)], entityTable);
+    expect(calls).toEqual(['x']);
   });
 });

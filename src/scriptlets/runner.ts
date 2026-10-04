@@ -3,10 +3,19 @@
 // Здесь только выбор вызовов для текущего документа — по его хосту и родительским доменам,
 // entity («site.*»), страницам-предкам («host>>») и исключениям #@#+js. Работает в мире
 // страницы (MAIN) или в изолированном мире расширения — как требует скриптлет.
+//
+// Entity — это сайт на любом публичном суффиксе, а списка суффиксов у бандла нет: длину суффикса
+// хоста ему сообщает скрипт-помощник, который service worker ставит перед бандлом (см.
+// SUFFIX_LABELS_KEY в src/shared/scriptlet-keys.ts).
 
-import { lookupKeys } from '../shared/scriptlet-keys.ts';
+import { lookupKeys, SUFFIX_LABELS_KEY } from '../shared/scriptlet-keys.ts';
 
-export { entityKeys, hostnameChain, lookupKeys } from '../shared/scriptlet-keys.ts';
+export {
+  exactEntityKeys,
+  hostnameChain,
+  lookupKeys,
+  wideEntityKeys,
+} from '../shared/scriptlet-keys.ts';
 
 export type ScriptletFunction = (...args: string[]) => unknown;
 
@@ -54,14 +63,18 @@ export function documentHosts(
   return { own, ancestors };
 }
 
-/** Номера вызовов для документа с хостом own внутри страниц ancestors. */
+/**
+ * Номера вызовов для документа с хостом own внутри страниц ancestors. suffixLabels — длина
+ * публичного суффикса own; без неё правила entity самого хоста не применяются.
+ */
 export function selectCalls(
   table: ScriptletTable,
   own: string,
   ancestors: readonly string[] = [],
+  suffixLabels?: number,
 ): number[] {
   if (own === '') return [];
-  const keys = lookupKeys(own, ancestors);
+  const keys = lookupKeys(own, ancestors, suffixLabels);
   if (keys.some((key) => table.off.includes(key))) return [];
 
   const hosts = new Map(table.hosts);
@@ -77,18 +90,33 @@ export function selectCalls(
   return selected.sort((a, b) => a - b);
 }
 
+/**
+ * Забирает длину публичного суффикса, оставленную скриптом-помощником, и удаляет её: в мире
+ * страницы свойство не должно оставаться. undefined — помощника перед бандлом не было.
+ */
+export function takeSuffixLabels(holder: Record<string, unknown>): number | undefined {
+  const value = holder[SUFFIX_LABELS_KEY];
+  try {
+    delete holder[SUFFIX_LABELS_KEY];
+  } catch {
+    // Свойство могла переопределить страница — тогда оно не наше, и удалять его не нам.
+  }
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined;
+}
+
 /** Точка входа бандла. Ошибка одного скриптлета не мешает остальным. */
 export function runScriptlets(
   functions: readonly ScriptletFunction[],
   table: ScriptletTable,
 ): void {
+  const suffixLabels = takeSuffixLabels(globalThis);
   let hosts: { own: string; ancestors: string[] };
   try {
     hosts = documentHosts(document.location);
   } catch {
     return;
   }
-  for (const ref of selectCalls(table, hosts.own, hosts.ancestors)) {
+  for (const ref of selectCalls(table, hosts.own, hosts.ancestors, suffixLabels)) {
     const call = table.calls[ref];
     const fn = call ? functions[call[0] ?? -1] : undefined;
     if (!call || !fn) continue;

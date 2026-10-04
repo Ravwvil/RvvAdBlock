@@ -51,8 +51,10 @@ frameparent.localhost>>##+js(set, frameFlag, true)
 ||shop.platform.localhost^$popup,third-party
 ! Окно из фрейма чужого сайта: $domain= сверяется с фреймом, в котором нажал пользователь.
 *$popup,third-party,domain=popframe.*
-! Сетевое правило для entity: действует на сайте с любым доменом верхнего уровня.
+! Правила для entity: действуют на сайте с любым публичным суффиксом (в фикстурном списке
+! суффиксов есть platform.localhost), но не на чужом поддомене с тем же именем.
 ||entityad.localhost^$script,domain=entitysite.*
+entitysite.*##.entity-ad
 ! Процедурная косметика и стили.
 procedural.localhost##.card:has-text(Реклама)
 procedural.localhost##.label:has-text(Спонсор):upward(2)

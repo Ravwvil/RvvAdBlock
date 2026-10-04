@@ -101,7 +101,8 @@ describe('handleDynamicScriptlets', () => {
     await handleDynamicScriptlets(sender('https://www.fmovies.to/film'), now);
     expect(mock.chrome.scripting.executeScript).toHaveBeenCalledWith({
       target: { tabId: 7, documentIds: ['doc-1'] },
-      files: ['scriptlets/ublock/main-dyn-set-constant.js'],
+      // Перед бандлом — скрипт-помощник: у «www.fmovies.to» публичный суффикс из одной метки.
+      files: ['scriptlets/psl-1.js', 'scriptlets/ublock/main-dyn-set-constant.js'],
       world: 'MAIN',
       injectImmediately: true,
     });
@@ -109,14 +110,33 @@ describe('handleDynamicScriptlets', () => {
       ['rvv-sl-ublock-main-dyn-set-constant', 'www.fmovies.to'],
     ]);
     expect(
-      mock.state.contentScripts.find((s) => s.id === 'rvv-sl-ublock-main-dyn-set-constant')
-        ?.matches,
-    ).toEqual(['*://*.www.fmovies.to/*']);
+      mock.state.contentScripts.find((s) => s.id === 'rvv-sl-ublock-main-dyn-set-constant-s1'),
+    ).toMatchObject({
+      js: ['scriptlets/psl-1.js', 'scriptlets/ublock/main-dyn-set-constant.js'],
+      matches: ['*://*.www.fmovies.to/*'],
+    });
 
     // Второй визит: бандл уже зарегистрирован на хосте и сработал сам.
     mock.chrome.scripting.executeScript.mockClear();
     await handleDynamicScriptlets(sender('https://www.fmovies.to/other'), now);
     expect(mock.chrome.scripting.executeScript).not.toHaveBeenCalled();
+  });
+
+  it('суффикс из двух меток — свой помощник; чужой поддомен с именем entity не трогается', async () => {
+    const { handleDynamicScriptlets } = await import('../../../src/background/scriptlets.ts');
+    await handleDynamicScriptlets(sender('https://fmovies.company.com/'), now);
+    expect(mock.chrome.scripting.executeScript).not.toHaveBeenCalled();
+    expect(mock.state.storage.scriptletHosts).toBeUndefined();
+
+    await handleDynamicScriptlets(sender('https://fmovies.pp.ua/film'), now);
+    expect(mock.chrome.scripting.executeScript).toHaveBeenCalledWith(
+      expect.objectContaining({
+        files: ['scriptlets/psl-2.js', 'scriptlets/ublock/main-dyn-set-constant.js'],
+      }),
+    );
+    expect(mock.state.contentScripts.map((s) => s.id)).toContain(
+      'rvv-sl-ublock-main-dyn-set-constant-s2',
+    );
   });
 
   it('в окне инкогнито бандл внедряется, но хост не запоминается', async () => {

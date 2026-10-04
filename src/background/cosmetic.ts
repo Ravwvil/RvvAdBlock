@@ -18,6 +18,8 @@ import {
 import type { FilterListId } from '../shared/filter-lists.ts';
 import { markerCss, PROCEDURAL_TOKEN_RE, type ProceduralFilter } from '../shared/procedural.ts';
 import { enabledLists } from '../shared/settings.ts';
+import type { SuffixList } from '../shared/psl.ts';
+import { loadSuffixList } from './psl.ts';
 import { documentHosts } from './sender.ts';
 import { loadSettings } from './settings-store.ts';
 
@@ -79,6 +81,7 @@ export function resetCosmeticCache(): void {
 
 interface CosmeticScope {
   readonly prepared: PreparedMeta;
+  readonly suffixes: SuffixList;
   readonly frameHost: string;
   readonly lists: readonly FilterListId[];
   /** false — на хосте $generichide: общие селекторы не применяются. */
@@ -88,14 +91,15 @@ interface CosmeticScope {
 /** null — косметика на этой странице не применяется ($elemhide, $document). */
 function scopeFor(
   prepared: PreparedMeta,
+  suffixes: SuffixList,
   frameHost: string,
   topHost: string | null,
   lists: readonly FilterListId[],
 ): CosmeticScope | null {
   const hosts = topHost && topHost !== frameHost ? [frameHost, topHost] : [frameHost];
-  if (hosts.some((host) => chainIntersects(host, prepared.elemhide))) return null;
-  const allowGeneric = !hosts.some((host) => chainIntersects(host, prepared.generichide));
-  return { prepared, frameHost, lists, allowGeneric };
+  if (hosts.some((host) => chainIntersects(host, prepared.elemhide, suffixes))) return null;
+  const allowGeneric = !hosts.some((host) => chainIntersects(host, prepared.generichide, suffixes));
+  return { prepared, suffixes, frameHost, lists, allowGeneric };
 }
 
 /** Файлы с общими селекторами — известны сразу, без загрузки шардов. */
@@ -109,7 +113,7 @@ async function specificData(
   scope: CosmeticScope,
 ): Promise<{ css: string; procedural: ProceduralFilter[] }> {
   const { meta } = scope.prepared;
-  const keys = lookupKeys(scope.frameHost);
+  const keys = lookupKeys(scope.frameHost, scope.suffixes);
   const selectors = new Set<string>();
   const styles = new Map<string, string>();
   const procedural = new Map<string, ProceduralFilter>();
@@ -158,7 +162,8 @@ export async function planCosmetics(
   topHost: string | null,
   lists: readonly FilterListId[],
 ): Promise<CosmeticPlan | null> {
-  const scope = scopeFor(await loadMeta(), frameHost, topHost, lists);
+  const [prepared, suffixes] = await Promise.all([loadMeta(), loadSuffixList()]);
+  const scope = scopeFor(prepared, suffixes, frameHost, topHost, lists);
   if (!scope) return null;
   return { files: genericFiles(scope), ...(await specificData(scope)) };
 }
@@ -179,8 +184,13 @@ export async function handleCosmeticRequest(
   const documentId = sender.documentId;
   if (tabId === undefined || tabId < 0 || !documentId) return NOTHING;
 
-  // Параллельно: настройки и метаданные косметики (после «холодного» старта SW это экономит время).
-  const [settings, prepared] = await Promise.all([loadSettings(), loadMeta()]);
+  // Параллельно: настройки, метаданные косметики и список публичных суффиксов (после «холодного»
+  // старта SW это экономит время).
+  const [settings, prepared, suffixes] = await Promise.all([
+    loadSettings(),
+    loadMeta(),
+    loadSuffixList(),
+  ]);
 
   // Защита включается и выключается для всей вкладки, включая фреймы, — как и правило
   // allowAllRequests: решает сайт вкладки (список включённых сайтов или белый список).
@@ -188,7 +198,7 @@ export async function handleCosmeticRequest(
   if (!isSiteProtected(settings, topHost)) return NOTHING;
   if (!frameHost) return NOTHING;
 
-  const scope = scopeFor(prepared, frameHost, topHost, enabledLists(settings));
+  const scope = scopeFor(prepared, suffixes, frameHost, topHost, enabledLists(settings));
   if (!scope) return NOTHING;
 
   const target = { tabId, documentIds: [documentId] };

@@ -15,11 +15,14 @@ import { dirname, join } from 'node:path';
 import type { ScriptletFilter } from '../../src/converter/scriptlet.ts';
 import type { ScriptletTable } from '../../src/scriptlets/runner.ts';
 import type { FilterListId } from '../../src/shared/filter-lists.ts';
+import { SUFFIX_LABELS_KEY } from '../../src/shared/scriptlet-keys.ts';
 import {
   ALL_HOSTS,
+  MAX_SUFFIX_LABELS,
   SCRIPTLET_SCRIPT_PREFIX,
   SCRIPTLETS_DIR,
   SCRIPTLETS_META_PATH,
+  suffixHelperFile,
   type ScriptletBundle,
   type ScriptletDynamicBundle,
   type ScriptletsMeta,
@@ -259,6 +262,25 @@ async function bundleSource(
 }
 
 /**
+ * Скрипты-помощники scriptlets/psl-N.js: сообщают бандлу правил entity, сколько меток хоста
+ * занимает публичный суффикс (см. SUFFIX_LABELS_KEY в src/shared/scriptlet-keys.ts). Service
+ * worker ставит нужный помощник прямо перед бандлом; бандл читает число и удаляет свойство.
+ */
+function writeSuffixHelpers(outDir: string): void {
+  for (let labels = 1; labels <= MAX_SUFFIX_LABELS; labels++) {
+    const file = suffixHelperFile(labels);
+    if (file === null) continue;
+    writeFileSync(
+      join(outDir, file),
+      `// Длина публичного суффикса хоста для бандла скриптлетов: ${labels}. Сгенерировано ` +
+        'scripts/lib/scriptlet-bundles.ts.\n' +
+        `Object.defineProperty(globalThis, ${JSON.stringify(SUFFIX_LABELS_KEY)}, ` +
+        `{ value: ${labels}, configurable: true, writable: true });\n`,
+    );
+  }
+}
+
+/**
  * Собирает бандлы всех списков в outDir/scriptlets/ и meta.json. Исключения (#@#+js) действуют
  * между списками, как в uBO.
  */
@@ -345,5 +367,6 @@ export async function writeScriptletBundles(
   };
   mkdirSync(join(outDir, SCRIPTLETS_DIR), { recursive: true });
   writeFileSync(join(outDir, SCRIPTLETS_META_PATH), JSON.stringify(meta));
+  writeSuffixHelpers(outDir);
   return { meta, stats };
 }

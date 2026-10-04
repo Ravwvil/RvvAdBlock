@@ -20,7 +20,12 @@ import {
 import { FILTER_LISTS } from '../../src/shared/filter-lists.ts';
 import type { FiltersMeta } from '../../src/shared/filters-meta.ts';
 import { NO_ROOM_KEY } from '../../src/shared/rulesets-status.ts';
-import { SCRIPTLET_SCRIPT_PREFIX, type ScriptletsMeta } from '../../src/shared/scriptlets.ts';
+import {
+  MAX_SUFFIX_LABELS,
+  SCRIPTLET_SCRIPT_PREFIX,
+  suffixHelperFile,
+  type ScriptletsMeta,
+} from '../../src/shared/scriptlets.ts';
 import { YOUTUBE_SCRIPT_ID } from '../../src/shared/youtube.ts';
 import {
   DIST_PROD,
@@ -250,6 +255,21 @@ test.describe('продакшен-сборка', () => {
       }
     }, rules);
     expect(error).toBeNull();
+  });
+
+  test('скрипты-помощники скриптлетов: по файлу на длину публичного суффикса', () => {
+    const file = readJson<SuffixListFile>(join(DIST_PROD, PSL_PATH));
+    // Самый длинный суффикс в списке должен быть покрыт помощником.
+    const longest = Math.max(
+      ...file.rules.map((rule) => rule.split('.').length),
+      ...file.wildcards.map((rule) => rule.split('.').length + 1),
+    );
+    expect(longest).toBeLessThanOrEqual(MAX_SUFFIX_LABELS);
+    for (let labels = 1; labels <= MAX_SUFFIX_LABELS; labels++) {
+      const code = readFileSync(join(DIST_PROD, suffixHelperFile(labels) ?? ''), 'utf8');
+      expect(code).toContain(`value: ${labels},`);
+      expect(code).not.toMatch(/eval\(|new Function/);
+    }
   });
 
   test('список публичных суффиксов: в пакете, разбирает настоящие суффиксы', () => {

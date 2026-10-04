@@ -8,6 +8,7 @@ import {
   scriptletRegistrations,
   type ScriptletsMeta,
 } from '../../../src/shared/scriptlets.ts';
+import { TEST_PSL } from '../helpers/psl.ts';
 
 const meta: ScriptletsMeta = {
   bundles: [],
@@ -39,20 +40,34 @@ const ids = (list: { id: string }[]) => list.map((b) => b.id);
 
 describe('dynamicBundlesFor', () => {
   it('entity — по хосту документа, «host>>» — по хосту вкладки для фрейма', () => {
-    expect(ids(dynamicBundlesFor(meta, settings(), 'www.fmovies.to', 'www.fmovies.to'))).toEqual([
-      'rvv-sl-ublock-main-dyn-set-constant',
-    ]);
-    expect(ids(dynamicBundlesFor(meta, settings(), 'player.io', 'anime.site'))).toEqual([
+    expect(
+      ids(dynamicBundlesFor(meta, settings(), 'www.fmovies.to', 'www.fmovies.to', TEST_PSL)),
+    ).toEqual(['rvv-sl-ublock-main-dyn-set-constant']);
+    expect(ids(dynamicBundlesFor(meta, settings(), 'player.io', 'anime.site', TEST_PSL))).toEqual([
       'rvv-sl-ublock-main-dyn-set-constant',
     ]);
     // Сама страница anime.site под «anime.site>>» не подпадает.
-    expect(dynamicBundlesFor(meta, settings(), 'anime.site', 'anime.site')).toEqual([]);
-    expect(dynamicBundlesFor(meta, settings(), 'other.org', null)).toEqual([]);
+    expect(dynamicBundlesFor(meta, settings(), 'anime.site', 'anime.site', TEST_PSL)).toEqual([]);
+    expect(dynamicBundlesFor(meta, settings(), 'other.org', null, TEST_PSL)).toEqual([]);
+  });
+
+  it('entity — сайт на любом публичном суффиксе, но не чужой поддомен с тем же именем', () => {
+    const match = (own: string) => ids(dynamicBundlesFor(meta, settings(), own, own, TEST_PSL));
+    expect(match('fmovies.co.uk')).toEqual(['rvv-sl-ublock-main-dyn-set-constant']);
+    expect(match('www.fmovies.pp.ua')).toEqual(['rvv-sl-ublock-main-dyn-set-constant']);
+    expect(match('fmovies.company.com')).toEqual([]);
+    expect(match('kino.company.com')).toEqual([]);
   });
 
   it('белый список, исключённые хосты, выключенный список и скриптлеты', () => {
     expect(
-      dynamicBundlesFor(meta, settings({ allowlist: ['fmovies.to'] }), 'fmovies.to', null),
+      dynamicBundlesFor(
+        meta,
+        settings({ allowlist: ['fmovies.to'] }),
+        'fmovies.to',
+        null,
+        TEST_PSL,
+      ),
     ).toEqual([]);
     expect(
       dynamicBundlesFor(
@@ -60,14 +75,17 @@ describe('dynamicBundlesFor', () => {
         settings(),
         'a.fmovies.to',
         null,
+        TEST_PSL,
       ),
     ).toEqual([]);
     const noUblock = settings({ rulesets: { ...defaultSettings().rulesets, ublock: false } });
-    expect(dynamicBundlesFor(meta, noUblock, 'fmovies.to', null)).toEqual([]);
-    expect(dynamicBundlesFor(meta, settings({ scriptlets: false }), 'fmovies.to', null)).toEqual(
-      [],
-    );
-    expect(dynamicBundlesFor(meta, settings({ enabled: false }), 'fmovies.to', null)).toEqual([]);
+    expect(dynamicBundlesFor(meta, noUblock, 'fmovies.to', null, TEST_PSL)).toEqual([]);
+    expect(
+      dynamicBundlesFor(meta, settings({ scriptlets: false }), 'fmovies.to', null, TEST_PSL),
+    ).toEqual([]);
+    expect(
+      dynamicBundlesFor(meta, settings({ enabled: false }), 'fmovies.to', null, TEST_PSL),
+    ).toEqual([]);
   });
 });
 
@@ -92,22 +110,60 @@ describe('запомненные хосты', () => {
     ]);
   });
 
-  it('бандл entity регистрируется только на запомненных хостах', () => {
-    expect(scriptletRegistrations(meta, settings())).toEqual([]);
-    const regs = scriptletRegistrations(meta, settings({ allowlist: ['m.fmovies.to'] }), [
-      ['rvv-sl-ublock-main-dyn-set-constant', 'fmovies.to'],
-      ['rvv-sl-ublock-main-dyn-set-constant', 'fmovies.cc'],
-      ['unknown-bundle', 'x.com'],
-    ]);
+  it('бандл entity регистрируется только на запомненных хостах, вместе со скриптом-помощником', () => {
+    expect(scriptletRegistrations(meta, settings(), [], TEST_PSL)).toEqual([]);
+    const regs = scriptletRegistrations(
+      meta,
+      settings({ allowlist: ['m.fmovies.to'] }),
+      [
+        ['rvv-sl-ublock-main-dyn-set-constant', 'fmovies.to'],
+        ['rvv-sl-ublock-main-dyn-set-constant', 'fmovies.cc'],
+        ['unknown-bundle', 'x.com'],
+      ],
+      TEST_PSL,
+    );
     expect(regs).toEqual([
       expect.objectContaining({
-        id: 'rvv-sl-ublock-main-dyn-set-constant',
-        js: ['scriptlets/ublock/main-dyn-set-constant.js'],
+        // «-s1» — хосты с публичным суффиксом из одной метки; помощник сообщает это бандлу.
+        id: 'rvv-sl-ublock-main-dyn-set-constant-s1',
+        js: ['scriptlets/psl-1.js', 'scriptlets/ublock/main-dyn-set-constant.js'],
         matches: ['*://*.fmovies.cc/*', '*://*.fmovies.to/*'],
         excludeMatches: ['*://*.m.fmovies.to/*'],
         world: 'MAIN',
         runAt: 'document_start',
       }),
+    ]);
+  });
+
+  it('хосты с суффиксами разной длины — отдельные регистрации со своими помощниками', () => {
+    const regs = scriptletRegistrations(
+      meta,
+      settings(),
+      [
+        ['rvv-sl-ublock-main-dyn-set-constant', 'fmovies.to'],
+        ['rvv-sl-ublock-main-dyn-set-constant', 'www.fmovies.co.uk'],
+        ['rvv-sl-ublock-main-dyn-set-constant', 'fmovies.pp.ua'],
+        ['rvv-sl-ublock-main-dyn-set-constant', '192.168.0.1'],
+      ],
+      TEST_PSL,
+    );
+    expect(regs.map((r) => [r.id, r.js, r.matches])).toEqual([
+      [
+        'rvv-sl-ublock-main-dyn-set-constant-s1',
+        ['scriptlets/psl-1.js', 'scriptlets/ublock/main-dyn-set-constant.js'],
+        ['*://*.fmovies.to/*'],
+      ],
+      [
+        'rvv-sl-ublock-main-dyn-set-constant-s2',
+        ['scriptlets/psl-2.js', 'scriptlets/ublock/main-dyn-set-constant.js'],
+        ['*://*.fmovies.pp.ua/*', '*://*.www.fmovies.co.uk/*'],
+      ],
+      // У IP-адреса entity нет: «суффикс» — весь адрес, бандл ничего по entity не применит.
+      [
+        'rvv-sl-ublock-main-dyn-set-constant-s4',
+        ['scriptlets/psl-4.js', 'scriptlets/ublock/main-dyn-set-constant.js'],
+        ['*://192.168.0.1/*'],
+      ],
     ]);
   });
 });

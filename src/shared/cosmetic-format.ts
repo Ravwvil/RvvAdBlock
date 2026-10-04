@@ -3,9 +3,8 @@
 // cosmetic/meta.json              — CosmeticMeta: исключения по доменам и сведения о списках
 // cosmetic/<list>.generic.css     — общие селекторы списка без исключений (файл для insertCSS)
 // cosmetic/<list>/sNN.json        — Shard: доменные селекторы и исключения, разбитые по хешу домена
-import { hostnameChain } from './domain.ts';
-import { entityKeys } from './scriptlet-keys.ts';
 import type { FilterListId } from './filter-lists.ts';
+import { hostKeys, type SuffixList } from './psl.ts';
 import type { ProceduralFilter } from './procedural.ts';
 
 export const COSMETIC_DIR = 'cosmetic';
@@ -64,18 +63,21 @@ export function genericCssPath(listId: FilterListId): string {
 }
 
 /**
- * Ключи поиска для хоста: сам хост, все родительские домены и entity-ключи — те же, что у
- * скриптлетов. «www.google.co.uk» → www.google.co.uk, google.co.uk, co.uk, uk, www.google.co.*,
- * www.google.*, www.*, google.co.*, google.*, co.*
+ * Ключи поиска для хоста: сам хост, все родительские домены и entity («site.*» — сайт на любом
+ * публичном суффиксе, по списку суффиксов). «www.google.co.uk» → www.google.co.uk, google.co.uk,
+ * co.uk, uk, www.google.*, google.*
  */
-export function lookupKeys(host: string): string[] {
-  const chain = hostnameChain(host);
-  return [...new Set([...chain, ...entityKeys(chain)])];
+export function lookupKeys(host: string, suffixes: SuffixList): string[] {
+  return hostKeys(host, suffixes);
 }
 
-/** true, если хост или один из его родительских доменов входит в набор. */
-export function chainIntersects(host: string, domains: ReadonlySet<string>): boolean {
-  return lookupKeys(host).some((key) => domains.has(key));
+/** true, если хост, один из его родительских доменов или его entity входит в набор. */
+export function chainIntersects(
+  host: string,
+  domains: ReadonlySet<string>,
+  suffixes: SuffixList,
+): boolean {
+  return lookupKeys(host, suffixes).some((key) => domains.has(key));
 }
 
 /** CSS для списка селекторов: по правилу на селектор, чтобы один неудачный не отменял остальные. */
