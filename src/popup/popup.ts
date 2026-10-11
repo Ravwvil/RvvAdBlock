@@ -1,5 +1,5 @@
 // Popup: текущий сайт, статус защиты, переключатели, число заблокированного на странице,
-// возраст списков фильтров.
+// подсказка о встроенном плеере YouTube, возраст списков фильтров.
 import { findAllowlistEntry, isSiteProtected } from '../shared/allowlist.ts';
 import { httpHostOf } from '../shared/domain.ts';
 import { listsAge } from '../shared/filters-age.ts';
@@ -7,6 +7,7 @@ import type { FiltersMeta } from '../shared/filters-meta.ts';
 import type { UiRequest } from '../shared/messages.ts';
 import { toUnicodeHostname } from '../shared/punycode.ts';
 import { canonicalAllowlistHost, enabledLists, type Settings } from '../shared/settings.ts';
+import { uncoveredYoutubeDomains } from '../shared/youtube.ts';
 import { blockedOnPage } from '../ui/blocked-count.ts';
 import { byId, isSwitchOn, setSwitch } from '../ui/dom.ts';
 import { applyI18n, relativeDays, t } from '../ui/i18n.ts';
@@ -25,6 +26,9 @@ const countEl = byId('blocked-count');
 const siteToggle = byId<HTMLButtonElement>('site-toggle');
 const globalToggle = byId<HTMLButtonElement>('global-toggle');
 const allowedByEl = byId('allowed-by');
+const youtubeHint = byId('youtube-hint');
+const youtubeHintText = byId('youtube-hint-text');
+const youtubeHintEnable = byId<HTMLButtonElement>('youtube-hint-enable');
 const listsAgeEl = byId('lists-age');
 const reloadBanner = byId('reload-banner');
 const errorEl = byId('error');
@@ -32,6 +36,8 @@ const errorEl = byId('error');
 let settings: Settings;
 let filtersMeta: FiltersMeta | null = null;
 let tab: TabInfo | null = null;
+/** Хосты всех фреймов страницы вкладки (пусто — узнать не удалось). */
+let frameHosts: readonly string[] = [];
 let changed = false;
 
 /** Вкладка, для которой открыт popup. `?tabId=` — для автотестов, где popup открыт как страница. */
@@ -79,6 +85,26 @@ function render(): void {
 
   setSwitch(globalToggle, settings.enabled);
   reloadBanner.hidden = !changed || host === null;
+  renderYoutubeHint();
+}
+
+/**
+ * Домены YouTube, чьи плееры встроены в страницу, а скрипт для них не работает. Подсказка нужна
+ * только на сайте с защитой: на остальных расширение не делает ничего, и это видно по статусу.
+ */
+function youtubeDomainsToEnable(): string[] {
+  const host = tab?.host ?? null;
+  if (host === null || !isSiteProtected(settings, host)) return [];
+  return uncoveredYoutubeDomains(settings, frameHosts);
+}
+
+function renderYoutubeHint(): void {
+  const domains = youtubeDomainsToEnable();
+  youtubeHint.hidden = domains.length === 0;
+  if (domains.length === 0) return;
+  const names = domains.join(', ');
+  youtubeHintText.textContent = t('popupYoutubeHint', names);
+  youtubeHintEnable.textContent = t('popupYoutubeEnable', names);
 }
 
 /** Строка о возрасте включённых списков; устаревшие выделяются цветом. */
@@ -109,6 +135,30 @@ async function apply(request: UiRequest): Promise<void> {
   }
 }
 
+/** Хосты фреймов страницы: по ним видно, есть ли на ней встроенный плеер YouTube. */
+async function loadFrameHosts(): Promise<void> {
+  if (!tab?.host) return;
+  try {
+    const frames = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, allFrames: true },
+      func: () => location.hostname,
+    });
+    frameHosts = frames.flatMap((frame) =>
+      typeof frame.result === 'string' ? [frame.result] : [],
+    );
+  } catch {
+    // Служебная страница или вкладка уже закрыта — подсказки не будет.
+  }
+  renderYoutubeHint();
+}
+
+/** Сочетание клавиш переключателя сайта — во всплывающей подсказке к нему (если назначено). */
+async function showShortcut(): Promise<void> {
+  const commands = await chrome.commands.getAll();
+  const shortcut = commands.find((command) => command.name === 'toggle-site')?.shortcut;
+  if (shortcut) siteToggle.title = t('popupShortcut', shortcut);
+}
+
 async function showBlockedCount(meta: FiltersMeta): Promise<void> {
   const count = tab?.host ? await blockedOnPage(tab.id, meta) : null;
   countEl.textContent = count === null ? '—' : count.toLocaleString(t('langCode'));
@@ -130,6 +180,13 @@ globalToggle.addEventListener('click', () => {
   void apply({ type: 'setEnabled', enabled: !isSwitchOn(globalToggle) });
 });
 
+youtubeHintEnable.addEventListener('click', () => {
+  void (async () => {
+    // Записи добавляются по одной: каждая — отдельный запрос к service worker.
+    for (const host of youtubeDomainsToEnable()) await apply({ type: 'enableSite', host });
+  })();
+});
+
 byId('reload').addEventListener('click', () => {
   if (tab) void chrome.tabs.reload(tab.id).then(() => window.close());
 });
@@ -142,6 +199,8 @@ async function init(): Promise<void> {
   applyI18n();
   [tab, settings] = await Promise.all([currentTab(), call({ type: 'getSettings' })]);
   render();
+  void showShortcut();
+  void loadFrameHosts();
   filtersMeta = await loadFiltersMeta();
   renderListsAge();
   await showBlockedCount(filtersMeta);

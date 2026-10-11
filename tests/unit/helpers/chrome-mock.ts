@@ -178,9 +178,15 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
         return Promise.resolve();
       }),
     },
+    commands: { onCommand: event() },
     // Как в Chrome: обращение к закрытой вкладке — ошибка.
     tabs: {
       onCreated: event(),
+      reload: vi.fn((tabId: number) =>
+        state.tabs.has(tabId)
+          ? Promise.resolve()
+          : Promise.reject(new Error(`No tab with id: ${tabId}.`)),
+      ),
       query: vi.fn((_query: chrome.tabs.QueryInfo) =>
         Promise.resolve([...state.tabs].map(([id, tab]) => ({ id, ...tab }) as chrome.tabs.Tab)),
       ),

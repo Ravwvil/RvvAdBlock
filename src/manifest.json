@@ -23,6 +23,12 @@
     "page": "options/options.html",
     "open_in_tab": true
   },
+  "commands": {
+    "toggle-site": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "__MSG_commandToggleSite__"
+    }
+  },
   "background": {
     "service_worker": "background.js",
     "type": "module"

@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ActionState } from '../../../src/background/action.ts';
 import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
@@ -66,6 +68,23 @@ describe('вид значка', () => {
 });
 
 describe('reconcileAction', () => {
+  it('файлы значков всех трёх видов и размеров есть в src/icons', async () => {
+    const paths = new Set<string>();
+    for (const patch of [{ mode: 'all' }, { mode: 'selected' }, { enabled: false }] as const) {
+      await reconcileAction(settings(patch));
+      const icon = mock.state.icon as { path: Record<string, string> };
+      Object.values(icon.path).forEach((path) => paths.add(path));
+    }
+    expect([...paths].sort()).toEqual(
+      ['icon', 'icon-idle', 'icon-off'].flatMap((name) => [
+        `/icons/${name}-16.png`,
+        `/icons/${name}-32.png`,
+      ]),
+    );
+    const src = join(import.meta.dirname, '..', '..', '..', 'src');
+    for (const path of paths) expect(existsSync(join(src, path)), path).toBe(true);
+  });
+
   it('режим «selected»: по умолчанию — контур, у вкладки включённого сайта — красный', async () => {
     openTab(1, 'https://www.site.com/page');
     openTab(2, 'https://other.com/');

@@ -87,6 +87,21 @@
   font-size: 12px;
 }
 
+.hint {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.hint__text {
+  margin: 0;
+  font-size: 13px;
+}
+
 .lists-age {
   margin: 12px 0 0;
   color: var(--muted);

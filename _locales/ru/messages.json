@@ -10,6 +10,11 @@
   "actionTitleIdle": { "message": "RvvAdBlock — защита выключена на этом сайте" },
   "actionTitleOff": { "message": "RvvAdBlock — расширение выключено" },
 
+  "commandToggleSite": {
+    "message": "Включить или выключить защиту на этом сайте и перезагрузить страницу",
+    "description": "Название сочетания клавиш в chrome://extensions/shortcuts"
+  },
+
   "popupSettings": { "message": "Открыть настройки" },
   "popupUnsupported": { "message": "На этой странице расширение не работает" },
   "popupStatusOn": { "message": "Защита включена на этом сайте" },
@@ -29,6 +34,18 @@
   "popupGlobalToggle": { "message": "Расширение включено" },
   "popupReloadHint": { "message": "Перезагрузите страницу, чтобы изменения вступили в силу." },
   "popupReload": { "message": "Перезагрузить" },
+  "popupShortcut": {
+    "message": "Сочетание клавиш: $KEYS$ (с перезагрузкой страницы)",
+    "placeholders": { "keys": { "content": "$1", "example": "Alt+Shift+S" } }
+  },
+  "popupYoutubeHint": {
+    "message": "На странице есть плеер YouTube. Реклама в нём убирается, только когда защита включена и для $DOMAINS$.",
+    "placeholders": { "domains": { "content": "$1", "example": "youtube.com" } }
+  },
+  "popupYoutubeEnable": {
+    "message": "Включить для $DOMAINS$",
+    "placeholders": { "domains": { "content": "$1", "example": "youtube.com" } }
+  },
   "popupListsAge": {
     "message": "Списки фильтров обновлены $WHEN$",
     "placeholders": { "when": { "content": "$1", "example": "11 дней назад" } }

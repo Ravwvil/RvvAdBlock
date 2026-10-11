@@ -158,6 +158,61 @@ test.describe('режим «только на выбранных сайтах»'
     ).toBeUndefined();
   });
 
+  test('popup: подсказка о встроенном плеере YouTube и сочетание клавиш', async ({
+    fresh,
+    server,
+  }) => {
+    /** Добавляет на страницу фрейм с «плеером YouTube» и ждёт его загрузки. */
+    const embedPlayer = (page: Page): Promise<void> =>
+      page.evaluate(
+        (src) =>
+          new Promise<void>((resolve) => {
+            const frame = document.createElement('iframe');
+            frame.src = src;
+            frame.addEventListener('load', () => resolve());
+            document.body.append(frame);
+          }),
+        `${server.origin('www.youtube.localhost')}/watch?v=test-video`,
+      );
+
+    await fresh.rpc({ type: 'enableSite', host: 'site.localhost' });
+    const site = await fresh.context.newPage();
+    await site.goto(`${server.origin('site.localhost')}/quiet.html`);
+
+    // Без плеера подсказки нет. Счётчик появляется после остальных запросов popup.
+    const before = await openPopup(fresh, site);
+    await expect(before.locator('#blocked-count')).not.toHaveText('…');
+    await expect(before.locator('#youtube-hint')).toBeHidden();
+    // Сочетание клавиш — во всплывающей подсказке переключателя сайта.
+    await expect(before.locator('#site-toggle')).toHaveAttribute('title', /Alt\+Shift\+S/);
+    await before.close();
+
+    // Плеер YouTube на включённом сайте, а сам YouTube не включён — скрипт для него не работает.
+    await embedPlayer(site);
+    const popup = await openPopup(fresh, site);
+    await expect(popup.locator('#youtube-hint')).toBeVisible();
+    await expect(popup.locator('#youtube-hint-text')).toContainText('youtube.localhost');
+    expect(await registeredIds(fresh)).not.toContain('youtube-player-ads');
+
+    await popup.locator('#youtube-hint-enable').click();
+    await expect(popup.locator('#youtube-hint')).toBeHidden();
+    await expect(popup.locator('#reload-banner')).toBeVisible();
+    expect(await registeredIds(fresh)).toContain('youtube-player-ads');
+    const settings = await fresh.rpc({ type: 'getSettings' });
+    expect(settings.ok && settings.settings.sites).toEqual(['site.localhost', 'youtube.localhost']);
+
+    // На сайте без защиты подсказки нет, хотя плеер на странице есть: там расширение не работает
+    // вовсе, и это видно по статусу.
+    await fresh.rpc({ type: 'disableSite', host: 'youtube.localhost' });
+    const other = await fresh.context.newPage();
+    await other.goto(`${server.origin('other.localhost')}/quiet.html`);
+    await embedPlayer(other);
+    const otherPopup = await openPopup(fresh, other);
+    await expect(otherPopup.locator('#blocked-count')).not.toHaveText('…');
+    await expect(otherPopup.locator('#site-status')).toHaveAttribute('data-state', 'off');
+    await expect(otherPopup.locator('#youtube-hint')).toBeHidden();
+  });
+
   test('страница настроек: выбор режима и список сайтов', async ({ fresh, server }) => {
     const options = await fresh.context.newPage();
     await options.goto(`chrome-extension://${fresh.extensionId}/options/options.html`);

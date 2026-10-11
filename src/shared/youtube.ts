@@ -33,6 +33,26 @@ export const YOUTUBE_WWW_HOSTS: readonly string[] = [
   ...TEST_DOMAINS.map((domain) => `www.${domain}`),
 ];
 
+/**
+ * Домены YouTube, плееры которых есть на странице, но скрипт в них не работает: в режиме
+ * «selected» он регистрируется только для включённых сайтов (см. youtubeScript). hosts — хосты
+ * фреймов страницы. Пустой список — подсказывать пользователю нечего.
+ */
+export function uncoveredYoutubeDomains(
+  settings: Settings,
+  hosts: readonly string[],
+  domains: readonly string[] = YOUTUBE_DOMAINS,
+): string[] {
+  if (!settings.enabled || !settings.youtubeAds || settings.mode !== 'selected') return [];
+  const covered = restrictToSites(domains, settings.sites);
+  const uncovered = new Set<string>();
+  for (const host of hosts) {
+    const domain = domains.find((d) => isSameOrSubdomain(host, d));
+    if (domain && !covered.some((c) => isSameOrSubdomain(host, c))) uncovered.add(domain);
+  }
+  return [...uncovered].sort();
+}
+
 /** Шаблоны отсортированы: в таком порядке их возвращает getRegisteredContentScripts. */
 const patterns = (hosts: readonly string[]): string[] => hosts.map((h) => `*://*.${h}/*`).sort();
 

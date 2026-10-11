@@ -8,6 +8,7 @@ import {
   type SurveyRequest,
 } from '../shared/messages.ts';
 import { refreshTabAction } from './action.ts';
+import { handleCommand } from './commands.ts';
 import { handleCosmeticRequest, handleSurveyRequest } from './cosmetic.ts';
 import { handleEntityHost } from './entity-rules.ts';
 import { handleTabCreated } from './popups.ts';
@@ -37,6 +38,13 @@ chrome.runtime.onStartup.addListener(() => syncState('onStartup'));
 chrome.tabs.onCreated.addListener((tab) => {
   handleTabCreated(tab).catch((error: unknown) =>
     console.error('Ошибка проверки всплывающего окна:', error),
+  );
+});
+
+// Сочетание клавиш: включить или выключить защиту на сайте вкладки.
+chrome.commands.onCommand.addListener((command, tab) => {
+  handleCommand(command, tab, queue).catch((error: unknown) =>
+    console.error('Ошибка выполнения сочетания клавиш:', error),
   );
 });
 

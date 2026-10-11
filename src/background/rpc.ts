@@ -1,5 +1,6 @@
 // Обработка запросов от страниц расширения: чтение и изменение настроек.
 // Каждое изменение: новая версия настроек → chrome.storage → reconcile() (DNR и значок).
+// Тем же путём настройки меняет сочетание клавиш (src/background/commands.ts).
 import {
   findAllowlistEntry,
   MAX_ALLOWLIST_ENTRIES,
@@ -113,6 +114,31 @@ function applyRequest(settings: Settings, request: UiRequest): Settings {
   }
 }
 
+/** Применяет запрос к текущим настройкам; вызывается внутри общей очереди. */
+async function change(current: Settings, request: UiRequest): Promise<Settings> {
+  if (request.type === 'getSettings') return current;
+  const next = normalizeSettings(applyRequest(current, request));
+  await saveSettings(next);
+  await reconcile(next);
+  return next;
+}
+
+/**
+ * Изменение настроек изнутри service worker. Запрос выбирается по текущим настройкам уже в
+ * очереди, чтобы два быстрых нажатия не приняли решение по одному и тому же состоянию.
+ * Возвращает новые настройки или null, если choose решил ничего не менять.
+ */
+export function changeSettings(
+  queue: SerialQueue,
+  choose: (current: Settings) => UiRequest | null,
+): Promise<Settings | null> {
+  return queue.run(async () => {
+    const current = await loadSettings();
+    const request = choose(current);
+    return request ? change(current, request) : null;
+  });
+}
+
 export async function handleUiRequest(
   message: unknown,
   sender: chrome.runtime.MessageSender,
@@ -121,14 +147,7 @@ export async function handleUiRequest(
   if (!isExtensionPage(sender)) return { ok: false, error: 'errorForbidden' };
   if (!isUiRequest(message)) return { ok: false, error: 'errorBadRequest' };
   try {
-    const settings = await queue.run(async () => {
-      const current = await loadSettings();
-      if (message.type === 'getSettings') return current;
-      const next = normalizeSettings(applyRequest(current, message));
-      await saveSettings(next);
-      await reconcile(next);
-      return next;
-    });
+    const settings = await queue.run(async () => change(await loadSettings(), message));
     return { ok: true, settings };
   } catch (error) {
     if (error instanceof RpcError) return { ok: false, error: error.code };

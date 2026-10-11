@@ -10,6 +10,11 @@
   "actionTitleIdle": { "message": "RvvAdBlock — protection is off for this site" },
   "actionTitleOff": { "message": "RvvAdBlock — the extension is turned off" },
 
+  "commandToggleSite": {
+    "message": "Turn protection on or off for this site and reload the page",
+    "description": "Keyboard shortcut name in chrome://extensions/shortcuts"
+  },
+
   "popupSettings": { "message": "Open settings" },
   "popupUnsupported": { "message": "The extension doesn't work on this page" },
   "popupStatusOn": { "message": "Protection is on for this site" },
@@ -29,6 +34,18 @@
   "popupGlobalToggle": { "message": "Extension enabled" },
   "popupReloadHint": { "message": "Reload the page for the change to take effect." },
   "popupReload": { "message": "Reload" },
+  "popupShortcut": {
+    "message": "Keyboard shortcut: $KEYS$ (reloads the page)",
+    "placeholders": { "keys": { "content": "$1", "example": "Alt+Shift+S" } }
+  },
+  "popupYoutubeHint": {
+    "message": "This page has a YouTube player. Ads in it are removed only when protection is also on for $DOMAINS$.",
+    "placeholders": { "domains": { "content": "$1", "example": "youtube.com" } }
+  },
+  "popupYoutubeEnable": {
+    "message": "Turn on for $DOMAINS$",
+    "placeholders": { "domains": { "content": "$1", "example": "youtube.com" } }
+  },
   "popupListsAge": {
     "message": "Filter lists updated $WHEN$",
     "placeholders": { "when": { "content": "$1", "example": "11 days ago" } }
