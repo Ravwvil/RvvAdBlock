@@ -11,6 +11,7 @@
   --ok: #1b7f3b;
   --off: #8a8f98;
   --danger: #b3261e;
+  --warn: #8a5a00;
   --focus: #1a73e8;
   --switch-off: #b9bec6;
   --radius: 8px;
@@ -29,6 +30,7 @@
     --ok: #57c47a;
     --off: #7d838c;
     --danger: #f28b82;
+    --warn: #f2c35e;
     --focus: #8ab4f8;
     --switch-off: #4b515a;
   }

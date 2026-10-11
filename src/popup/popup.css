@@ -87,6 +87,16 @@
   font-size: 12px;
 }
 
+.lists-age {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.lists-age[data-state='stale'] {
+  color: var(--warn);
+}
+
 .banner {
   display: flex;
   align-items: center;

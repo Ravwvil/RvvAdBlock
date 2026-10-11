@@ -29,6 +29,14 @@
   "popupGlobalToggle": { "message": "Расширение включено" },
   "popupReloadHint": { "message": "Перезагрузите страницу, чтобы изменения вступили в силу." },
   "popupReload": { "message": "Перезагрузить" },
+  "popupListsAge": {
+    "message": "Списки фильтров обновлены $WHEN$",
+    "placeholders": { "when": { "content": "$1", "example": "11 дней назад" } }
+  },
+  "popupListsStale": {
+    "message": "Списки фильтров устарели: обновлены $WHEN$",
+    "placeholders": { "when": { "content": "$1", "example": "11 дней назад" } }
+  },
 
   "optionsTitle": {
     "message": "Настройки RvvAdBlock",
@@ -135,6 +143,16 @@
   "listsRules": {
     "message": "правил: $COUNT$",
     "placeholders": { "count": { "content": "$1", "example": "4405" } }
+  },
+  "listsAge": {
+    "message": "Списки скачаны $DATE$ ($WHEN$).",
+    "placeholders": {
+      "date": { "content": "$1", "example": "30.09.2026" },
+      "when": { "content": "$2", "example": "11 дней назад" }
+    }
+  },
+  "listsStale": {
+    "message": "Списки давно не обновлялись: новая реклама может не блокироваться. Установите новую версию расширения или пересоберите его со свежими списками (npm run filters:update, затем npm run build)."
   },
   "listsHomepage": { "message": "Сайт списка" },
   "listsSaved": { "message": "Сохранено." },

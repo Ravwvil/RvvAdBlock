@@ -6,17 +6,19 @@ import {
   type AllowlistInputError,
 } from '../shared/allowlist.ts';
 import type { FilterListId } from '../shared/filter-lists.ts';
+import { listsAge } from '../shared/filters-age.ts';
 import type { FilterListMeta, FiltersMeta } from '../shared/filters-meta.ts';
 import { toUnicodeHostname } from '../shared/punycode.ts';
 import { NO_ROOM_KEY, normalizeNoRoom } from '../shared/rulesets-status.ts';
 import {
+  enabledLists,
   normalizeSettings,
   SETTINGS_KEY,
   type Settings,
   type SiteMode,
 } from '../shared/settings.ts';
 import { byId, h, isSwitchOn, setSwitch } from '../ui/dom.ts';
-import { applyI18n, t } from '../ui/i18n.ts';
+import { applyI18n, relativeDays, t } from '../ui/i18n.ts';
 import { call, errorCode, loadFiltersMeta } from '../ui/rpc.ts';
 
 const INPUT_ERRORS: Record<AllowlistInputError, string> = {
@@ -71,6 +73,8 @@ const allowlistItems = byId<HTMLUListElement>('allowlist-items');
 const allowlistEmpty = byId('allowlist-empty');
 const listsItems = byId('lists-items');
 const listsStatus = byId('lists-status');
+const listsAgeEl = byId('lists-age');
+const listsStaleEl = byId('lists-stale');
 
 let settings: Settings;
 let filtersMeta: FiltersMeta = { lists: [], entityRules: { firstId: 0, blockMaxId: -1 } };
@@ -184,6 +188,16 @@ function renderNoRoom(): void {
   }
 }
 
+/** Когда скачаны включённые списки; устаревшим — пояснение, как их обновить. */
+function renderListsAge(): void {
+  const age = listsAge(filtersMeta.lists, enabledLists(settings), Date.now());
+  listsAgeEl.hidden = age === null;
+  listsStaleEl.hidden = age?.stale !== true;
+  if (!age) return;
+  const date = new Date(age.downloadedAt).toLocaleDateString(t('langCode'));
+  listsAgeEl.textContent = t('listsAge', [date, relativeDays(age.days)]);
+}
+
 function render(): void {
   setSwitch(globalToggle, settings.enabled);
   setSwitch(youtubeToggle, settings.youtubeAds);
@@ -196,6 +210,7 @@ function render(): void {
     const checkbox = document.getElementById(`list-${list.id}`) as HTMLInputElement | null;
     if (checkbox) checkbox.checked = settings.rulesets[list.id];
   }
+  renderListsAge();
 }
 
 function renderAbout(): void {

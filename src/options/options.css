@@ -196,6 +196,11 @@
   font-size: 13px;
 }
 
+.note-warning {
+  margin: 4px 0 0;
+  color: var(--warn);
+}
+
 .table-wrap {
   overflow-x: auto;
 }

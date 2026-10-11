@@ -1,12 +1,15 @@
-// Popup: текущий сайт, статус защиты, переключатели, число заблокированного на странице.
+// Popup: текущий сайт, статус защиты, переключатели, число заблокированного на странице,
+// возраст списков фильтров.
 import { findAllowlistEntry, isSiteProtected } from '../shared/allowlist.ts';
 import { httpHostOf } from '../shared/domain.ts';
+import { listsAge } from '../shared/filters-age.ts';
+import type { FiltersMeta } from '../shared/filters-meta.ts';
 import type { UiRequest } from '../shared/messages.ts';
 import { toUnicodeHostname } from '../shared/punycode.ts';
-import { canonicalAllowlistHost, type Settings } from '../shared/settings.ts';
+import { canonicalAllowlistHost, enabledLists, type Settings } from '../shared/settings.ts';
 import { blockedOnPage } from '../ui/blocked-count.ts';
 import { byId, isSwitchOn, setSwitch } from '../ui/dom.ts';
-import { applyI18n, t } from '../ui/i18n.ts';
+import { applyI18n, relativeDays, t } from '../ui/i18n.ts';
 import { call, errorCode, loadFiltersMeta } from '../ui/rpc.ts';
 
 interface TabInfo {
@@ -22,10 +25,12 @@ const countEl = byId('blocked-count');
 const siteToggle = byId<HTMLButtonElement>('site-toggle');
 const globalToggle = byId<HTMLButtonElement>('global-toggle');
 const allowedByEl = byId('allowed-by');
+const listsAgeEl = byId('lists-age');
 const reloadBanner = byId('reload-banner');
 const errorEl = byId('error');
 
 let settings: Settings;
+let filtersMeta: FiltersMeta | null = null;
 let tab: TabInfo | null = null;
 let changed = false;
 
@@ -76,6 +81,18 @@ function render(): void {
   reloadBanner.hidden = !changed || host === null;
 }
 
+/** Строка о возрасте включённых списков; устаревшие выделяются цветом. */
+function renderListsAge(): void {
+  const age = filtersMeta ? listsAge(filtersMeta.lists, enabledLists(settings), Date.now()) : null;
+  listsAgeEl.hidden = age === null;
+  if (!age) return;
+  listsAgeEl.dataset.state = age.stale ? 'stale' : 'fresh';
+  listsAgeEl.textContent = t(
+    age.stale ? 'popupListsStale' : 'popupListsAge',
+    relativeDays(age.days),
+  );
+}
+
 async function apply(request: UiRequest): Promise<void> {
   errorEl.hidden = true;
   try {
@@ -92,8 +109,8 @@ async function apply(request: UiRequest): Promise<void> {
   }
 }
 
-async function showBlockedCount(): Promise<void> {
-  const count = tab?.host ? await blockedOnPage(tab.id, await loadFiltersMeta()) : null;
+async function showBlockedCount(meta: FiltersMeta): Promise<void> {
+  const count = tab?.host ? await blockedOnPage(tab.id, meta) : null;
   countEl.textContent = count === null ? '—' : count.toLocaleString(t('langCode'));
   countEl.title = count === null ? t('popupBlockedUnknown') : '';
 }
@@ -125,7 +142,9 @@ async function init(): Promise<void> {
   applyI18n();
   [tab, settings] = await Promise.all([currentTab(), call({ type: 'getSettings' })]);
   render();
-  await showBlockedCount();
+  filtersMeta = await loadFiltersMeta();
+  renderListsAge();
+  await showBlockedCount(filtersMeta);
 }
 
 init().catch((error: unknown) => {

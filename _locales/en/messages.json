@@ -29,6 +29,14 @@
   "popupGlobalToggle": { "message": "Extension enabled" },
   "popupReloadHint": { "message": "Reload the page for the change to take effect." },
   "popupReload": { "message": "Reload" },
+  "popupListsAge": {
+    "message": "Filter lists updated $WHEN$",
+    "placeholders": { "when": { "content": "$1", "example": "11 days ago" } }
+  },
+  "popupListsStale": {
+    "message": "Filter lists are out of date: updated $WHEN$",
+    "placeholders": { "when": { "content": "$1", "example": "11 days ago" } }
+  },
 
   "optionsTitle": { "message": "RvvAdBlock settings", "description": "Options page title" },
   "optionsNav": { "message": "Sections" },
@@ -132,6 +140,16 @@
   "listsRules": {
     "message": "rules: $COUNT$",
     "placeholders": { "count": { "content": "$1", "example": "4405" } }
+  },
+  "listsAge": {
+    "message": "Lists downloaded on $DATE$ ($WHEN$).",
+    "placeholders": {
+      "date": { "content": "$1", "example": "9/30/2026" },
+      "when": { "content": "$2", "example": "11 days ago" }
+    }
+  },
+  "listsStale": {
+    "message": "The lists haven't been updated for a while, so new ads may get through. Install a newer version of the extension or rebuild it with fresh lists (npm run filters:update, then npm run build)."
   },
   "listsHomepage": { "message": "List homepage" },
   "listsNoRoom": {
