@@ -67,7 +67,15 @@ export interface SurveyResponse {
   readonly stop?: boolean;
 }
 
-export type Request = UiRequest | CosmeticRequest | SurveyRequest;
+/**
+ * Запрос от content script главного фрейма: показать на значке вкладки, работает ли защита на её
+ * сайте (src/background/action.ts). Данных в нём нет: что показать, service worker решает сам.
+ */
+export interface ActionRefreshRequest {
+  readonly type: 'action:refresh';
+}
+
+export type Request = UiRequest | CosmeticRequest | SurveyRequest | ActionRefreshRequest;
 
 /** Коды ошибок совпадают с ключами локализации в _locales. */
 export type ErrorCode =

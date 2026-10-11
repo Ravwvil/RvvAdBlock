@@ -5,13 +5,21 @@
 // ним service worker подбирает общие селекторы скрытия (src/content/survey.ts).
 //
 // Скрипт работает в каждом фрейме каждого сайта, поэтому сначала сам читает настройки и на
-// сайтах, где защита выключена, не делает ничего — даже не будит service worker.
+// сайтах, где защита выключена, не делает ничего. В режиме «только выбранные» он там даже не
+// будит service worker; в режиме «везде» страница сайта из белого списка присылает один запрос —
+// сменить значок вкладки (src/content/action.ts).
 //
 // Ещё он запоминает последнее нажатие во фрейме — для закрытия всплывающих окон.
 import { CLICK_RECORD_KEY, type ClickRecord } from '../shared/popup-click.ts';
 import { isSiteProtected, type SiteScope } from '../shared/site-scope.ts';
-import type { CosmeticRequest, SurveyRequest, SurveyResponse } from '../shared/messages.ts';
+import type {
+  ActionRefreshRequest,
+  CosmeticRequest,
+  SurveyRequest,
+  SurveyResponse,
+} from '../shared/messages.ts';
 import type { ProceduralFilter } from '../shared/procedural.ts';
+import { watchAction } from './action.ts';
 import { startProcedural } from './procedural.ts';
 import { startSurvey } from './survey.ts';
 
@@ -83,16 +91,35 @@ function trackClicks(): void {
   addEventListener('click', remember, true);
 }
 
+/** Просит service worker обновить значок вкладки (когда — см. src/content/action.ts). */
+function refreshAction(): void {
+  const request: ActionRefreshRequest = { type: 'action:refresh' };
+  chrome.runtime.sendMessage(request).catch(() => {
+    // Расширение перезагружено — обновлять нечего.
+  });
+}
+
 async function start(): Promise<void> {
   // Ключ совпадает с SETTINGS_KEY (src/shared/settings.ts); сам модуль сюда не подключается,
   // чтобы content script оставался маленьким.
   const stored = await chrome.storage.local.get('settings');
+  const scope = scopeOf(stored.settings);
   const top = tabHost();
-  if (!isSiteProtected(scopeOf(stored.settings), top)) return;
+  const isTabDocument = location.ancestorOrigins.length === 0;
+  if (!isSiteProtected(scope, top)) {
+    // В режиме «везде» значок по умолчанию говорит «защита работает»: страница сайта из белого
+    // списка просит service worker показать обратное. В режиме «только выбранные» значок по
+    // умолчанию уже верен, и service worker не будится.
+    if (isTabDocument && scope.enabled && scope.mode === 'all') {
+      watchAction(true, refreshAction, document, window);
+    }
+    return;
+  }
+  if (isTabDocument) watchAction(false, refreshAction, document, window);
   if ((stored.settings as { popups?: unknown } | undefined)?.popups !== false) trackClicks();
   // Сайт страницы сообщают только фреймы: service worker использует его для фреймов страниц,
   // которые Chrome загружает заранее (см. src/background/sender.ts).
-  const fromFrame = location.ancestorOrigins.length > 0 ? { top } : {};
+  const fromFrame = isTabDocument ? {} : { top };
   const request: CosmeticRequest = { type: 'cosmetic:request', token, ...fromFrame };
   startSurvey((tokens, quirks) => {
     const survey: SurveyRequest = {

@@ -45,6 +45,11 @@ export interface LaunchOptions {
    * все тесты. «selected» — как у только что установленного расширения: защита нигде не включена.
    */
   readonly mode?: 'all' | 'selected';
+  /**
+   * Включить кэш переходов «назад/вперёд»: Playwright по умолчанию запускает Chromium с
+   * --disable-back-forward-cache.
+   */
+  readonly backForwardCache?: boolean;
 }
 
 export async function launchExtension(
@@ -55,6 +60,7 @@ export async function launchExtension(
   const context = await chromium.launchPersistentContext(userDataDir, {
     channel: 'chromium',
     headless: true,
+    ...(options.backForwardCache ? { ignoreDefaultArgs: ['--disable-back-forward-cache'] } : {}),
     args: [
       `--disable-extensions-except=${extensionPath}`,
       `--load-extension=${extensionPath}`,

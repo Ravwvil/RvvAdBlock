@@ -1,32 +1,48 @@
-// Генерирует иконки расширения (восьмиугольник «стоп» с белой полосой) в src/icons/.
-// Обычный вариант — красный, вариант «выключено» — серый. Результат коммитится в репозиторий.
+// Генерирует иконки расширения (восьмиугольник «стоп» с полосой) в src/icons/. Три вида:
+// красный закрашенный — защита работает, красный контур — расширение включено, но на этом сайте
+// защита не работает, серый закрашенный — расширение выключено. Виды различаются не только цветом,
+// но и формой. Результат коммитится в репозиторий.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { encodePng } from './lib/png.ts';
 import { ROOT } from './lib/paths.ts';
 
 type Rgb = readonly [number, number, number];
+/** 0 — прозрачный фон, 1 — цвет варианта, 2 — белый. */
+type Shape = (x: number, y: number) => 0 | 1 | 2;
 
 const SIZES = [16, 32, 48, 128] as const;
-const VARIANTS: Record<string, Rgb> = {
-  icon: [0xd3, 0x2f, 0x2f],
-  'icon-off': [0x8a, 0x8f, 0x98],
-};
+const RED: Rgb = [0xd3, 0x2f, 0x2f];
+const GREY: Rgb = [0x8a, 0x8f, 0x98];
 const SUPERSAMPLE = 8;
 
-/** 0 — прозрачный фон, 1 — фигура, 2 — белая полоса. Координаты в диапазоне [-1, 1]. */
-function shapeAt(x: number, y: number): 0 | 1 | 2 {
-  const inradius = 0.94;
+/** Правильный восьмиугольник: расстояние до всех восьми сторон не больше вписанного радиуса. */
+function inOctagon(x: number, y: number, inradius: number): boolean {
   const ax = Math.abs(x);
   const ay = Math.abs(y);
-  // Правильный восьмиугольник: расстояние до всех восьми сторон не больше вписанного радиуса.
-  const inOctagon = ax <= inradius && ay <= inradius && ax + ay <= inradius * Math.SQRT2;
-  if (!inOctagon) return 0;
-  if (ax <= 0.6 && ay <= 0.19) return 2;
-  return 1;
+  return ax <= inradius && ay <= inradius && ax + ay <= inradius * Math.SQRT2;
 }
 
-function render(size: number, color: Rgb): Uint8Array {
+/** Закрашенный восьмиугольник с белой полосой. Координаты в диапазоне [-1, 1]. */
+const solid: Shape = (x, y) => {
+  if (!inOctagon(x, y, 0.94)) return 0;
+  return Math.abs(x) <= 0.6 && Math.abs(y) <= 0.19 ? 2 : 1;
+};
+
+/** Контур восьмиугольника с полосой того же цвета; внутри — прозрачно. */
+const outline: Shape = (x, y) => {
+  if (!inOctagon(x, y, 0.94)) return 0;
+  if (!inOctagon(x, y, 0.7)) return 1;
+  return Math.abs(x) <= 0.42 && Math.abs(y) <= 0.17 ? 1 : 0;
+};
+
+const VARIANTS: Record<string, { readonly color: Rgb; readonly shape: Shape }> = {
+  icon: { color: RED, shape: solid },
+  'icon-idle': { color: RED, shape: outline },
+  'icon-off': { color: GREY, shape: solid },
+};
+
+function render(size: number, color: Rgb, shapeAt: Shape): Uint8Array {
   const pixels = new Uint8Array(size * size * 4);
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
@@ -57,10 +73,10 @@ function render(size: number, color: Rgb): Uint8Array {
 
 const outDir = join(ROOT, 'src', 'icons');
 mkdirSync(outDir, { recursive: true });
-for (const [name, color] of Object.entries(VARIANTS)) {
+for (const [name, { color, shape }] of Object.entries(VARIANTS)) {
   for (const size of SIZES) {
     const file = join(outDir, `${name}-${size}.png`);
-    writeFileSync(file, encodePng(size, size, render(size, color)));
+    writeFileSync(file, encodePng(size, size, render(size, color, shape)));
     console.log(`  ${file}`);
   }
 }

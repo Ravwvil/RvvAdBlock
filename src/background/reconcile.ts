@@ -6,20 +6,14 @@
 import { NO_ROOM_KEY, normalizeNoRoom } from '../shared/rulesets-status.ts';
 import { enabledLists, type Settings } from '../shared/settings.ts';
 import { YOUTUBE_SCRIPT_ID, youtubeScript } from '../shared/youtube.ts';
+import { reconcileAction } from './action.ts';
 import { reconcileEntityRules } from './entity-rules.ts';
 import { reconcileScriptlets } from './scriptlets.ts';
-
-const BADGE_BACKGROUND = '#b71c1c';
-const BADGE_TEXT = '#ffffff';
 
 /** Где защита не работает — одно динамическое правило allowAllRequests (см. scopeRule). */
 export const ALLOWLIST_RULE_ID = 1;
 /** Выше любого правила из списков (там максимум 4), поэтому это правило побеждает всегда. */
 export const ALLOWLIST_PRIORITY = 100;
-
-const ICON_SIZES = [16, 32] as const;
-const iconPaths = (name: 'icon' | 'icon-off'): Record<string, string> =>
-  Object.fromEntries(ICON_SIZES.map((size) => [String(size), `/icons/${name}-${size}.png`]));
 
 export function desiredRulesets(settings: Settings): string[] {
   return settings.enabled ? enabledLists(settings) : [];
@@ -143,17 +137,6 @@ async function reconcileScope(settings: Settings): Promise<void> {
     removeRuleIds: current ? [ALLOWLIST_RULE_ID] : [],
     addRules: desired ? [desired] : [],
   });
-}
-
-async function reconcileAction(settings: Settings): Promise<void> {
-  // Счётчик заблокированного на значке — средствами Chrome, без declarativeNetRequestFeedback.
-  await chrome.declarativeNetRequest.setExtensionActionOptions({
-    displayActionCountAsBadgeText: settings.enabled,
-  });
-  if (!settings.enabled) await chrome.action.setBadgeText({ text: '' });
-  await chrome.action.setBadgeBackgroundColor({ color: BADGE_BACKGROUND });
-  await chrome.action.setBadgeTextColor({ color: BADGE_TEXT });
-  await chrome.action.setIcon({ path: iconPaths(settings.enabled ? 'icon' : 'icon-off') });
 }
 
 function sameScript(

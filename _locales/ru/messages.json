@@ -6,6 +6,10 @@
   },
   "langCode": { "message": "ru", "description": "Код языка для атрибута lang" },
 
+  "actionTitleOn": { "message": "RvvAdBlock — защита включена на этом сайте" },
+  "actionTitleIdle": { "message": "RvvAdBlock — защита выключена на этом сайте" },
+  "actionTitleOff": { "message": "RvvAdBlock — расширение выключено" },
+
   "popupSettings": { "message": "Открыть настройки" },
   "popupUnsupported": { "message": "На этой странице расширение не работает" },
   "popupStatusOn": { "message": "Защита включена на этом сайте" },

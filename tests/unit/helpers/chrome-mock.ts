@@ -21,7 +21,13 @@ export interface MockState {
   enabledRulesets: string[];
   dynamicRules: chrome.declarativeNetRequest.Rule[];
   actionOptions: chrome.declarativeNetRequest.ExtensionActionOptions | null;
+  /** Значок по умолчанию (последний setIcon без tabId). */
   icon: unknown;
+  /** Значки и подсказки отдельных вкладок: tabId → путь к значку 16 px и текст подсказки. */
+  tabIcons: Map<number, string>;
+  tabTitles: Map<number, string>;
+  /** Подсказка по умолчанию (последний setTitle без tabId). */
+  title: string | null;
   /** Динамически зарегистрированные content scripts (chrome.scripting.registerContentScripts). */
   contentScripts: chrome.scripting.RegisteredContentScript[];
   /** Открытые вкладки для chrome.tabs.get: id → поля вкладки. */
@@ -45,6 +51,9 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
     dynamicRules: [],
     actionOptions: null,
     icon: null,
+    tabIcons: new Map(),
+    tabTitles: new Map(),
+    title: null,
     contentScripts: [],
     tabs: new Map(),
   };
@@ -59,6 +68,8 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
       onStartup: event(),
       onMessage: event(),
     },
+    // Вместо текста — ключ сообщения: тесты проверяют, какое сообщение выбрано.
+    i18n: { getMessage: vi.fn((key: string) => key) },
     storage: {
       onChanged: storageChanged,
       local: {
@@ -170,6 +181,9 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
     // Как в Chrome: обращение к закрытой вкладке — ошибка.
     tabs: {
       onCreated: event(),
+      query: vi.fn((_query: chrome.tabs.QueryInfo) =>
+        Promise.resolve([...state.tabs].map(([id, tab]) => ({ id, ...tab }) as chrome.tabs.Tab)),
+      ),
       get: vi.fn((tabId: number) => {
         const tab = state.tabs.get(tabId);
         return tab
@@ -186,8 +200,25 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
       setBadgeBackgroundColor: vi.fn(() => Promise.resolve()),
       setBadgeTextColor: vi.fn(() => Promise.resolve()),
       setBadgeText: vi.fn(() => Promise.resolve()),
-      setIcon: vi.fn((details: unknown) => {
-        state.icon = details;
+      // Как в Chrome: значок закрытой вкладки задать нельзя.
+      setIcon: vi.fn((details: { tabId?: number; path?: Record<string, string> }) => {
+        if (details.tabId === undefined) {
+          state.icon = details;
+        } else if (state.tabs.has(details.tabId)) {
+          state.tabIcons.set(details.tabId, details.path?.['16'] ?? '');
+        } else {
+          return Promise.reject(new Error(`No tab with id: ${details.tabId}.`));
+        }
+        return Promise.resolve();
+      }),
+      setTitle: vi.fn((details: { tabId?: number; title: string }) => {
+        if (details.tabId === undefined) {
+          state.title = details.title;
+        } else if (state.tabs.has(details.tabId)) {
+          state.tabTitles.set(details.tabId, details.title);
+        } else {
+          return Promise.reject(new Error(`No tab with id: ${details.tabId}.`));
+        }
         return Promise.resolve();
       }),
     },

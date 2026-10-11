@@ -449,6 +449,16 @@ function watchPage(scenario: string | null): string {
   return playerDataPage();
 }
 
+/** Записывает, как страница была показана: persisted — из кэша переходов «назад/вперёд». */
+const QUIET_PAGE = html(
+  '',
+  `<p id="quiet">quiet</p>
+<script>
+window.__shown = [];
+addEventListener('pageshow', (event) => window.__shown.push(event.persisted));
+</script>`,
+);
+
 export async function startServer(): Promise<TestServer> {
   const requests: ServedRequest[] = [];
   let port = 0;
@@ -527,6 +537,11 @@ export async function startServer(): Promise<TestServer> {
           // сравнивая без учёта регистра.
           '<div id="upper-ad" class="Late-AD">upper-case class</div></body></html>',
       );
+    } else if (path === '/quiet.html') {
+      // Простая страница без «no-store»: такую Chrome кладёт в кэш переходов «назад/вперёд».
+      res.setHeader('cache-control', 'no-cache');
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end(QUIET_PAGE);
     } else if (path === '/frame.html') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(frame(origin));

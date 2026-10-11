@@ -6,6 +6,10 @@
   },
   "langCode": { "message": "en", "description": "Language code for the lang attribute" },
 
+  "actionTitleOn": { "message": "RvvAdBlock — protection is on for this site" },
+  "actionTitleIdle": { "message": "RvvAdBlock — protection is off for this site" },
+  "actionTitleOff": { "message": "RvvAdBlock — the extension is turned off" },
+
   "popupSettings": { "message": "Open settings" },
   "popupUnsupported": { "message": "The extension doesn't work on this page" },
   "popupStatusOn": { "message": "Protection is on for this site" },

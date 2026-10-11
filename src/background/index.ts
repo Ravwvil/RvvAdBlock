@@ -7,6 +7,7 @@ import {
   type CosmeticRequest,
   type SurveyRequest,
 } from '../shared/messages.ts';
+import { refreshTabAction } from './action.ts';
 import { handleCosmeticRequest, handleSurveyRequest } from './cosmetic.ts';
 import { handleEntityHost } from './entity-rules.ts';
 import { handleTabCreated } from './popups.ts';
@@ -62,7 +63,27 @@ function isSurveyRequest(message: unknown): message is SurveyRequest {
   );
 }
 
+function isActionRefresh(message: unknown): boolean {
+  return (
+    typeof message === 'object' &&
+    message !== null &&
+    (message as { type?: unknown }).type === 'action:refresh'
+  );
+}
+
+function refreshAction(sender: chrome.runtime.MessageSender): void {
+  refreshTabAction(sender).catch((error: unknown) =>
+    console.error('Ошибка обновления значка вкладки:', error),
+  );
+}
+
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+  if (isActionRefresh(message)) {
+    // Страница показана без новой загрузки документа или защита на ней не работает (см.
+    // src/content/action.ts). Ответа отправитель не ждёт.
+    refreshAction(sender);
+    return false;
+  }
   if (isSurveyRequest(message)) {
     // Обзор страницы: какие class и id на ней появились — вставить общие селекторы для них.
     handleSurveyRequest(sender, message.tokens, message.quirks === true, message.top)
@@ -78,6 +99,8 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     // со своей обработкой ошибок. Ответ (процедурные фильтры) зависит только от косметики и
     // остального не ждёт: запоминание хостов идёт через общую очередь и может задержаться.
     const schedule = (task: () => Promise<void>): Promise<void> => queue.run(task);
+    // Запрос главного фрейма — заодно и повод показать на значке вкладки, что защита работает.
+    refreshAction(sender);
     handleDynamicScriptlets(sender, schedule, message.top).catch((error: unknown) =>
       console.error('Ошибка внедрения скриптлетов:', error),
     );
