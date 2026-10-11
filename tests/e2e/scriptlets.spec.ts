@@ -9,6 +9,8 @@ interface ScriptletResult {
   trustedFlag?: string;
   genericFlag?: boolean;
   entityFlag?: boolean;
+  patternFlag?: boolean;
+  patternAdg?: boolean;
   entityTrap: string;
   aopr: string;
   jsonParse: string[];
@@ -135,6 +137,31 @@ test.describe('скриптлеты с доменами site.* и host>>', () =>
     await expect.poll(() => registeredOn(extension, '*://*.scriptlets.localhost/*')).toBe(true);
     const second = await openScriptletsPage(extension, server, 'scriptlets.localhost');
     expect(second.result.entityFlag).toBe(true);
+  });
+
+  test('выражение вместо домена: первый визит — через service worker, дальше — регистрация', async ({
+    extension,
+    server,
+  }) => {
+    type Flags = Pick<ScriptletResult, 'patternFlag' | 'patternAdg'>;
+    const flags = (page: Page) =>
+      page.evaluate(() => {
+        const { patternFlag, patternAdg } = window as Flags;
+        return { patternFlag, patternAdg };
+      });
+    // Правила uBO «/^mirror\d+\.localhost$/##+js(…)» и AdGuard «[$domain=/…/]#%#//scriptlet(…)».
+    const first = await openScriptletsPage(extension, server, 'mirror7.localhost');
+    await expect.poll(() => flags(first.page)).toEqual({ patternFlag: true, patternAdg: true });
+    await expect.poll(() => registeredOn(extension, '*://*.mirror7.localhost/*')).toBe(true);
+
+    // Регистрация покрывает и поддомены, но вызовы выбирает бандл: «www» под выражение не подходит.
+    const sub = await openScriptletsPage(extension, server, 'www.mirror7.localhost');
+    expect(sub.result.genericFlag).toBe(true);
+    expect(await flags(sub.page)).toEqual({});
+
+    // Второй визит: значения готовы к первому скрипту страницы.
+    const second = await openScriptletsPage(extension, server, 'mirror7.localhost');
+    expect(second.result).toMatchObject({ patternFlag: true, patternAdg: true });
   });
 
   test('несколько бандлов entity на одном сайте: со второго визита работают все, в обоих мирах', async ({

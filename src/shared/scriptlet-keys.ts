@@ -2,6 +2,23 @@
 // service worker, который по тем же ключам решает, внедрять ли бандлы entity и «host>>».
 // Модуль без зависимостей: он входит в каждый бандл.
 
+/**
+ * Ключ-выражение «/…/»: в правиле вместо домена стоит регулярное выражение для хоста документа
+ * (uBO «/^www\.site\d+\.xyz$/##…», AdGuard «[$domain=/site\d+/]##…»). Хост с «/» не начинается.
+ */
+export function isPatternKey(key: string): boolean {
+  return key.startsWith('/');
+}
+
+/** Подходит ли хост под ключ-выражение. Некорректные выражения отсеивает сборка. */
+export function matchesPattern(key: string, host: string): boolean {
+  try {
+    return new RegExp(key.slice(1, -1)).test(host);
+  } catch {
+    return false;
+  }
+}
+
 /** Хост и его родительские домены: «a.b.c» → «a.b.c», «b.c», «c». */
 export function hostnameChain(hostname: string): string[] {
   const chain: string[] = [];

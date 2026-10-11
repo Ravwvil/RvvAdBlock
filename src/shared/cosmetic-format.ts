@@ -11,6 +11,7 @@ import type { FilterListId } from './filter-lists.ts';
 import { SURVEY_MAX_TOKEN_LENGTH } from './messages.ts';
 import { hostKeys, type SuffixList } from './psl.ts';
 import type { ProceduralFilter } from './procedural.ts';
+import { matchesPattern } from './scriptlet-keys.ts';
 
 export const COSMETIC_DIR = 'cosmetic';
 export const COSMETIC_META_PATH = `${COSMETIC_DIR}/meta.json`;
@@ -119,6 +120,8 @@ export interface CosmeticMeta {
   readonly elemhide: readonly string[];
   /** Домены, где отключены только общие селекторы ($generichide). */
   readonly generichide: readonly string[];
+  /** Ключи-выражения («/…/») из шардов: хостом их не вычислить, с каждым он сверяется. */
+  readonly patterns: readonly string[];
   readonly lists: Readonly<Record<FilterListId, CosmeticListMeta>>;
 }
 
@@ -133,7 +136,7 @@ export interface ShardEntry {
   readonly p?: readonly (readonly [string, ProceduralFilter])[];
 }
 
-/** Ключ — hostname (punycode) или entity-ключ вида «google.*». */
+/** Ключ — hostname (punycode), entity-ключ вида «google.*» или выражение «/…/». */
 export type Shard = Readonly<Record<string, ShardEntry>>;
 
 /** FNV-1a (32 бита) — быстрый детерминированный хеш для распределения доменов по шардам. */
@@ -178,10 +181,14 @@ export function genericFilesFor(
 /**
  * Ключи поиска для хоста: сам хост, все родительские домены и entity («site.*» — сайт на любом
  * публичном суффиксе, по списку суффиксов). «www.google.co.uk» → www.google.co.uk, google.co.uk,
- * co.uk, uk, www.google.*, google.*
+ * co.uk, uk, www.google.*, google.* — и те выражения из patterns, под которые хост подходит.
  */
-export function lookupKeys(host: string, suffixes: SuffixList): string[] {
-  return hostKeys(host, suffixes);
+export function lookupKeys(
+  host: string,
+  suffixes: SuffixList,
+  patterns: readonly string[],
+): string[] {
+  return [...hostKeys(host, suffixes), ...patterns.filter((key) => matchesPattern(key, host))];
 }
 
 /** true, если хост, один из его родительских доменов или его entity входит в набор. */
@@ -190,7 +197,7 @@ export function chainIntersects(
   domains: ReadonlySet<string>,
   suffixes: SuffixList,
 ): boolean {
-  return lookupKeys(host, suffixes).some((key) => domains.has(key));
+  return hostKeys(host, suffixes).some((key) => domains.has(key));
 }
 
 /** CSS для списка селекторов: по правилу на селектор, чтобы один неудачный не отменял остальные. */

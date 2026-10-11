@@ -99,8 +99,8 @@ export function resetCosmeticCache(): void {
 
 interface CosmeticScope {
   readonly prepared: PreparedMeta;
-  readonly suffixes: SuffixList;
-  readonly frameHost: string;
+  /** Ключи поиска записей хоста фрейма в шардах. */
+  readonly keys: readonly string[];
   readonly lists: readonly FilterListId[];
   /** false — на хосте $generichide: общие селекторы не применяются. */
   readonly allowGeneric: boolean;
@@ -117,7 +117,8 @@ function scopeFor(
   const hosts = topHost && topHost !== frameHost ? [frameHost, topHost] : [frameHost];
   if (hosts.some((host) => chainIntersects(host, prepared.elemhide, suffixes))) return null;
   const allowGeneric = !hosts.some((host) => chainIntersects(host, prepared.generichide, suffixes));
-  return { prepared, suffixes, frameHost, lists, allowGeneric };
+  const keys = lookupKeys(frameHost, suffixes, prepared.meta.patterns);
+  return { prepared, keys, lists, allowGeneric };
 }
 
 /** Файлы с общими селекторами — известны сразу, без загрузки шардов. */
@@ -134,11 +135,8 @@ interface ListHostData {
 }
 
 /** Записи списка для ключей хоста (сам хост, родительские домены, entity) — из его шардов. */
-async function listHostData(
-  scope: CosmeticScope,
-  id: FilterListId,
-  keys: readonly string[],
-): Promise<ListHostData> {
+async function listHostData(scope: CosmeticScope, id: FilterListId): Promise<ListHostData> {
+  const { keys } = scope;
   const { shardCount } = scope.prepared.meta;
   const pathOf = (key: string): string => shardPath(id, shardIndex(key, shardCount));
   const paths = [...new Set(keys.map(pathOf))];
@@ -166,7 +164,6 @@ async function specificData(
   scope: CosmeticScope,
 ): Promise<{ css: string; procedural: ProceduralFilter[] }> {
   const { meta } = scope.prepared;
-  const keys = lookupKeys(scope.frameHost, scope.suffixes);
   const selectors = new Set<string>();
   const styles = new Map<string, string>();
   const procedural = new Map<string, ProceduralFilter>();
@@ -178,7 +175,7 @@ async function specificData(
       except,
       styles: listStyles,
       procedural: listProcedural,
-    } = await listHostData(scope, id, keys);
+    } = await listHostData(scope, id);
     if (scope.allowGeneric) {
       for (const s of listMeta.conditional) if (!except.has(s)) selectors.add(s);
     }
@@ -305,10 +302,9 @@ export async function handleSurveyRequest(
   for (const mask of matched.values()) used |= mask;
   const bitOf = (id: FilterListId): number => simple.bits.get(id) ?? 0;
   const lists = scope.lists.filter((id) => (bitOf(id) & used) !== 0);
-  const keys = lookupKeys(frameHost, suffixes);
   const excepts = new Map(
     await Promise.all(
-      lists.map(async (id) => [id, (await listHostData(scope, id, keys)).except] as const),
+      lists.map(async (id) => [id, (await listHostData(scope, id)).except] as const),
     ),
   );
   const selectors: string[] = [];

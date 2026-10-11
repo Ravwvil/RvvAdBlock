@@ -54,6 +54,16 @@ export const REQUEST_METHODS: readonly RequestMethod[] = [
 
 export type DomainType = 'firstParty' | 'thirdParty';
 
+/** Условие по заголовку ответа (Chrome 128+). Без значений — заголовок просто есть. */
+export interface DnrHeaderCondition {
+  /** Имя заголовка в нижнем регистре. */
+  header: string;
+  /** Маски значения: «*» — любые символы, «?» — один или ни одного; регистр не учитывается. */
+  values?: string[];
+  /** Заголовок есть, но его значение не подходит ни под одну из масок. */
+  excludedValues?: string[];
+}
+
 export interface DnrCondition {
   urlFilter?: string;
   regexFilter?: string;
@@ -67,6 +77,8 @@ export interface DnrCondition {
   resourceTypes?: ResourceType[];
   excludedResourceTypes?: ResourceType[];
   domainType?: DomainType;
+  /** Правило сверяется, когда получены заголовки ответа, а не перед запросом. */
+  responseHeaders?: DnrHeaderCondition[];
 }
 
 export interface DnrHeaderInfo {

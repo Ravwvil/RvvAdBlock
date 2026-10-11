@@ -166,6 +166,22 @@ test.describe('косметическая фильтрация', () => {
     expect(await displayOf(foreign, '#entity-ad')).toBe('block');
   });
 
+  test('правило с выражением вместо домена — только на хостах, которые под него подходят', async ({
+    extension,
+    server,
+  }) => {
+    // uBO «/^mirror\d+\.localhost$/##…» и AdGuard «[$domain=/…/]##…».
+    const mirror = await openTestPage(extension.context, server, 'mirror7.localhost');
+    await expect.poll(() => displayOf(mirror, '#entity-ad')).toBe('none');
+    await expect.poll(() => displayOf(mirror, '#site-ad')).toBe('none');
+
+    // Выражение привязано к началу хоста: поддомен под него не подходит.
+    const sub = await openTestPage(extension.context, server, 'www.mirror7.localhost');
+    await expect.poll(() => displayOf(sub, '#generic-ad')).toBe('none');
+    expect(await displayOf(sub, '#entity-ad')).toBe('block');
+    expect(await displayOf(sub, '#site-ad')).toBe('block');
+  });
+
   test('страница не может удалить вставленные стили', async ({ extension, server }) => {
     const page = await openTestPage(extension.context, server);
     await expect.poll(() => displayOf(page, '#generic-ad')).toBe('none');

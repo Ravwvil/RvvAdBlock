@@ -19,7 +19,7 @@ import {
   type Manifest,
   type RulesetResource,
 } from './lib/manifest.ts';
-import { ROOT, SRC_DIR } from './lib/paths.ts';
+import { ESBUILD_TARGET, ROOT, SRC_DIR } from './lib/paths.ts';
 import { YOUTUBE_SCRIPT_FILE } from '../src/shared/youtube.ts';
 
 const { values } = parseArgs({
@@ -70,7 +70,7 @@ async function bundle(): Promise<void> {
       bundle: true,
       format: entry.format,
       platform: 'browser',
-      target: 'chrome120',
+      target: ESBUILD_TARGET,
       charset: 'utf8',
       define: DEFINE,
       // Без минификации: код в Chrome Web Store должен быть читаемым для проверки.

@@ -16,6 +16,7 @@ export const SKIP_REASONS = {
   'entity-domain':
     'домен вида site.* (entity) DNR не выражает: исключаемый ~site.*, entity в $to= / $denyallow=, исключение модификатора только для entity',
   'invalid-domain': 'некорректный домен',
+  'domain-syntax': 'путь вместо домена (site.de/page/##…) или некорректное выражение вместо домена',
   'invalid-pattern': 'некорректный шаблон URL',
   'too-broad': 'шаблон без ограничений заблокировал бы всё',
   'regex-unsupported':
@@ -31,7 +32,6 @@ export const SKIP_REASONS = {
   'scriptlet-unknown': 'такого скриптлета нет в uBlock Origin',
   'scriptlet-untrusted': 'trusted-скриптлет разрешён только в списках uBO и AdGuard',
   'scriptlet-own-script': 'на этом сайте работает собственный скрипт расширения (YouTube)',
-  'scriptlet-domain-syntax': 'скриптлет с regex или путём вместо домена',
   'invalid-scriptlet': 'некорректная запись скриптлета',
   // Косметические фильтры
   snippet: 'сниппеты #$# (вне рамок проекта)',
@@ -43,8 +43,7 @@ export const SKIP_REASONS = {
   'generic-procedural': 'стиль или процедурный фильтр без доменов (как и uBO, не применяется)',
   'html-filter': 'HTML-фильтрация ($$, ##^) не поддерживается',
   'adguard-modifier':
-    'модификатор AdGuard [$…] не поддерживается (кроме $path и $domain со списком доменов)',
-  'cosmetic-domain-syntax': 'косметика с regex- или путём вместо домена (синтаксис uBO)',
+    'модификатор AdGuard [$…] не поддерживается (кроме $domain и, для скрытия, $path)',
   'invalid-selector': 'некорректный CSS-селектор',
   'unsupported-pseudo': 'нестандартный псевдокласс или псевдоэлемент',
   'css-injection': 'внедрение стилей «selector { … }», а не скрытие (вне рамок проекта)',

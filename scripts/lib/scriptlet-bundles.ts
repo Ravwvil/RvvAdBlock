@@ -7,15 +7,16 @@
 // - по одному бандлу на скриптлет (например, main-set-constant) с правилами для конкретных
 //   хостов; регистрируются только на этих хостах. Исключения вызова всегда в бандле его
 //   скриптлета;
-// - «dyn-<скриптлет>» — правила с entity («site.*») и «host>>»: в шаблоны регистрации они не
-//   выражаются, такие бандлы внедряет service worker (src/background/scriptlets.ts).
+// - «dyn-<скриптлет>» — правила с entity («site.*»), выражением («/…/») и «host>>»: в шаблоны
+//   регистрации они не выражаются, такие бандлы внедряет service worker
+//   (src/background/scriptlets.ts).
 import { build } from 'esbuild';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ScriptletFilter } from '../../src/converter/scriptlet.ts';
 import type { ScriptletTable } from '../../src/scriptlets/runner.ts';
 import type { FilterListId } from '../../src/shared/filter-lists.ts';
-import { SUFFIX_LABELS_KEY } from '../../src/shared/scriptlet-keys.ts';
+import { isPatternKey, SUFFIX_LABELS_KEY } from '../../src/shared/scriptlet-keys.ts';
 import {
   ALL_HOSTS,
   MAX_SUFFIX_LABELS,
@@ -28,7 +29,7 @@ import {
   type ScriptletsMeta,
   type ScriptletWorld,
 } from '../../src/shared/scriptlets.ts';
-import { SRC_DIR } from './paths.ts';
+import { ESBUILD_TARGET, SRC_DIR } from './paths.ts';
 import type { ScriptletLibrary } from './ubo-vendor.ts';
 
 const RUNNER_PATH = join(SRC_DIR, 'scriptlets', 'runner.ts').replaceAll('\\', '/');
@@ -100,7 +101,8 @@ class WorldTable {
   }
 }
 
-const isDynamicKey = (key: string): boolean => key.endsWith('>>') || key.endsWith('.*');
+const isDynamicKey = (key: string): boolean =>
+  isPatternKey(key) || key.endsWith('>>') || key.endsWith('.*');
 
 /** Часть таблицы для одного бандла: вызовы перенумерованы, лишние ссылки убраны. */
 interface BundlePart {
@@ -145,15 +147,18 @@ function tableFor(
     return ref >= 0 ? target : ~target;
   };
   const hosts: [string, number[]][] = [];
+  const patterns: [string, number[]][] = [];
   for (const [key, refs] of [...part.entries].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const mapped = refs.map(mapRef).filter((r): r is number => r !== null);
-    if (mapped.length > 0) hosts.push([key, [...new Set(mapped)].sort((a, b) => a - b)]);
+    if (mapped.length === 0) continue;
+    (isPatternKey(key) ? patterns : hosts).push([key, [...new Set(mapped)].sort((a, b) => a - b)]);
   }
   return {
     table: {
       args,
       calls,
       hosts,
+      ...(patterns.length > 0 ? { patterns } : {}),
       generic: part.generic.map((r) => renumber.get(r) ?? -1).filter((r) => r >= 0),
       off: [...part.off].sort(),
     },
@@ -244,7 +249,7 @@ async function bundleSource(
     bundle: true,
     format: 'iife',
     platform: 'browser',
-    target: 'chrome120',
+    target: ESBUILD_TARGET,
     charset: 'utf8',
     minify: false,
     write: false,
@@ -350,7 +355,7 @@ export async function writeScriptletBundles(
         const id = `${SCRIPTLET_SCRIPT_PREFIX}${list.id}-${name}`;
         if (part.suffix.startsWith('dyn-')) {
           // Ключи, на которых бандл что-то выполняет (исключения внедрения не требуют).
-          const keys = built.table.hosts
+          const keys = [...built.table.hosts, ...(built.table.patterns ?? [])]
             .filter(([key, refs]) => isDynamicKey(key) && refs.some((ref) => ref >= 0))
             .map(([key]) => key);
           dynamic.push({ id, list: list.id, world, file, keys });

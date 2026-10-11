@@ -424,6 +424,8 @@ window.__early = {
   trustedFlag: window.trustedFlag,
   genericFlag: window.genericFlag,
   entityFlag: window.entityFlag,
+  patternFlag: window.patternFlag,
+  patternAdg: window.patternAdg,
 };
 try { void window.adBlockDetected; window.__early.aopr = 'no-throw'; } catch { window.__early.aopr = 'threw'; }
 try { void window.entityTrap; window.__early.entityTrap = 'no-throw'; } catch { window.__early.entityTrap = 'threw'; }
@@ -481,6 +483,12 @@ export async function startServer(): Promise<TestServer> {
     } else if (path === '/popups.html') {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(popupsPage(origin, url.searchParams.has('slow')));
+    } else if (path === '/hdr.js') {
+      // Скрипт с заголовком ответа из параметра h=имя:значение — для правил $header.
+      const [name = '', value = ''] = (url.searchParams.get('h') ?? '').split(':');
+      if (name !== '') res.setHeader(name, value);
+      res.setHeader('content-type', 'text/javascript');
+      res.end('');
     } else if (path === '/slow.js') {
       setTimeout(() => {
         res.setHeader('content-type', 'text/javascript');

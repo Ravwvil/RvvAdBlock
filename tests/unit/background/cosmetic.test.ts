@@ -33,6 +33,10 @@ const LISTS: Record<FilterListId, string> = {
     '@@||nohide.com^$elemhide',
     '@@||nogeneric.com^$generichide',
     'nogeneric.com##.ad-specific-nogeneric',
+    // Выражение вместо домена: uBO и AdGuard.
+    '/^www\\.mirror[a-z0-9-]+\\.xyz$/##.ad-pattern',
+    '[$domain=/mirror\\d+/]##.ad-pattern-adg',
+    '/mirror77/#@#.ad-pattern-adg',
   ].join('\n'),
   easyprivacy: '',
   ruadlist: '##.ad-ru\n##.ad-two-lists\n##[data-ru-ad]\nexample.com##.ad-ru-specific',
@@ -131,6 +135,20 @@ describe('planCosmetics', () => {
     expect(await hasEntity('notgoogle.com')).toBe(false);
     // Чужой поддомен с тем же именем — не тот сайт.
     expect(await hasEntity('google.company.com')).toBe(false);
+  });
+
+  it('выражение вместо домена сверяется с хостом документа', async () => {
+    const css = async (host: string): Promise<string> =>
+      (await cosmetic.planCosmetics(host, null, ALL))?.css ?? '';
+    expect(await css('www.mirror5.xyz')).toContain('.ad-pattern{');
+    expect(await css('www.mirror5.xyz')).toContain('.ad-pattern-adg{');
+    // «^www\\.» — без поддомена правило uBO не действует, правило AdGuard без привязки — действует.
+    expect(await css('mirror5.xyz')).not.toContain('.ad-pattern{');
+    expect(await css('mirror5.xyz')).toContain('.ad-pattern-adg{');
+    // Исключение «/mirror77/#@#…».
+    expect(await css('www.mirror77.xyz')).not.toContain('.ad-pattern-adg{');
+    expect(await css('www.mirror77.xyz')).toContain('.ad-pattern{');
+    expect(await css('example.com')).not.toContain('.ad-pattern');
   });
 
   it('entity из нескольких частей «mail.yandex.*» — только этот поддомен', async () => {

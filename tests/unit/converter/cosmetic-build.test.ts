@@ -303,6 +303,25 @@ describe('buildCosmetic', () => {
     expect(entry(out.shards.get('ruadlist'), 'shop.com')).toBeUndefined();
   });
 
+  it('ключи-выражения лежат в шардах как домены и перечислены в meta', () => {
+    const out = buildCosmetic([
+      input('easylist', '/^www\\.kino\\d+\\.com$/##.ad\n~/^m\\./##div.banner\na.com##.x'),
+      input('ruadlist', '[$domain=/rezka/]##.promo\n/kino7/#@#.ad'),
+    ]);
+    expect(out.meta.patterns).toEqual([
+      '/^m\\./',
+      '/^www\\.kino\\d+\\.com$/',
+      '/kino7/',
+      '/rezka/',
+    ]);
+    expect(entry(out.shards.get('easylist'), '/^www\\.kino\\d+\\.com$/')).toEqual({ h: ['.ad'] });
+    expect(entry(out.shards.get('easylist'), '/^m\\./')).toEqual({ x: ['div.banner'] });
+    // Исключение из другого списка — к селектору этого.
+    expect(entry(out.shards.get('easylist'), '/kino7/')).toEqual({ x: ['.ad'] });
+    expect(entry(out.shards.get('ruadlist'), '/rezka/')).toEqual({ h: ['.promo'] });
+    expect(out.meta.lists.easylist.conditional).toEqual(['div.banner']);
+  });
+
   it('$elemhide, $generichide и $document попадают в meta', () => {
     const out = buildCosmetic([
       input('easylist', '@@||a.com^$elemhide\n@@||b.com^$generichide\n@@||c.com^$document\n##.ad'),

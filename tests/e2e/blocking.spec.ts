@@ -1,6 +1,36 @@
 import { expect, openTestPage, test } from './helpers/extension.ts';
 
 test.describe('сетевая блокировка', () => {
+  test('$header: ответ блокируется по заголовку — по имени и по значению', async ({
+    extension,
+    server,
+  }) => {
+    const page = await openTestPage(extension.context, server);
+    /** Загрузился ли скрипт с hdr.localhost, в ответе которого есть заголовок header. */
+    const loads = (header: string): Promise<boolean> =>
+      page.evaluate(
+        (src) =>
+          new Promise<boolean>((resolve) => {
+            const script = document.createElement('script');
+            script.onload = () => resolve(true);
+            script.onerror = () => resolve(false);
+            script.src = src;
+            document.head.append(script);
+          }),
+        `${server.origin('hdr.localhost')}/hdr.js?h=${encodeURIComponent(header)}`,
+      );
+    expect(await loads('')).toBe(true);
+    expect(await loads('x-other:1')).toBe(true);
+    // header=x-ad-node — достаточно, что заголовок есть.
+    expect(await loads('x-ad-node:1')).toBe(false);
+    // header=X-Ad-Kind:pop* — маска значения.
+    expect(await loads('x-ad-kind:popunder')).toBe(false);
+    expect(await loads('x-ad-kind:banner')).toBe(true);
+    // header=x-ad-mark:~safe — любое значение, кроме этого.
+    expect(await loads('x-ad-mark:other')).toBe(false);
+    expect(await loads('x-ad-mark:safe')).toBe(true);
+  });
+
   test('блокирует рекламные и трекинговые запросы, пропускает остальные', async ({
     extension,
     server,

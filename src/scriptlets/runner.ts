@@ -1,14 +1,19 @@
 // Запуск скриптлетов uBlock Origin в документе. Бандл собирается при сборке
 // (scripts/lib/scriptlet-bundles.ts): код нужных скриптлетов uBO как есть + таблица вызовов.
 // Здесь только выбор вызовов для текущего документа — по его хосту и родительским доменам,
-// entity («site.*»), страницам-предкам («host>>») и исключениям #@#+js. Работает в мире
+// entity («site.*»), выражениям («/…/»), страницам-предкам («host>>») и исключениям #@#+js. Работает в мире
 // страницы (MAIN) или в изолированном мире расширения — как требует скриптлет.
 //
 // Entity — это сайт на любом публичном суффиксе, а списка суффиксов у бандла нет: длину суффикса
 // хоста ему сообщает скрипт-помощник, который service worker ставит перед бандлом (см.
 // SUFFIX_LABELS_KEY в src/shared/scriptlet-keys.ts).
 
-import { lookupKeys, SUFFIX_LABELS_KEY } from '../shared/scriptlet-keys.ts';
+import {
+  isPatternKey,
+  lookupKeys,
+  matchesPattern,
+  SUFFIX_LABELS_KEY,
+} from '../shared/scriptlet-keys.ts';
 
 export {
   exactEntityKeys,
@@ -27,6 +32,8 @@ export interface ScriptletTable {
   readonly calls: readonly (readonly number[])[];
   /** Ключ (хост, «site.*», «host>>», «site.*>>») → вызовы и исключения. */
   readonly hosts: readonly (readonly [string, readonly number[]])[];
+  /** То же для ключей-выражений («/…/»): с каждым сверяется хост документа. */
+  readonly patterns?: readonly (readonly [string, readonly number[]])[];
   /** Вызовы для всех сайтов. */
   readonly generic: readonly number[];
   /** Ключи (как в hosts), где все скриптлеты отключены (#@#+js()). */
@@ -77,11 +84,15 @@ export function selectCalls(
   if (own === '') return [];
   const keys = lookupKeys(own, ancestors, suffixLabels);
   if ([...keys.apply, ...keys.exceptOnly].some((key) => table.off.includes(key))) return [];
+  if (table.off.some((key) => isPatternKey(key) && matchesPattern(key, own))) return [];
 
   const hosts = new Map(table.hosts);
   const refs = new Set<number>(table.generic);
   for (const key of keys.apply) {
     for (const ref of hosts.get(key) ?? []) refs.add(ref);
+  }
+  for (const [key, list] of table.patterns ?? []) {
+    if (matchesPattern(key, own)) for (const ref of list) refs.add(ref);
   }
   // Отрицательный номер (~n) — исключение вызова n.
   for (const key of keys.exceptOnly) {

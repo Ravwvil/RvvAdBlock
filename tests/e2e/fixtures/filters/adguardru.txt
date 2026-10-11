@@ -13,3 +13,6 @@ procedural.localhost#$?#.banner:contains(Купить) { remove: true; }
 [$path=tab=promo]procedural.localhost##.path-ad
 [$path=/\/procedural\.html\?tab=(promo|sale)/]procedural.localhost#$#.path-style { opacity: 0.25 !important; }
 [$path=|/procedural.html|]procedural.localhost##.path-main
+! AdGuard: выражение вместо домена — в модификаторе $domain.
+[$domain=/^mirror\d{1,2}\.localhost$/]##.site-only-ad
+[$domain=/^mirror\d{1,2}\.localhost$/]#%#//scriptlet('set-constant', 'patternAdg', 'true')

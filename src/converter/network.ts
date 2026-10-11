@@ -11,6 +11,7 @@ import {
   REQUEST_METHODS,
   type DnrAction,
   type DnrCondition,
+  type DnrHeaderCondition,
   type DnrRuleDraft,
   type DomainType,
   type RequestMethod,
@@ -139,7 +140,6 @@ const UNSUPPORTED_OPTIONS = new Set([
   'content',
   'extension',
   'genericblock',
-  'header',
   'hls',
   'inline-font',
   'inline-script',
@@ -221,6 +221,8 @@ interface ParsedOptions {
   csp: string | null;
   permissions: string | null;
   cookie: string | null;
+  /** $header=…: условие по заголовку ответа. */
+  header: DnrHeaderCondition | null;
 }
 
 /** Модификатор указан, но без значения (для исключений: «любое значение»). */
@@ -311,6 +313,24 @@ function splitOptions(text: string): string[] {
   return parts;
 }
 
+/**
+ * $header=имя[:значение] — фильтр действует на ответ с таким заголовком. Значение — маска DNR
+ * («*» — любые символы), «~значение» — заголовок есть, но значение другое. Значение-выражение
+ * («/…/») DNR не умеет; списки uBO дублируют такие фильтры масками.
+ */
+function parseHeaderOption(value: string): DnrHeaderCondition | Skip {
+  const colon = value.indexOf(':');
+  const header = (colon < 0 ? value : value.slice(0, colon)).trim().toLowerCase();
+  if (!/^[a-z0-9_-]+$/.test(header)) return skip('invalid-option-value', 'header');
+  const rest = colon < 0 ? '' : value.slice(colon + 1).trim();
+  const negated = rest.startsWith('~');
+  const pattern = negated ? rest.slice(1) : rest;
+  if (pattern === '') return negated ? skip('invalid-option-value', 'header') : { header };
+  if (/^\/.+\/i?$/.test(pattern)) return skip('unsupported-option', 'header-regex');
+  if (!VALID_HEADER_VALUE_RE.test(pattern)) return skip('invalid-option-value', 'header');
+  return negated ? { header, excludedValues: [pattern] } : { header, values: [pattern] };
+}
+
 function parseOptions(text: string): ParsedOptions | Skip {
   const options: ParsedOptions = {
     types: new Set(),
@@ -339,6 +359,7 @@ function parseOptions(text: string): ParsedOptions | Skip {
     csp: null,
     permissions: null,
     cookie: null,
+    header: null,
   };
   if (text === '') return options;
   for (const raw of splitOptions(text)) {
@@ -475,6 +496,12 @@ function parseOptions(text: string): ParsedOptions | Skip {
       case 'cookie':
         options.cookie = value ?? NO_VALUE;
         break;
+      case 'header': {
+        const header = parseHeaderOption(value ?? NO_VALUE);
+        if ('skip' in header) return header;
+        options.header = header;
+        break;
+      }
       case 'popup':
         if (!negated) options.popup = true;
         break;
@@ -1003,6 +1030,13 @@ function convertVariant(
   else if (options.notMethods.size > 0)
     base.excludedRequestMethods = uniqueSorted(options.notMethods);
   if (options.domainType) base.domainType = options.domainType;
+  if (options.header) {
+    // Подмену, правку адреса и заголовков по заголовку ответа не сделать: ответ уже получен.
+    if (modifier || options.document || options.elemhide || options.generichide) {
+      return skip('unsupported-option', 'header');
+    }
+    base.responseHeaders = [options.header];
+  }
 
   const allTypes = options.all ? ALL_RESOURCE_TYPES : [];
   const positive = uniqueSorted(

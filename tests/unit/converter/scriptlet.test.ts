@@ -107,15 +107,42 @@ describe('разбор скриптлетов', () => {
     expect(parse('youtube.com,vk.com##+js(set, a, 1)').include).toEqual(['vk.com']);
   });
 
-  it('неизвестные, JS-вставки AdGuard и домены-regex пропускаются', () => {
+  it('выражение вместо домена: uBO /…/ и AdGuard [$domain=/…/]', () => {
+    expect(parse('/^www\\.a\\d{1,2}\\.com$/,b.com,~/^m\\./##+js(nowoif)')).toMatchObject({
+      include: ['/^www\\.a\\d{1,2}\\.com$/', 'b.com'],
+      exclude: ['/^m\\./'],
+    });
+    expect(
+      parse("[$domain=/hdreska|rezka/|kino.com]#%#//scriptlet('set-constant', 'x', '1')").include,
+    ).toEqual(['/hdreska|rezka/', 'kino.com']);
+    // Выражение сверяется с хостом документа, а не страницы-предка.
+    expect(skipOf('/rezka/>>##+js(nowoif)')).toEqual({ skip: 'domain-syntax' });
+    expect(skipOf('a.com/page/##+js(nowoif)')).toEqual({ skip: 'domain-syntax' });
+  });
+
+  it('модификаторы AdGuard: $domain работает, $path и $url — нет', () => {
+    expect(parse("[$domain=a.com|b.com]#%#//scriptlet('set-constant', 'x', '1')").include).toEqual([
+      'a.com',
+      'b.com',
+    ]);
+    expect(skipOf("[$path=/maps]a.com#%#//scriptlet('set-constant', 'x', '1')")).toEqual({
+      skip: 'adguard-modifier',
+      detail: 'path',
+    });
+    expect(
+      skipOf("[$url=/^https:\\/\\/[0-9a-z]{5}\\.[a-z]{2}\\//]#%#//scriptlet('nowoif')"),
+    ).toEqual({
+      skip: 'adguard-modifier',
+      detail: 'url',
+    });
+  });
+
+  it('неизвестные и JS-вставки AdGuard пропускаются', () => {
     expect(skipOf('a.com##+js(nope-scriptlet)')).toEqual({
       skip: 'scriptlet-unknown',
       detail: 'nope-scriptlet',
     });
     expect(skipOf('a.com#%#window.ads = false;')).toEqual({ skip: 'js-injection' });
-    expect(skipOf('/^www\\.a\\d\\.com$/##+js(nowoif)')).toEqual({
-      skip: 'scriptlet-domain-syntax',
-    });
     // Обычная косметика — не скриптлет.
     expect(skipOf('a.com##.ad')).toBeNull();
   });

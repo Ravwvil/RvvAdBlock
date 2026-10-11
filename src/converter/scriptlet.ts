@@ -4,8 +4,9 @@
 // Код скриптлетов — uBlock Origin как есть (vendor/ubo), аргументы из списков — только данные.
 // Аргументы разбирает парсер uBO, имена сверяются с его таблицей скриптлетов: и то и другое
 // передаётся снаружи (ScriptletCatalog), потому что конвертер не зависит от vendor/.
-import { toAsciiHostname } from '../shared/domain.ts';
+import { isPatternKey } from '../shared/scriptlet-keys.ts';
 import type { ScriptletWorld } from '../shared/scriptlets.ts';
+import { domainKey, parseFilterScope } from './filter-domains.ts';
 import { skip, type Skip } from './reasons.ts';
 
 export type { ScriptletWorld };
@@ -28,8 +29,8 @@ export interface ScriptletCatalog {
 export interface ScriptletFilter {
   readonly exception: boolean;
   /**
-   * Где действует: хосты (punycode), entity «site.*», «host>>» (и во фреймах этой страницы),
-   * «*» — везде. У исключения пустой список означает «везде».
+   * Где действует: хосты (punycode), entity «site.*», выражения «/…/» для хоста, «host>>» (и во
+   * фреймах этой страницы), «*» — везде. У исключения пустой список означает «везде».
    */
   readonly include: readonly string[];
   /** «~host» — где не действует. */
@@ -76,31 +77,30 @@ export function parseScriptletFilter(
   const adg = ubo ? null : ADG_RE.exec(line);
   const match = ubo ?? adg;
   if (!match) return ADG_JS_RE.test(line) ? skip('js-injection') : null;
-  const domainsPart = match[1] ?? '';
   const exception = match[2] === '@';
   const body = (match[3] ?? '').trim();
+  const scope = parseFilterScope(match[1] ?? '');
+  if ('skip' in scope) return scope;
+  // Скриптлет выполняется до загрузки страницы и на весь документ: по пути его не ограничить.
+  if (scope.path) return skip('adguard-modifier', 'path');
 
   const include: string[] = [];
   const exclude: string[] = [];
-  for (const raw of domainsPart.split(',')) {
+  for (const raw of scope.items) {
     const item = raw.trim();
     if (item === '') continue;
     const negated = item.startsWith('~');
-    let name = negated ? item.slice(1) : item;
+    const name = negated ? item.slice(1) : item;
     if (name === '*') {
       if (!negated) include.push('*');
       continue;
     }
-    // Домен-regex и домен с путём (синтаксис uBO) в шаблоны регистрации не переводятся.
-    if (name.startsWith('/') || name.includes('/')) return skip('scriptlet-domain-syntax');
     const ancestors = name.endsWith('>>');
-    if (ancestors) name = name.slice(0, -2);
-    const entity = name.endsWith('.*');
-    if (entity) name = name.slice(0, -2);
-    const ascii = toAsciiHostname(name, { allowSingleLabel: true });
-    if (!ascii) return skip('invalid-domain');
-    const key = `${ascii}${entity ? '.*' : ''}${ancestors ? '>>' : ''}`;
-    (negated ? exclude : include).push(key);
+    const key = domainKey(ancestors ? name.slice(0, -2) : name);
+    if (typeof key !== 'string') return key;
+    // Выражение сверяется только с хостом самого документа.
+    if (ancestors && isPatternKey(key)) return skip('domain-syntax');
+    (negated ? exclude : include).push(ancestors ? `${key}>>` : key);
   }
 
   const excludedDomains = options.excludedDomains ?? [];

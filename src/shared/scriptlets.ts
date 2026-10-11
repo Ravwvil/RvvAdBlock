@@ -3,7 +3,8 @@
 // (MAIN — мир страницы, ISOLATED — изолированный мир расширения). Chrome внедряет его на
 // document_start, до скриптов страницы, только на хостах бандла.
 //
-// Правила с entity («site.*») и «host>>» в шаблоны регистрации не выражаются. Их бандлы (dynamic)
+// Правила с entity («site.*»), выражением вместо домена («/…/») и «host>>» в шаблоны регистрации
+// не выражаются. Их бандлы (dynamic)
 // service worker внедряет по запросу content script, когда хост документа подходит, и
 // запоминает хост: со следующего визита бандл зарегистрирован и на нём (LearnedHosts).
 //
@@ -16,7 +17,7 @@ import { findAllowlistEntry, isSiteProtected, restrictToSites } from './site-sco
 import { isIPv4 } from './domain.ts';
 import type { FilterListId } from './filter-lists.ts';
 import { entitySuffixLabels, hostKeys, type SuffixList } from './psl.ts';
-import { hostnameChain } from './scriptlet-keys.ts';
+import { hostnameChain, isPatternKey, matchesPattern } from './scriptlet-keys.ts';
 import type { Settings } from './settings.ts';
 
 export const SCRIPTLETS_DIR = 'scriptlets';
@@ -63,7 +64,7 @@ export interface ScriptletDynamicBundle {
   readonly list: FilterListId;
   readonly world: ScriptletWorld;
   readonly file: string;
-  /** Ключи «site.*», «host>>», «site.*>>», для которых в бандле есть вызовы. */
+  /** Ключи «site.*», «/выражение/», «host>>», «site.*>>», для которых в бандле есть вызовы. */
   readonly keys: readonly string[];
 }
 
@@ -218,7 +219,7 @@ export function scriptletRegistrations(
 /**
  * Бандлы entity и «host>>», которые нужно внедрить в документ с хостом own во вкладке с хостом
  * top: включённые списки, ключи подходят, сайт не в белом списке и не исключён. Entity — по
- * списку публичных суффиксов. Для фрейма известен только предок верхнего уровня; точный выбор по
+ * списку публичных суффиксов, выражение сверяется с хостом документа. Для фрейма известен только предок верхнего уровня; точный выбор по
  * всем предкам делает сам бандл. В режиме «selected» решает сайт вкладки: он должен быть включён.
  */
 export function dynamicBundlesFor(
@@ -238,9 +239,9 @@ export function dynamicBundlesFor(
   if (hostnameChain(own).some((host) => excluded.has(host))) return [];
   const keys = new Set(hostKeys(own, suffixes));
   if (top && top !== own) for (const key of hostKeys(top, suffixes)) keys.add(`${key}>>`);
-  return meta.dynamic.filter(
-    (bundle) => settings.rulesets[bundle.list] && bundle.keys.some((key) => keys.has(key)),
-  );
+  const fits = (key: string): boolean =>
+    isPatternKey(key) ? matchesPattern(key, own) : keys.has(key);
+  return meta.dynamic.filter((bundle) => settings.rulesets[bundle.list] && bundle.keys.some(fits));
 }
 
 /**

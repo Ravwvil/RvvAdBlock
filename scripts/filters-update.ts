@@ -2,7 +2,9 @@
 // суффиксов в vendor/psl/ и запускает конвертацию. Сеть используется ТОЛЬКО здесь, на этапе
 // сборки; расширение ничего не скачивает в рантайме.
 // Директивы !#include разворачиваются сразу (см. lib/includes.ts). Учитывает HTTPS_PROXY / NO_PROXY.
-//   node scripts/filters-update.ts [--only=<id списка>|psl]
+//   node scripts/filters-update.ts [--only=<id списка>|psl|regex]
+// --only=regex ничего не скачивает: заново проверяет regex уже скачанных списков (нужно, когда
+// конвертер начал понимать новые фильтры с regex-адресом).
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,8 +37,12 @@ if (!values.only || values.only === 'psl') {
   if (values.only === 'psl') process.exit(0);
 }
 
-const lists = FILTER_LISTS.filter((l) => !values.only || l.id === values.only);
-if (lists.length === 0) throw new Error(`Неизвестный список: ${values.only}`);
+const lists = FILTER_LISTS.filter(
+  (l) => values.only !== 'regex' && (!values.only || l.id === values.only),
+);
+if (lists.length === 0 && values.only !== 'regex') {
+  throw new Error(`Неизвестный список: ${values.only}`);
+}
 
 mkdirSync(RAW_DIR, { recursive: true });
 
@@ -93,6 +99,11 @@ if (verified) {
     'Chromium недоступен (выполните `npx playwright install chromium`). ' +
       'Непроверенные regex-правила не попадут в сборку.',
   );
+}
+
+if (values.only === 'regex') {
+  await runConversion({ profile: 'prod', outDir: join(ROOT, 'build', 'generated') });
+  process.exit(0);
 }
 
 // Код uBO (скриптлеты, заглушки для $redirect) — последний релиз, sha256 в vendor/ubo/meta.json.

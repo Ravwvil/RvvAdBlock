@@ -59,6 +59,13 @@ frameparent.localhost>>##+js(set, frameFlag, true)
 ! суффиксов есть platform.localhost), но не на чужом поддомене с тем же именем.
 ||entityad.localhost^$script,domain=entitysite.*
 entitysite.*##.entity-ad
+! Выражение вместо домена: с ним сверяется хост документа (поддомен «www» сюда не подходит).
+/^mirror\d+\.localhost$/##.entity-ad
+/^mirror\d+\.localhost$/##+js(set, patternFlag, true)
+! $header: ответ блокируется по заголовку — по имени, по маске значения, «~» — любое другое значение.
+||hdr.localhost^$script,header=x-ad-node
+||hdr.localhost^$script,header=X-Ad-Kind:pop*
+||hdr.localhost^$script,header=x-ad-mark:~safe
 ! Процедурная косметика и стили.
 procedural.localhost##.card:has-text(Реклама)
 procedural.localhost##.label:has-text(Спонсор):upward(2)

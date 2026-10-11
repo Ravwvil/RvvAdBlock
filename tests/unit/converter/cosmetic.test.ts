@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  adguardPathPattern,
-  parseCosmeticFilter,
-  type CosmeticFilter,
-} from '../../../src/converter/cosmetic.ts';
+import { parseCosmeticFilter, type CosmeticFilter } from '../../../src/converter/cosmetic.ts';
+import { adguardPathPattern } from '../../../src/converter/filter-domains.ts';
 import { isSkip } from '../../../src/converter/reasons.ts';
 
 function parsed(line: string): CosmeticFilter {
@@ -111,7 +108,6 @@ describe('пропуск неподдерживаемого', () => {
     ['example.com##.a}body{display:none', 'unsafe-selector'],
     ['[$app=org.example.app]example.com##.ad', 'adguard-modifier'],
     ['[$url=||example.com/page]##.ad', 'adguard-modifier'],
-    ['[$domain=/example\\d+\\.com/]##.ad', 'adguard-modifier'],
     // Домены задаются либо слева от «##», либо модификатором — не обоими способами.
     ['[$domain=example.org]example.com##.ad', 'adguard-modifier'],
     ['[$path=/page]example.com#@#.ad', 'adguard-modifier'],
@@ -131,10 +127,56 @@ describe('пропуск неподдерживаемого', () => {
     expect(parseCosmeticFilter('||example.com/#anchor')).toBeNull();
   });
 
-  it('косметика uBO с regex-доменом или путём пропускается, а не уходит в сетевые правила', () => {
-    expect(reason('/^www\\.example[a-z]+\\.xyz$/##.banner')).toBe('cosmetic-domain-syntax');
-    expect(reason('example.de/community/#@#img')).toBe('cosmetic-domain-syntax');
-    expect(reason('/ads/#foo##bar')).toBe('cosmetic-domain-syntax');
+  it('косметика с путём вместо домена пропускается, а не уходит в сетевые правила', () => {
+    expect(reason('example.de/community/#@#img')).toBe('domain-syntax');
+    expect(reason('/ads/#foo##bar')).toBe('domain-syntax');
+    // Выражение не закрыто или не разбирается.
+    expect(reason('/^www\\.example##.banner')).toBe('domain-syntax');
+    expect(reason('/exa(mple/##.banner')).toBe('domain-syntax');
+  });
+});
+
+describe('выражение вместо домена', () => {
+  it('uBO: /выражение/##селектор — ключ как в списке', () => {
+    expect(parsed('/^www\\.example[a-z0-9-]+\\.xyz$/##.banner')).toEqual({
+      exception: false,
+      include: ['/^www\\.example[a-z0-9-]+\\.xyz$/'],
+      exclude: [],
+      selector: '.banner',
+      kind: 'hide',
+    });
+  });
+
+  it('запятая и косая черта внутри выражения его не разрывают', () => {
+    expect(parsed('a.com,/site\\d{1,2}\\.[a-z]{3,7}/,~/^m\\./##.ad')).toMatchObject({
+      include: ['/site\\d{1,2}\\.[a-z]{3,7}/', 'a.com'],
+      exclude: ['/^m\\./'],
+    });
+    expect(parsed('/^a[/,]b$/##.ad').include).toEqual(['/^a[/,]b$/']);
+  });
+
+  it('исключение и процедурный фильтр', () => {
+    expect(parsed('/apl.*\\.me/#@#.ad')).toMatchObject({
+      exception: true,
+      include: ['/apl.*\\.me/'],
+    });
+    expect(parsed('/apl.*\\.me/##[onclick="adr();"]:upward(3)').kind).toBe('procedural');
+  });
+
+  it('AdGuard: [$domain=/выражение/], «|» и скобки внутри выражения', () => {
+    expect(parsed('[$domain=/^example\\d+\\.com/]##.ad').include).toEqual(['/^example\\d+\\.com/']);
+    expect(parsed('[$domain=/hd(reska|rezka)/|b.com]##.ad').include).toEqual([
+      '/hd(reska|rezka)/',
+      'b.com',
+    ]);
+    expect(parsed('[$domain=/mi?x\\d{0,2}\\.(net|com)/,path=/embed]##.ad')).toMatchObject({
+      include: ['/mi?x\\d{0,2}\\.(net|com)/'],
+      kind: 'procedural',
+    });
+    // Скобки класса символов AdGuard не экранирует: блок кончается последней «]».
+    expect(parsed('[$domain=/^www\\.x[a-z0-9-]+\\.xyz$/]##.ad').include).toEqual([
+      '/^www\\.x[a-z0-9-]+\\.xyz$/',
+    ]);
   });
 });
 

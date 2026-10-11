@@ -25,6 +25,7 @@ import {
 } from '../shared/cosmetic-format.ts';
 import type { FilterListId } from '../shared/filter-lists.ts';
 import type { ProceduralFilter } from '../shared/procedural.ts';
+import { isPatternKey } from '../shared/scriptlet-keys.ts';
 import type { CosmeticFilter } from './cosmetic.ts';
 import type { HostException } from './network.ts';
 
@@ -129,6 +130,7 @@ export function buildCosmetic(
   const genericWithoutCss = new Map<FilterListId, string>();
   /** Общие селекторы уже обработанных списков — для поиска повторов. */
   const genericOfEarlier: [FilterListId, ReadonlySet<string>][] = [];
+  const patterns = new Set<string>();
   const shards = new Map<FilterListId, Shard[]>();
   const stats = new Map<FilterListId, CosmeticListStats>();
 
@@ -192,6 +194,7 @@ export function buildCosmetic(
     const byKey = <T>(map: Map<string, T> | undefined): [string, T][] =>
       [...(map ?? new Map<string, T>())].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     for (const domain of domains) {
+      if (isPatternKey(domain)) patterns.add(domain);
       const entry: {
         h?: string[];
         x?: string[];
@@ -287,6 +290,7 @@ export function buildCosmetic(
       shardCount,
       elemhide: [...elemhide].sort(),
       generichide: [...generichide].sort(),
+      patterns: [...patterns].sort(),
       lists,
     },
     genericCss,

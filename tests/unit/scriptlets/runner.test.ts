@@ -116,6 +116,27 @@ describe('selectCalls', () => {
     expect(selectCalls(base, 'site.net')).toEqual([]);
   });
 
+  it('выражение вместо домена сверяется с хостом документа; его исключение и отключение', () => {
+    const patterned = table({
+      calls: [[0], [0]],
+      hosts: [['m.kino7.com', [~1]]],
+      patterns: [
+        ['/^(www|m)\\.kino\\d+\\.com$/', [0, 1]],
+        ['/^m\\./', [~0]],
+      ],
+      off: ['/kino99/'],
+    });
+    expect(selectCalls(patterned, 'www.kino7.com')).toEqual([0, 1]);
+    // «~/^m\\./» снимает вызов 0, «~m.kino7.com» — вызов 1.
+    expect(selectCalls(patterned, 'm.kino7.com')).toEqual([]);
+    expect(selectCalls(patterned, 'm.kino8.com')).toEqual([1]);
+    // Хост фрейма-предка под выражение не подпадает, поддомен без «www» — тоже.
+    expect(selectCalls(patterned, 'player.io', ['www.kino7.com'])).toEqual([]);
+    expect(selectCalls(patterned, 'kino7.com')).toEqual([]);
+    // «/kino99/#@#+js()» отключает все скриптлеты.
+    expect(selectCalls(patterned, 'www.kino99.com')).toEqual([]);
+  });
+
   it('«host>>» — во фреймах страниц этого хоста', () => {
     expect(selectCalls(base, 'player.io', ['frame.host'])).toEqual([3]);
     expect(selectCalls(base, 'frame.host')).toEqual([]);

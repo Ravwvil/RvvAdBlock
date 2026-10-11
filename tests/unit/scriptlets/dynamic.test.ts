@@ -25,7 +25,7 @@ const meta: ScriptletsMeta = {
       list: 'adguardru',
       world: 'ISOLATED',
       file: 'scriptlets/adguardru/isolated-dyn-remove-class.js',
-      keys: ['kino.*'],
+      keys: ['kino.*', '/^rezka\\d+\\.ag$/'],
     },
   ],
   excludedHosts: ['youtube.com'],
@@ -49,6 +49,15 @@ describe('dynamicBundlesFor', () => {
     // Сама страница anime.site под «anime.site>>» не подпадает.
     expect(dynamicBundlesFor(meta, settings(), 'anime.site', 'anime.site', TEST_PSL)).toEqual([]);
     expect(dynamicBundlesFor(meta, settings(), 'other.org', null, TEST_PSL)).toEqual([]);
+  });
+
+  it('выражение вместо домена — по хосту самого документа', () => {
+    const match = (own: string, top: string | null = own) =>
+      ids(dynamicBundlesFor(meta, settings(), own, top, TEST_PSL));
+    expect(match('rezka12.ag')).toEqual(['rvv-sl-adguardru-isolated-dyn-remove-class']);
+    expect(match('www.rezka12.ag')).toEqual([]);
+    // Фрейм другого сайта на такой странице под выражение не подпадает.
+    expect(match('player.io', 'rezka12.ag')).toEqual([]);
   });
 
   it('entity — сайт на любом публичном суффиксе, но не чужой поддомен с тем же именем', () => {

@@ -253,6 +253,53 @@ describe('модификаторы', () => {
   });
 });
 
+describe('$header — условие по заголовку ответа', () => {
+  it('только имя: заголовок есть в ответе; имя — в нижнем регистре', () => {
+    expect(single('||a.com/x.js$script,header=X-Ad-Node').rule).toEqual({
+      priority: 1,
+      action: { type: 'block' },
+      condition: {
+        urlFilter: '||a.com/x.js',
+        resourceTypes: ['script'],
+        responseHeaders: [{ header: 'x-ad-node' }],
+      },
+    });
+  });
+
+  it('значение — маска DNR как есть; «~» — заголовок есть, но значение другое', () => {
+    expect(
+      single('||a.com^$header=link:*/>;rel=preconnect').rule.condition.responseHeaders,
+    ).toEqual([{ header: 'link', values: ['*/>;rel=preconnect'] }]);
+    expect(single('||a.com^$header=via:~1.1 google').rule.condition.responseHeaders).toEqual([
+      { header: 'via', excludedValues: ['1.1 google'] },
+    ]);
+  });
+
+  it('исключение @@ и regex-адрес; с условием по заголовку правила «||host^» не сливаются с обычными', () => {
+    const allow = single('@@||a.com^$header=x-ok');
+    expect(allow.rule.action.type).toBe('allow');
+    expect(allow.rule.condition.responseHeaders).toEqual([{ header: 'x-ok' }]);
+    expect(
+      single('/^https:\\/\\/[a-z]{8}\\.com\\/x\\.js$/$script,3p,match-case,header=x-77-pop').rule
+        .condition,
+    ).toMatchObject({ isUrlFilterCaseSensitive: true, responseHeaders: [{ header: 'x-77-pop' }] });
+  });
+
+  it.each([
+    // Значение-выражение DNR не умеет.
+    ['||a.com^$header=etag:/^W\\/"[0-9a-f]{32}"$/', 'unsupported-option', 'header-regex'],
+    ['||a.com^$header', 'invalid-option-value', 'header'],
+    ['||a.com^$header=:value', 'invalid-option-value', 'header'],
+    ['||a.com^$header=via:~', 'invalid-option-value', 'header'],
+    // Подменить запрос или поправить заголовки по уже полученному ответу нельзя.
+    ['||a.com^$script,redirect=noopjs,header=x', 'unsupported-option', 'header'],
+    ['||a.com^$removeparam=utm,header=x', 'unsupported-option', 'header'],
+    ['@@||a.com^$document,header=x', 'unsupported-option', 'header'],
+  ])('%s → %s:%s', (line, reason, detail) => {
+    expect(skipped(line)).toEqual({ skip: reason, detail });
+  });
+});
+
 describe('регулярные выражения', () => {
   const allowAll: RegexVerifier = () => null;
 
@@ -299,7 +346,6 @@ describe('пропуск неподдерживаемого', () => {
     ['$popup', 'too-broad'],
     ['*$popup,third-party', 'too-broad'],
     ['||a.com^$badfilter', 'badfilter'],
-    ['||a.com^$header=via:1.1', 'unsupported-option'],
     ['||a.com^$urlskip=?url', 'unsupported-option'],
     ['||a.com^$strict1p', 'unsupported-option'],
     ['||a.com^$replace=/a/b/', 'unsupported-option'],
@@ -315,7 +361,10 @@ describe('пропуск неподдерживаемого', () => {
   });
 
   it('деталь причины содержит имя модификатора', () => {
-    expect(skipped('||a.com^$header=x')).toEqual({ skip: 'unsupported-option', detail: 'header' });
+    expect(skipped('||a.com^$urlskip=?url')).toEqual({
+      skip: 'unsupported-option',
+      detail: 'urlskip',
+    });
   });
 
   it('пустой модификатор «$_» (AdGuard, uBO) ничего не меняет', () => {
