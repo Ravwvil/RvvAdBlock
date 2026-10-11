@@ -49,14 +49,46 @@
 }
 
 .counter {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
   margin: 12px 0;
   padding: 10px 12px;
   border-radius: var(--radius);
   background: var(--surface);
+}
+
+.counter__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+
+.counter__details {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.counter__details summary {
+  cursor: pointer;
+}
+
+.counter__lists {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.counter__lists li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+
+.counter__lists li span:last-child {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
 }
 
 .counter__label {

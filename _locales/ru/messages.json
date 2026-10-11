@@ -22,6 +22,11 @@
   "popupStatusGlobalOff": { "message": "Расширение выключено" },
   "popupBlocked": { "message": "Заблокировано на странице" },
   "popupBlockedUnknown": { "message": "Число недоступно для этой страницы" },
+  "popupBlockedByList": { "message": "По спискам" },
+  "popupBlockedEntity": {
+    "message": "Правила для зеркал сайтов (site.*)",
+    "description": "Строка разбивки: динамические правила для доменов вида site.*"
+  },
   "popupSiteToggle": { "message": "Защита на этом сайте" },
   "popupAllowedBy": {
     "message": "Сайт в белом списке по записи «$ENTRY$».",

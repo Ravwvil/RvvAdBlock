@@ -1,7 +1,9 @@
-// Popup: текущий сайт, статус защиты, переключатели, число заблокированного на странице,
+// Popup: текущий сайт, статус защиты, переключатели, число заблокированного на странице (всего и
+// по спискам),
 // подсказка о встроенном плеере YouTube, возраст списков фильтров.
 import { findAllowlistEntry, isSiteProtected } from '../shared/allowlist.ts';
 import { httpHostOf } from '../shared/domain.ts';
+import { DYNAMIC_RULESET_ID } from '../shared/entity-rules.ts';
 import { listsAge } from '../shared/filters-age.ts';
 import type { FiltersMeta } from '../shared/filters-meta.ts';
 import type { UiRequest } from '../shared/messages.ts';
@@ -9,7 +11,7 @@ import { toUnicodeHostname } from '../shared/punycode.ts';
 import { canonicalAllowlistHost, enabledLists, type Settings } from '../shared/settings.ts';
 import { uncoveredYoutubeDomains } from '../shared/youtube.ts';
 import { blockedOnPage } from '../ui/blocked-count.ts';
-import { byId, isSwitchOn, setSwitch } from '../ui/dom.ts';
+import { byId, h, isSwitchOn, setSwitch } from '../ui/dom.ts';
 import { applyI18n, relativeDays, t } from '../ui/i18n.ts';
 import { call, errorCode, loadFiltersMeta } from '../ui/rpc.ts';
 
@@ -23,6 +25,8 @@ const hostEl = byId('site-host');
 const statusEl = byId('site-status');
 const statusTextEl = byId('site-status-text');
 const countEl = byId('blocked-count');
+const blockedDetails = byId('blocked-details');
+const blockedLists = byId('blocked-lists');
 const siteToggle = byId<HTMLButtonElement>('site-toggle');
 const globalToggle = byId<HTMLButtonElement>('global-toggle');
 const allowedByEl = byId('allowed-by');
@@ -160,9 +164,19 @@ async function showShortcut(): Promise<void> {
 }
 
 async function showBlockedCount(meta: FiltersMeta): Promise<void> {
-  const count = tab?.host ? await blockedOnPage(tab.id, meta) : null;
-  countEl.textContent = count === null ? '—' : count.toLocaleString(t('langCode'));
-  countEl.title = count === null ? t('popupBlockedUnknown') : '';
+  const blocked = tab?.host ? await blockedOnPage(tab.id, meta) : null;
+  const number = (value: number): string => value.toLocaleString(t('langCode'));
+  countEl.textContent = blocked === null ? '—' : number(blocked.total);
+  countEl.title = blocked === null ? t('popupBlockedUnknown') : '';
+  // Разбивка по спискам: какой список сколько заблокировал.
+  const titles = new Map<string, string>(meta.lists.map((list) => [list.id, list.title]));
+  titles.set(DYNAMIC_RULESET_ID, t('popupBlockedEntity'));
+  blockedLists.replaceChildren(
+    ...(blocked?.lists ?? []).map(({ id, count }) =>
+      h('li', {}, h('span', {}, titles.get(id) ?? id), h('span', {}, number(count))),
+    ),
+  );
+  blockedDetails.hidden = !blocked || blocked.total === 0;
 }
 
 siteToggle.addEventListener('click', () => {

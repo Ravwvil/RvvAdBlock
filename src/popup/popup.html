@@ -37,9 +37,15 @@
         </p>
       </section>
 
-      <section class="counter" aria-live="polite">
-        <span class="counter__label" data-i18n="popupBlocked"></span>
-        <span id="blocked-count" class="counter__value">…</span>
+      <section class="counter">
+        <p class="counter__row" aria-live="polite">
+          <span class="counter__label" data-i18n="popupBlocked"></span>
+          <span id="blocked-count" class="counter__value">…</span>
+        </p>
+        <details id="blocked-details" class="counter__details" hidden>
+          <summary data-i18n="popupBlockedByList"></summary>
+          <ul id="blocked-lists" class="counter__lists"></ul>
+        </details>
       </section>
 
       <section class="controls">

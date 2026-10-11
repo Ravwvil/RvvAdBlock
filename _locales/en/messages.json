@@ -22,6 +22,11 @@
   "popupStatusGlobalOff": { "message": "The extension is turned off" },
   "popupBlocked": { "message": "Blocked on this page" },
   "popupBlockedUnknown": { "message": "Count unavailable for this page" },
+  "popupBlockedByList": { "message": "By list" },
+  "popupBlockedEntity": {
+    "message": "Rules for site mirrors (site.*)",
+    "description": "Breakdown row: dynamic rules for domains like site.*"
+  },
   "popupSiteToggle": { "message": "Protection on this site" },
   "popupAllowedBy": {
     "message": "This site is allowlisted by the entry “$ENTRY$”.",
