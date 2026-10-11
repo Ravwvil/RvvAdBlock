@@ -6,13 +6,14 @@ import {
   type ScriptletFilter,
   type ScriptletParseOptions,
 } from '../../../src/converter/scriptlet.ts';
+import { withAdguardScriptlets } from '../../../scripts/lib/adguard-vendor.ts';
 import { loadScriptletLibrary, type ScriptletLibrary } from '../../../scripts/lib/ubo-vendor.ts';
 
 let library: ScriptletLibrary;
 let options: ScriptletParseOptions;
 
 beforeAll(async () => {
-  library = await loadScriptletLibrary();
+  library = withAdguardScriptlets(await loadScriptletLibrary());
   options = { catalog: library.catalog, trusted: true };
 });
 
@@ -134,6 +135,41 @@ describe('разбор скриптлетов', () => {
       skip: 'adguard-modifier',
       detail: 'url',
     });
+  });
+
+  it('скриптлеты AdGuard, которых нет в uBO; trusted-* — только из доверенного списка', () => {
+    expect(
+      parse("a.com#%#//scriptlet('prevent-element-src-loading', 'script', 'ads.js')"),
+    ).toMatchObject({
+      scriptlet: { name: 'prevent-element-src-loading', world: 'MAIN', requiresTrust: false },
+      args: ['script', 'ads.js'],
+    });
+    const trusted = "a.com#%#//scriptlet('trusted-json-set', 'JSON.parse', 'vast', '0')";
+    expect(parse(trusted).scriptlet?.requiresTrust).toBe(true);
+    expect(skipOf(trusted, { trusted: false })).toEqual({
+      skip: 'scriptlet-untrusted',
+      detail: 'trusted-json-set',
+    });
+  });
+
+  it('trusted-create-element: элемент с кодом из списка не создаётся', () => {
+    const rule = (args: string): string => `a.com#%#//scriptlet('trusted-create-element', ${args})`;
+    expect(parse(rule("'body', 'div', 'class=\"x\"'")).scriptlet?.name).toBe(
+      'trusted-create-element',
+    );
+    for (const args of [
+      "'body', 'script', '', 'window.ads = 1'",
+      "'head', 'SCRIPT', 'src=\"https://cdn.example/a.js\"'",
+      "'body', 'img', 'src=\"x\" onerror=\"go()\"'",
+      "'body', 'iframe', 'srcdoc=\"<p>x</p>\"'",
+      "'body', 'a', 'href=\"javascript:go()\"'",
+    ]) {
+      expect(skipOf(rule(args)), args).toEqual({ skip: 'js-injection' });
+    }
+    // Исключение такого правила разбирается: оно ничего не выполняет.
+    expect(
+      parse("a.com#@%#//scriptlet('trusted-create-element', 'body', 'script', '', 'x')").exception,
+    ).toBe(true);
   });
 
   it('неизвестные и JS-вставки AdGuard пропускаются', () => {

@@ -1,9 +1,10 @@
 // Разбор скриптлетов из списков: uBO «домены##+js(имя, аргументы…)» и «домены#@#+js(…)»,
 // AdGuard «домены#%#//scriptlet('имя', 'аргумент'…)» и «#@%#//scriptlet(…)».
 //
-// Код скриптлетов — uBlock Origin как есть (vendor/ubo), аргументы из списков — только данные.
-// Аргументы разбирает парсер uBO, имена сверяются с его таблицей скриптлетов: и то и другое
-// передаётся снаружи (ScriptletCatalog), потому что конвертер не зависит от vendor/.
+// Код скриптлетов — uBlock Origin как есть (vendor/ubo), а для имён, которых в нём нет, — AdGuard
+// Scriptlets (vendor/adguard); аргументы из списков — только данные. Аргументы разбирает парсер
+// uBO, имена сверяются с таблицей скриптлетов: и то и другое передаётся снаружи
+// (ScriptletCatalog), потому что конвертер не зависит от vendor/.
 import { isPatternKey } from '../shared/scriptlet-keys.ts';
 import type { ScriptletWorld } from '../shared/scriptlets.ts';
 import { domainKey, parseFilterScope } from './filter-domains.ts';
@@ -12,7 +13,7 @@ import { skip, type Skip } from './reasons.ts';
 export type { ScriptletWorld };
 
 export interface ScriptletInfo {
-  /** Каноническое имя uBO: «set-constant.js». */
+  /** Каноническое имя: uBO — «set-constant.js», AdGuard — «prevent-element-src-loading». */
   readonly name: string;
   readonly world: ScriptletWorld;
   /** «Доверенный» скриптлет (trusted-*): только из списков uBO и AdGuard. */
@@ -55,6 +56,19 @@ const ADG_JS_RE = /^[^\s]*?#@?%#/;
 /** Строка — правило со скриптлетом (или внедрением JS), даже если его не удастся разобрать. */
 export function isScriptletLine(line: string): boolean {
   return UBO_RE.test(line) || ADG_JS_RE.test(line);
+}
+
+/**
+ * Вызов вставил бы на страницу код из списка: trusted-create-element с тегом <script>, обработчиком
+ * события (on…=), srcdoc или адресом javascript:. Произвольный JS из списков не выполняется.
+ */
+function injectsCode(name: string, args: readonly string[]): boolean {
+  if (name !== 'trusted-create-element') return false;
+  const [, tag = '', attributes = ''] = args;
+  return (
+    tag.trim().toLowerCase() === 'script' ||
+    /(?:^|\s)on\w+\s*=|srcdoc\s*=|javascript:/i.test(attributes)
+  );
 }
 
 /**
@@ -107,6 +121,7 @@ export function parseScriptletFilter(
   const name = adg ? rawName.replace(/^ubo-/, '') : rawName;
   const scriptlet = options.catalog.resolve(name);
   if (!scriptlet) return skip('scriptlet-unknown', name.replace(/\.js$/, ''));
+  if (!exception && injectsCode(scriptlet.name, args)) return skip('js-injection');
   if (scriptlet.requiresTrust && !options.trusted && !exception) {
     return skip('scriptlet-untrusted', scriptlet.name.replace(/\.js$/, ''));
   }

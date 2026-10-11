@@ -18,3 +18,5 @@ procedural.localhost#$?#.banner:contains(Купить) { remove: true; }
 [$domain=/^mirror\d{1,2}\.localhost$/]#%#//scriptlet('set-constant', 'patternAdg', 'true')
 ! Правило для YouTube не из списка uBO: на YouTube не выполняется ни при каких настройках.
 youtube.localhost#%#//scriptlet('set-constant', 'ytAdgFlag', 'true')
+! Скриптлет, которого нет в uBlock Origin: выполняется кодом AdGuard Scriptlets (vendor/adguard).
+scriptlets.localhost#%#//scriptlet('prevent-element-src-loading', 'img', 'adg-blocked')

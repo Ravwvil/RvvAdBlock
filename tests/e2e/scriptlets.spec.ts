@@ -83,6 +83,33 @@ test.describe('скриптлеты из списков (код uBO)', () => {
     expect(own.genericFlag).toBeUndefined();
   });
 
+  test('скриптлет AdGuard, которого нет в uBO, выполняется кодом AdGuard Scriptlets', async ({
+    extension,
+    server,
+  }) => {
+    /** Адрес, который получит картинка, созданная страницей с таким src. */
+    const srcOf = (page: Page, src: string): Promise<string> =>
+      page.evaluate((value) => {
+        const img = document.createElement('img');
+        img.src = value;
+        document.body.append(img);
+        return img.src;
+      }, src);
+
+    // prevent-element-src-loading: адрес из правила подменяется пустой картинкой, запрос не уходит.
+    const { page } = await openScriptletsPage(extension, server, 'scriptlets.localhost');
+    expect(await srcOf(page, '/img/adg-blocked.png')).toMatch(/^data:image\/gif;base64,/);
+    expect(await srcOf(page, '/img/adg-plain.png')).toMatch(/\/img\/adg-plain\.png$/);
+    await expect
+      .poll(() => server.requests.some((r) => r.path === '/img/adg-plain.png'))
+      .toBe(true);
+    expect(server.requests.some((r) => r.path === '/img/adg-blocked.png')).toBe(false);
+
+    // На другом сайте правило не действует.
+    const other = await openScriptletsPage(extension, server, 'site.localhost');
+    expect(await srcOf(other.page, '/img/adg-blocked.png')).toMatch(/\/img\/adg-blocked\.png$/);
+  });
+
   test('YouTube: правила uBO из списков вместо встроенного скрипта', async ({
     extension,
     server,

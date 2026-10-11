@@ -95,9 +95,9 @@ test.describe('popup: что заблокировано на странице', 
     const withScriptlets = await popupFor('scriptlets.localhost', '/scriptlets.html');
     await withScriptlets.locator('#site-details summary').click();
     await expect(withScriptlets.locator('#site-details-list li')).toHaveText([
-      `${scriptletsLabel}8`,
-      'abort-on-property-read, json-prune, json-prune-fetch-response, m3u-prune, remove-class, ' +
-        'set-constant, trusted-set-constant, xml-prune',
+      `${scriptletsLabel}9`,
+      'abort-on-property-read, json-prune, json-prune-fetch-response, m3u-prune, ' +
+        'prevent-element-src-loading, remove-class, set-constant, trusted-set-constant, xml-prune',
     ]);
 
     // Для сайта в списках ничего нет — блока нет.

@@ -6,13 +6,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compileList } from '../../src/converter/compile.ts';
 import type { ScriptletTable } from '../../src/scriptlets/runner.ts';
 import { writeScriptletBundles } from '../../scripts/lib/scriptlet-bundles.ts';
+import { withAdguardScriptlets } from '../../scripts/lib/adguard-vendor.ts';
 import { loadScriptletLibrary, type ScriptletLibrary } from '../../scripts/lib/ubo-vendor.ts';
 
 let library: ScriptletLibrary;
 let dir: string;
 
 beforeAll(async () => {
-  library = await loadScriptletLibrary();
+  library = withAdguardScriptlets(await loadScriptletLibrary());
   dir = mkdtempSync(join(tmpdir(), 'rvv-sl-'));
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -55,7 +56,7 @@ describe('writeScriptletBundles', () => {
         { id: 'adguardru', filters: filters('sub.b.com#@#+js(set, x, 1)\nbank.com#@#+js()') },
       ],
       library,
-      { excludedHosts: ['youtube.com'], uboVersion: 'test' },
+      { excludedHosts: ['youtube.com'] },
     );
 
     expect(meta.excludedHosts).toEqual(['youtube.com']);
@@ -107,5 +108,54 @@ describe('writeScriptletBundles', () => {
     expect(code).toContain('function noWindowOpenIf(');
     // Код других скриптлетов в общий бандл не попадает.
     expect(code).not.toContain('function setConstant(');
+  });
+});
+
+describe('скриптлеты AdGuard, которых нет в uBO', () => {
+  it('собираются в те же бандлы: код AdGuard как есть, заголовок называет оба источника', async () => {
+    const { meta } = await writeScriptletBundles(
+      dir,
+      [
+        {
+          id: 'adguardbase',
+          filters: filters(
+            [
+              "a.com#%#//scriptlet('prevent-element-src-loading', 'script', 'ads.js')",
+              "a.com#%#//scriptlet('set-constant', 'x', '1')",
+              "site.*#%#//scriptlet('hide-in-shadow-dom', '.ad')",
+            ].join('\n'),
+          ),
+        },
+      ],
+      library,
+      { excludedHosts: [] },
+    );
+    expect(meta.bundles.map((b) => [b.id, b.world, b.scriptlet])).toEqual([
+      [
+        'rvv-sl-adguardbase-main-prevent-element-src-loading',
+        'MAIN',
+        'prevent-element-src-loading',
+      ],
+      ['rvv-sl-adguardbase-main-set-constant', 'MAIN', 'set-constant'],
+    ]);
+    expect(meta.dynamic.map((b) => b.scriptlet)).toEqual(['hide-in-shadow-dom']);
+
+    const file = 'scriptlets/adguardbase/main-prevent-element-src-loading.js';
+    const code = readFileSync(join(dir, file), 'utf8');
+    expect(code.split('\n')[0]).toMatch(
+      /Код скриптлетов — AdGuard Scriptlets v[\d.]+ \(GPL-3\.0\)/,
+    );
+    expect(code).toContain('function preventElementSrcLoading(source, tagName, match)');
+    // Обёртка передаёт функции AdGuard описание вызова и аргументы из списка.
+    expect(code).toContain(
+      'return preventElementSrcLoading({ name: "prevent-element-src-loading", args, engine: "extension"',
+    );
+    expect(tableOf(file)).toMatchObject({ args: ['script', 'ads.js'], hosts: [['a.com', [0]]] });
+    // Бандл скриптлета uBO кода AdGuard не содержит, и заголовок у него свой.
+    const ubo = readFileSync(join(dir, 'scriptlets/adguardbase/main-set-constant.js'), 'utf8');
+    expect(ubo.split('\n')[0]).toMatch(
+      /Код скриптлетов — uBlock Origin [\d.]+ \(GPL-3\.0-or-later\)/,
+    );
+    expect(ubo).not.toContain('vendor/adguard');
   });
 });

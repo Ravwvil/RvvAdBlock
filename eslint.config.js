@@ -33,7 +33,7 @@ export default tseslint.config(
       'build/',
       'artifacts/',
       'filters/raw/',
-      // Код uBlock Origin как есть (см. CLAUDE.md и scripts/lib/ubo-vendor.ts).
+      // Чужой код как есть: uBlock Origin, AdGuard Scriptlets (см. CLAUDE.md и scripts/lib/vendor.ts).
       'vendor/',
       'test-results/',
       'playwright-report/',

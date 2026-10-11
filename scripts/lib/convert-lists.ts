@@ -35,6 +35,7 @@ import { MAX_NUMBER_OF_UNSAFE_DYNAMIC_RULES } from '../../src/shared/dnr-limits.
 import { POPUPS_DIR, popupListPath } from '../../src/shared/popups.ts';
 import { PSL_PATH } from '../../src/shared/psl.ts';
 import type { RulesetResource } from './manifest.ts';
+import { verifyAdguardVendor, withAdguardScriptlets } from './adguard-vendor.ts';
 import { ROOT } from './paths.ts';
 import { buildSuffixList } from './psl.ts';
 import { readRawList } from './raw-lists.ts';
@@ -118,9 +119,10 @@ export const E2E_YOUTUBE_DOMAINS: readonly string[] = ['youtube.localhost'];
 export async function runConversion(options: ConversionOptions): Promise<ConversionResult> {
   const rawDir = rawListsDir(options.profile);
   const verifyRegex = regexVerifierFromFile(rawDir);
-  const ubo = verifyUboVendor();
+  verifyUboVendor();
+  verifyAdguardVendor();
   const redirects = await loadRedirectCatalog();
-  const scriptletLibrary = await loadScriptletLibrary();
+  const scriptletLibrary = withAdguardScriptlets(await loadScriptletLibrary());
   const reports: ListReport[] = [];
   const raws = FILTER_LISTS.map((list) => ({ list, raw: readRawList(rawDir, list.id) }));
 
@@ -149,7 +151,7 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
     options.outDir,
     compiledLists.map((c) => ({ id: c.list.id, filters: c.compiled.scriptlets })),
     scriptletLibrary,
-    { excludedHosts: [...new Set(documentHosts)], uboVersion: ubo.version },
+    { excludedHosts: [...new Set(documentHosts)] },
   );
   const modifierExceptions = compiledLists.flatMap((c) => c.compiled.modifierExceptions);
   // $redirect-rule («подменить, если заблокировано») остаётся только для хостов, которые

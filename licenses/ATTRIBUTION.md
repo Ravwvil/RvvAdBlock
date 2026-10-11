@@ -117,6 +117,18 @@ RvvAdBlock включает правила, полученные из переч
   - модули скриптлетов `src/js/resources/` и их зависимости `arglist-parser.js`, `jsonpath.js`,
     `urlskip.js`.
 
+## Код AdGuard Scriptlets: скриптлеты, которых нет в uBlock Origin
+
+- Авторы: AdGuard Software Ltd. и участники проекта — <https://github.com/AdguardTeam/Scriptlets>
+- Лицензия: GNU GPL v3 — <https://github.com/AdguardTeam/Scriptlets/blob/master/LICENSE>.
+  Текст: [GPL-3.0.txt](GPL-3.0.txt).
+- Что входит в пакет **без изменений** (каталог `vendor/adguard/` репозитория, версия и sha256
+  каждого файла — в `vendor/adguard/meta.json`): функции скриптлетов из `src/scriptlets/` и их
+  вспомогательные функции из `src/helpers/` — только те, которые нужны правилам списков и которых
+  нет в uBlock Origin (`prevent-element-src-loading`, `hide-in-shadow-dom`, `trusted-json-set` и
+  др.). В пакете они лежат внутри бандлов `scriptlets/<список>/…`; источник кода назван в первой
+  строке каждого бандла.
+
 ## Список публичных суффиксов
 
 - Авторы: Mozilla Foundation и участники проекта Public Suffix List — <https://publicsuffix.org/>

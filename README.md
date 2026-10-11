@@ -66,8 +66,9 @@
 ## Чего расширение принципиально не делает
 
 - Не выполняет произвольный JavaScript из списков (`#%#` без `//scriptlet`) и ничего не загружает.
-  Скриптлеты — это только код uBlock Origin из пакета, из списков берутся лишь имя скриптлета и
-  аргументы (данные). `trusted-*` скриптлеты допускаются только из списков uBO и AdGuard.
+  Скриптлеты — это только код uBlock Origin и AdGuard Scriptlets из пакета, из списков берутся
+  лишь имя скриптлета и аргументы (данные). Правила, которые вставили бы на страницу код из списка
+  (`trusted-create-element` со `<script>` или обработчиком события), пропускаются. `trusted-*` скриптлеты допускаются только из списков uBO и AdGuard.
 - Не поддерживает пользовательские правила фильтрации, есть только список сайтов с защитой и белый
   список.
 - Не загружает код или правила из сети во время работы и не обновляет списки автоматически. Списки
@@ -322,7 +323,7 @@ npx playwright install chromium   # один раз: нужен для пров�
 npm run filters:update            # нужен интернет; учитывает HTTPS_PROXY / NO_PROXY
 npm run build                     # или npm run package
 npm test                          # убедиться, что всё работает
-git add filters/raw vendor/ubo && git commit -m "Обновление списков фильтров"
+git add filters/raw vendor && git commit -m "Обновление списков фильтров"
 ```
 
 Что делает `npm run filters:update`:
@@ -343,16 +344,19 @@ git add filters/raw vendor/ubo && git commit -m "Обновление списк
    (`web_accessible_resources/`), таблицу их имён и псевдонимов AdGuard (`redirect-resources.js`) и
    модули скриптлетов (`js/resources/`). Файлы берутся как есть, sha256 каждого записывается в
    `vendor/ubo/meta.json`. Сборка сверяет суммы: ручная правка или лишний файл роняют её.
-4. Скачивает список публичных суффиксов (<https://publicsuffix.org/>) в
+4. Скачивает последний релиз AdGuard Scriptlets в `vendor/adguard/`: исходники скриптлетов и их
+   вспомогательных функций (`src/scriptlets/`, `src/helpers/`) и лицензию — тоже как есть, с sha256
+   в `vendor/adguard/meta.json`. Обновить только его: `npm run filters:update -- --only=adguard`.
+5. Скачивает список публичных суффиксов (<https://publicsuffix.org/>) в
    `vendor/psl/public_suffix_list.dat`, как есть; версия и sha256 — в `vendor/psl/meta.json`,
    сборка их сверяет. Обновить только его: `npm run filters:update -- --only=psl`.
-5. Конвертирует списки и печатает отчёт. Заново проверить regex уже скачанных списков, ничего не
+6. Конвертирует списки и печатает отчёт. Заново проверить regex уже скачанных списков, ничего не
    скачивая: `npm run filters:update -- --only=regex` (нужно, когда конвертер начал понимать новые
    фильтры с regex-адресом).
-6. Сохраняет YouTube-правила uBO, которым нужен JavaScript, в `filters/raw/youtube-rules.txt` и
+7. Сохраняет YouTube-правила uBO, которым нужен JavaScript, в `filters/raw/youtube-rules.txt` и
    предупреждает, если они изменились (см. [Реклама в видео YouTube](#реклама-в-видео-youtube)).
 
-Файлы в `filters/raw/`, `vendor/ubo/` и `vendor/psl/` коммитятся в репозиторий. Поэтому `npm run build` работает
+Файлы в `filters/raw/` и `vendor/` коммитятся в репозиторий. Поэтому `npm run build` работает
 без сети и даёт воспроизводимый результат. Расширение **никогда** не скачивает списки во время работы: новые списки
 приходят только с новой версией расширения. Перед публикацией увеличьте `version` в `package.json`,
 она попадает в манифест.
@@ -489,7 +493,7 @@ git add filters/raw vendor/ubo && git commit -m "Обновление списк
  ─────────────                                      ───────────────────
  filters/raw/*.txt ──► src/converter ──► dist/rulesets/*.json ──► статические rulesets DNR
                                     ├──► dist/cosmetic/…     ──► service worker ──► insertCSS
- vendor/ubo ────────────────────────┴──► dist/scriptlets/…   ──► registerContentScripts (скриптлеты)
+ vendor/ubo, vendor/adguard ────────┴──► dist/scriptlets/…   ──► registerContentScripts (скриптлеты)
  chrome.storage.local (settings) ◄──► service worker (reconcile) ──► updateEnabledRulesets,
                                                                      dynamic rule (белый список),
  popup / настройки ──(сообщения)──► service worker                   значок
@@ -675,6 +679,7 @@ _locales/ru, en            локализация (по умолчанию — �
 scripts/                   сборка, filters:update, упаковка (запускаются Node напрямую, без компиляции)
 filters/raw/               исходники списков + метаданные + результаты проверки regex + правила uBO для YouTube
 vendor/ubo/                код uBlock Origin как есть: заглушки для $redirect и модули скриптлетов (+ meta.json с sha256)
+vendor/adguard/            код AdGuard Scriptlets как есть: скриптлеты, которых нет в uBO (+ meta.json с sha256)
 vendor/psl/                список публичных суффиксов как есть (+ meta.json с sha256)
 licenses/                  тексты лицензий и атрибуция списков
 tests/unit/                unit-тесты Vitest
@@ -779,9 +784,20 @@ tests/e2e/                 e2e-тесты Playwright, локальный тес�
   и аргументы — как данные. Аргументы разбирает парсер uBO (`ArglistParser`), имена AdGuard
   (`abort-current-inline-script`, `prevent-setTimeout`, префикс `ubo-` …) — по таблице псевдонимов
   uBO. Сборка падает, если в бандле найдётся `eval(` или `new Function`.
-- **Что не выполняется:** произвольный JavaScript из списков (`#%#` без `//scriptlet`), скриптлеты,
-  которых нет в uBO (`scriptlet-unknown` в отчёте), и `trusted-*` из списков, кроме uBO и AdGuard (так
-  же поступают сами uBO и AdGuard).
+- **Чего нет в uBO — код AdGuard Scriptlets как есть** (`vendor/adguard/`, решение владельца от
+  11.10.2026). Имя скриптлета сначала ищется в uBO и только потом — в AdGuard, поэтому всё, что
+  умеет uBO, выполняет его код. Из AdGuard берутся `prevent-element-src-loading` (около 200 правил:
+  обход защиты от блокировщиков), скриптлеты для shadow DOM, `trusted-json-set` и ещё несколько —
+  всего около 270 правил. Исходники AdGuard — обычные модули: сборщик бандла подключает модуль
+  скриптлета импортом и разворачивает его зависимости, а обёртка передаёт функции описание вызова
+  (`source`), как этого ждёт AdGuard. Не берутся скриптлеты, которые выполняют строки как код
+  (`log-eval`), и обёртки над заглушками AdGuard (`gemius`, `amazon-apstag`, `fingerprintjs2` …):
+  самих заглушек в `vendor/adguard/` нет.
+- **Что не выполняется:** произвольный JavaScript из списков (`#%#` без `//scriptlet`); правила
+  `trusted-create-element`, которые создали бы `<script>`, элемент с обработчиком события (`on…=`),
+  `srcdoc` или адресом `javascript:` — это тот же код из списка (в отчёте — `js-injection`);
+  скриптлеты, которых нет ни в uBO, ни в AdGuard (`scriptlet-unknown`); `trusted-*` из списков,
+  кроме uBO и AdGuard (так же поступают сами uBO и AdGuard).
 - **Бандлы** (`scripts/lib/scriptlet-bundles.ts`) — по одному на скриптлет в каждом списке и мире:
   `scriptlets/<список>/main-set-constant.js`, `isolated-remove-class.js` и т. п. В бандле — код
   одного скриптлета и таблица «хост → вызовы». Так на страницу попадает код только нужных
@@ -1400,6 +1416,11 @@ npm run test:e2e                   # только e2e (сам соберёт dis
 Заглушки для `$redirect` и модули скриптлетов — код **uBlock Origin** (Raymond Hill и участники,
 GPLv3 или более поздняя, <https://github.com/gorhill/uBlock>), в пакет входят без изменений из
 `vendor/ubo/`. Версия и sha256 файлов записаны в `vendor/ubo/meta.json`.
+
+Скриптлеты, которых нет в uBlock Origin, — код **AdGuard Scriptlets** (AdGuard Software Ltd. и
+участники, GPLv3, <https://github.com/AdguardTeam/Scriptlets>), в пакет входят без изменений из
+`vendor/adguard/` (в составе бандлов скриптлетов). Версия и sha256 файлов — в
+`vendor/adguard/meta.json`.
 
 **Список публичных суффиксов** (Mozilla Foundation и участники проекта, MPL-2.0,
 <https://publicsuffix.org/>) лежит без изменений в `vendor/psl/`; в пакет входит производный от

@@ -1,5 +1,6 @@
 // Сборка бандлов скриптлетов: для каждого списка и мира (MAIN / ISOLATED) — самодостаточные IIFE
-// с кодом нужных скриптлетов uBlock Origin как есть (vendor/ubo) и таблицей «хост → вызовы».
+// с кодом нужных скриптлетов как есть (uBlock Origin — vendor/ubo; чего в нём нет — AdGuard
+// Scriptlets, vendor/adguard) и таблицей «хост → вызовы».
 // Выбор вызовов в рантайме — src/scriptlets/runner.ts, регистрация — src/background/scriptlets.ts.
 //
 // Бандлы делятся так, чтобы на страницу попадал только код нужных скриптлетов:
@@ -240,7 +241,6 @@ async function bundleSource(
 ): Promise<string> {
   const functions = names.map((name) => library.functionName(name));
   const entry = [
-    `// ${header}`,
     `import { runScriptlets } from ${JSON.stringify(RUNNER_PATH)};`,
     // Скриптлеты uBO обмениваются данными через scriptletGlobals (как в uBO Lite — пустой объект).
     'const scriptletGlobals = {};',
@@ -260,6 +260,9 @@ async function bundleSource(
     format: 'iife',
     platform: 'browser',
     target: ESBUILD_TARGET,
+    // Без tsconfig проекта: с его verbatimModuleSyntax импорты одних типов в исходниках AdGuard
+    // остались бы импортами модулей, которых в vendor нет.
+    tsconfigRaw: {},
     charset: 'utf8',
     minify: false,
     write: false,
@@ -272,8 +275,9 @@ async function bundleSource(
   }
   const parts = code.split(TABLE_PLACEHOLDER);
   if (parts.length !== 2) throw new Error(`Нет места для таблицы в бандле: ${header}`);
+  // Заголовок дописывается к готовому коду: обычные комментарии сборщик не сохраняет.
   // Литерал JSON — корректная строка JS (ES2019); он только передаётся в JSON.parse.
-  return parts.join(JSON.stringify(JSON.stringify(table)));
+  return `// ${header}\n${parts.join(JSON.stringify(JSON.stringify(table)))}`;
 }
 
 /**
@@ -307,7 +311,7 @@ export async function writeScriptletBundles(
   outDir: string,
   lists: readonly ScriptletListInput[],
   library: ScriptletLibrary,
-  options: { readonly excludedHosts: readonly string[]; readonly uboVersion: string },
+  options: { readonly excludedHosts: readonly string[] },
 ): Promise<ScriptletBuildOutput> {
   const exceptions = lists.flatMap((l) => l.filters.filter((f) => f.exception));
   const offKeys = new Set(exceptions.filter((e) => e.scriptlet === null).flatMap((e) => e.include));
@@ -355,8 +359,7 @@ export async function writeScriptletBundles(
         const file = `${SCRIPTLETS_DIR}/${list.id}/${name}.js`;
         const header =
           `Скриптлеты списка ${list.id} (${world}, ${part.suffix}). Сгенерировано ` +
-          `scripts/lib/scriptlet-bundles.ts. Код скриптлетов — uBlock Origin ${options.uboVersion} ` +
-          '(GPL-3.0-or-later), vendor/ubo/js/resources.';
+          `scripts/lib/scriptlet-bundles.ts. Код скриптлетов — ${library.credit(built.names)}.`;
         const text = await bundleSource(built.names, built.table, library, header);
         const target = join(outDir, file);
         mkdirSync(dirname(target), { recursive: true });

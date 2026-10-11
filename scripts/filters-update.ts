@@ -1,8 +1,8 @@
-// Скачивает встроенные списки фильтров в filters/raw/, код uBO в vendor/ubo/, список публичных
-// суффиксов в vendor/psl/ и запускает конвертацию. Сеть используется ТОЛЬКО здесь, на этапе
+// Скачивает встроенные списки фильтров в filters/raw/, код uBO в vendor/ubo/, код AdGuard
+// Scriptlets в vendor/adguard/, список публичных суффиксов в vendor/psl/ и запускает конвертацию. Сеть используется ТОЛЬКО здесь, на этапе
 // сборки; расширение ничего не скачивает в рантайме.
 // Директивы !#include разворачиваются сразу (см. lib/includes.ts). Учитывает HTTPS_PROXY / NO_PROXY.
-//   node scripts/filters-update.ts [--only=<id списка>|psl|regex]
+//   node scripts/filters-update.ts [--only=<id списка>|psl|adguard|regex]
 // --only=regex ничего не скачивает: заново проверяет regex уже скачанных списков (нужно, когда
 // конвертер начал понимать новые фильтры с regex-адресом).
 import { createHash } from 'node:crypto';
@@ -13,6 +13,7 @@ import { FILTER_LISTS } from '../src/shared/filter-lists.ts';
 import { collectRegexCandidates, runConversion } from './lib/convert-lists.ts';
 import { download } from './lib/download.ts';
 import { expandIncludes, type TextFetcher } from './lib/includes.ts';
+import { updateAdguardVendor } from './lib/adguard-vendor.ts';
 import { ROOT } from './lib/paths.ts';
 import { updatePslVendor } from './lib/psl.ts';
 import { listTextProblem, parseListHeader, type RawListMeta } from './lib/raw-lists.ts';
@@ -35,6 +36,21 @@ if (!values.only || values.only === 'psl') {
       : `версия ${psl.meta.version ?? '—'} (была ${psl.previous ?? '—'})`,
   );
   if (values.only === 'psl') process.exit(0);
+}
+
+/** Код AdGuard Scriptlets — последний релиз, sha256 в vendor/adguard/meta.json. */
+async function updateAdguard(): Promise<void> {
+  process.stdout.write('Обновляю код AdGuard Scriptlets в vendor/adguard … ');
+  const adguard = await updateAdguardVendor(async (url) => (await download(url)).bytes);
+  console.log(
+    adguard.previous === adguard.meta.version
+      ? `версия ${adguard.meta.version} (не изменилась)`
+      : `версия ${adguard.meta.version} (была ${adguard.previous ?? '—'}), файлов: ${Object.keys(adguard.meta.files).length}`,
+  );
+}
+if (values.only === 'adguard') {
+  await updateAdguard();
+  process.exit(0);
 }
 
 const lists = FILTER_LISTS.filter(
@@ -114,6 +130,8 @@ console.log(
     ? `версия ${ubo.meta.version} (не изменилась)`
     : `версия ${ubo.meta.version} (была ${ubo.previous ?? '—'}), файлов: ${Object.keys(ubo.meta.files).length}`,
 );
+
+await updateAdguard();
 
 // Сразу конвертируем, чтобы увидеть отчёт и проверить лимиты DNR.
 await runConversion({ profile: 'prod', outDir: join(ROOT, 'build', 'generated') });

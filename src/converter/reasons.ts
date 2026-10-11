@@ -28,8 +28,9 @@ export const SKIP_REASONS = {
   'unsupported-elemhide-pattern': 'для $elemhide/$generichide не удалось выделить домен',
   // Скриптлеты
   scriptlet: 'скриптлет: сборка без таблицы скриптлетов uBO (vendor/ubo)',
-  'js-injection': 'произвольный JavaScript из списка (#%# без //scriptlet) не выполняется',
-  'scriptlet-unknown': 'такого скриптлета нет в uBlock Origin',
+  'js-injection':
+    'произвольный JavaScript из списка не выполняется: #%# без //scriptlet, trusted-create-element со <script> или обработчиком события',
+  'scriptlet-unknown': 'такого скриптлета нет ни в uBlock Origin, ни в AdGuard Scriptlets',
   'scriptlet-untrusted': 'trusted-скриптлет разрешён только в списках uBO и AdGuard',
   'invalid-scriptlet': 'некорректная запись скриптлета',
   // Косметические фильтры
