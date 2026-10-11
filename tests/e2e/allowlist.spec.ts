@@ -12,6 +12,10 @@ test.describe('белый список', () => {
     await options.locator('#allowlist-input').press('Enter');
     await expect(options.locator('#allowlist-items li')).toHaveCount(1);
     await expect(options.locator('#allowlist-items li')).toContainText('site.localhost');
+    // Запись появляется в списке, как только настройки сохранены; правило DNR — чуть позже.
+    await expect
+      .poll(() => extension.evaluate(() => chrome.declarativeNetRequest.getDynamicRules(), 0))
+      .toHaveLength(1);
 
     // На сайте из белого списка не блокируется ничего — и во фреймах тоже.
     server.reset();
@@ -31,6 +35,9 @@ test.describe('белый список', () => {
     // Удаление записи возвращает защиту.
     await options.locator('#allowlist-items button').click();
     await expect(options.locator('#allowlist-items li')).toHaveCount(0);
+    await expect
+      .poll(() => extension.evaluate(() => chrome.declarativeNetRequest.getDynamicRules(), 0))
+      .toEqual([]);
     server.reset();
     await site.reload();
     expect(server.requested('ads.localhost', '/ad.js')).toBe(false);

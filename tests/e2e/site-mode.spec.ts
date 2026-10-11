@@ -167,6 +167,13 @@ test.describe('режим «только на выбранных сайтах»'
     await options.locator('#allowlist-input').fill('https://site.localhost/any/page');
     await options.locator('#allowlist-input').press('Enter');
     await expect(options.locator('#allowlist-items li')).toContainText('site.localhost');
+    // Запись появляется в списке, как только настройки сохранены; правило DNR — чуть позже.
+    await expect
+      .poll(async () => {
+        const rules = await fresh.evaluate(() => chrome.declarativeNetRequest.getDynamicRules(), 0);
+        return rules[0]?.condition.excludedRequestDomains;
+      })
+      .toEqual(['site.localhost']);
     const site = await openTestPage(fresh.context, server);
     expect(server.requested('ads.localhost', '/ad.js')).toBe(false);
     await expect.poll(() => displayOf(site, '#generic-ad')).toBe('none');
