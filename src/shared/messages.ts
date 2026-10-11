@@ -26,7 +26,9 @@ export type UiRequest =
   /** Включить или выключить скриптлеты из встроенных списков. */
   | { readonly type: 'setScriptlets'; readonly enabled: boolean }
   /** Включить или выключить закрытие всплывающих окон с рекламой. */
-  | { readonly type: 'setPopups'; readonly enabled: boolean };
+  | { readonly type: 'setPopups'; readonly enabled: boolean }
+  /** Заменить все настройки настройками из файла (страница настроек, см. settings-file.ts). */
+  | { readonly type: 'importSettings'; readonly settings: Settings };
 
 /**
  * Запрос от content script: применить косметику к документу-отправителю. token — имя

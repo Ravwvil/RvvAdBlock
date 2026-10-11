@@ -1,5 +1,6 @@
 // Страница настроек: глобальный выключатель, режим (только выбранные сайты или все, кроме белого
-// списка) и список сайтов этого режима, встроенные списки, «О расширении».
+// списка) и список сайтов этого режима, встроенные списки, экспорт и импорт настроек,
+// «О расширении».
 import {
   findAllowlistEntry,
   parseAllowlistInput,
@@ -10,6 +11,7 @@ import { listsAge } from '../shared/filters-age.ts';
 import type { FilterListMeta, FiltersMeta } from '../shared/filters-meta.ts';
 import { toUnicodeHostname } from '../shared/punycode.ts';
 import { NO_ROOM_KEY, normalizeNoRoom } from '../shared/rulesets-status.ts';
+import { parseSettingsFile, settingsFile, settingsFileName } from '../shared/settings-file.ts';
 import {
   enabledLists,
   normalizeSettings,
@@ -75,6 +77,10 @@ const listsItems = byId('lists-items');
 const listsStatus = byId('lists-status');
 const listsAgeEl = byId('lists-age');
 const listsStaleEl = byId('lists-stale');
+const backupFile = byId<HTMLInputElement>('backup-file');
+const backupConfirm = byId('backup-confirm');
+const backupSummary = byId('backup-summary');
+const backupStatus = byId('backup-status');
 
 let settings: Settings;
 let filtersMeta: FiltersMeta = { lists: [], entityRules: { firstId: 0, blockMaxId: -1 } };
@@ -357,6 +363,73 @@ listsItems.addEventListener('change', (event) => {
       if (ok) showStatus(listsStatus, t('listsSaved'));
     },
   );
+});
+
+// --- Экспорт и импорт настроек ---
+
+/** Настройки из выбранного файла: ждут подтверждения. */
+let pendingImport: Settings | null = null;
+
+function closeImport(): void {
+  pendingImport = null;
+  backupConfirm.hidden = true;
+  // Иначе повторный выбор того же файла не вызовет события change.
+  backupFile.value = '';
+}
+
+byId('backup-export').addEventListener('click', () => {
+  closeImport();
+  const now = new Date();
+  const text = `${JSON.stringify(settingsFile(settings, now), null, 2)}\n`;
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  h('a', { href: url, download: settingsFileName(now) }).click();
+  // Браузер начинает загрузку сразу по нажатию; адрес больше не нужен.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showStatus(backupStatus, t('backupExported'));
+});
+
+byId('backup-import').addEventListener('click', () => {
+  backupStatus.textContent = '';
+  backupFile.click();
+});
+
+backupFile.addEventListener('change', () => {
+  const file = backupFile.files?.[0];
+  if (!file) return;
+  closeImport();
+  void file.text().then(
+    (text) => {
+      const parsed = parseSettingsFile(text);
+      if (!parsed.ok) {
+        showStatus(backupStatus, t(parsed.error), 'error');
+        return;
+      }
+      pendingImport = parsed.settings;
+      const number = (value: number): string => value.toLocaleString(t('langCode'));
+      const summary = t('backupSummary', [
+        t(parsed.settings.mode === 'all' ? 'optionsModeAll' : 'optionsModeSelected'),
+        number(parsed.settings.sites.length),
+        number(parsed.settings.allowlist.length),
+        number(enabledLists(parsed.settings).length),
+      ]);
+      const skipped = parsed.skipped > 0 ? ` ${t('backupSkipped', number(parsed.skipped))}` : '';
+      backupSummary.textContent = summary + skipped;
+      backupConfirm.hidden = false;
+      byId('backup-apply').focus();
+    },
+    () => showStatus(backupStatus, t('importNotJson'), 'error'),
+  );
+});
+
+byId('backup-cancel').addEventListener('click', closeImport);
+
+byId('backup-apply').addEventListener('click', () => {
+  const imported = pendingImport;
+  if (!imported) return;
+  closeImport();
+  void apply({ type: 'importSettings', settings: imported }, backupStatus).then((ok) => {
+    if (ok) showStatus(backupStatus, t('backupImported'));
+  });
 });
 
 // Изменения из popup (или другой вкладки настроек) сразу отражаются здесь.

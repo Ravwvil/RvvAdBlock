@@ -185,6 +185,37 @@
     "message": "Chrome гарантирует расширению 30 000 сетевых правил — их получают первые списки. Остальные включаются из общего лимита Chrome, если в нём есть место."
   },
 
+  "backupTitle": { "message": "Перенос настроек" },
+  "backupHelp": {
+    "message": "Сохраните настройки в файл, чтобы перенести их в другой профиль или браузер: режим, списки сайтов, выбор списков фильтров и переключатели. Файл остаётся на вашем компьютере."
+  },
+  "backupExport": { "message": "Сохранить в файл" },
+  "backupImport": { "message": "Загрузить из файла…" },
+  "backupExported": { "message": "Файл с настройками сохранён." },
+  "backupSummary": {
+    "message": "В файле: режим «$MODE$», сайтов с защитой — $SITES$, в белом списке — $ALLOWED$, включено списков фильтров — $LISTS$. Текущие настройки будут заменены.",
+    "placeholders": {
+      "mode": { "content": "$1", "example": "Только на выбранных сайтах" },
+      "sites": { "content": "$2", "example": "12" },
+      "allowed": { "content": "$3", "example": "3" },
+      "lists": { "content": "$4", "example": "11" }
+    }
+  },
+  "backupSkipped": {
+    "message": "Некорректных и повторяющихся записей пропущено: $COUNT$.",
+    "placeholders": { "count": { "content": "$1", "example": "2" } }
+  },
+  "backupApply": { "message": "Заменить настройки" },
+  "backupCancel": { "message": "Отмена" },
+  "backupImported": { "message": "Настройки загружены из файла." },
+  "importTooLarge": { "message": "Файл слишком большой для файла настроек." },
+  "importNotJson": { "message": "Файл не удалось прочитать: это не JSON." },
+  "importNotOurs": { "message": "Это не файл настроек RvvAdBlock." },
+  "importNewer": {
+    "message": "Файл сохранён более новой версией расширения. Обновите расширение и попробуйте снова."
+  },
+  "importTooMany": { "message": "В файле слишком много сайтов (не больше 5000 в каждом списке)." },
+
   "aboutTitle": { "message": "О расширении" },
   "aboutVersion": {
     "message": "Версия $VERSION$",

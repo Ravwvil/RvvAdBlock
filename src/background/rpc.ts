@@ -53,6 +53,8 @@ function isUiRequest(message: unknown): message is UiRequest {
       return m.mode === 'selected' || m.mode === 'all';
     case 'setRulesetEnabled':
       return isFilterListId(m.id) && typeof m.enabled === 'boolean';
+    case 'importSettings':
+      return typeof m.settings === 'object' && m.settings !== null;
     default:
       return false;
   }
@@ -111,6 +113,18 @@ function applyRequest(settings: Settings, request: UiRequest): Settings {
       return { ...settings, scriptlets: request.enabled };
     case 'setPopups':
       return { ...settings, popups: request.enabled };
+    case 'importSettings': {
+      // Страница настроек файл уже проверила; здесь — та же нормализация и предел ещё раз:
+      // service worker не полагается на то, что запрос собран правильно.
+      const imported = normalizeSettings(request.settings);
+      if (
+        imported.sites.length > MAX_ALLOWLIST_ENTRIES ||
+        imported.allowlist.length > MAX_ALLOWLIST_ENTRIES
+      ) {
+        throw new RpcError('errorAllowlistFull');
+      }
+      return imported;
+    }
   }
 }
 

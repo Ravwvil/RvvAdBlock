@@ -18,6 +18,7 @@
         <a href="#protection" data-i18n="optionsProtection"></a>
         <a href="#allowlist" id="allowlist-nav"></a>
         <a href="#lists" data-i18n="listsTitle"></a>
+        <a href="#backup" data-i18n="backupTitle"></a>
         <a href="#about" data-i18n="aboutTitle"></a>
       </nav>
     </header>
@@ -177,6 +178,34 @@
         <p id="lists-stale" class="note-warning" data-i18n="listsStale" hidden></p>
         <div id="lists-items" class="lists"></div>
         <p id="lists-status" class="status-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="backup" class="card" aria-labelledby="backup-title">
+        <h2 id="backup-title" data-i18n="backupTitle"></h2>
+        <p class="help" data-i18n="backupHelp"></p>
+        <div class="backup-actions">
+          <button type="button" id="backup-export" class="button" data-i18n="backupExport"></button>
+          <button type="button" id="backup-import" class="button" data-i18n="backupImport"></button>
+          <input type="file" id="backup-file" accept="application/json,.json" hidden />
+        </div>
+        <div id="backup-confirm" class="backup-confirm" hidden>
+          <p id="backup-summary"></p>
+          <div class="backup-actions">
+            <button
+              type="button"
+              id="backup-apply"
+              class="button button--primary"
+              data-i18n="backupApply"
+            ></button>
+            <button
+              type="button"
+              id="backup-cancel"
+              class="button"
+              data-i18n="backupCancel"
+            ></button>
+          </div>
+        </div>
+        <p id="backup-status" class="status-message" role="status" aria-live="polite"></p>
       </section>
 
       <section id="about" class="card" aria-labelledby="about-title">

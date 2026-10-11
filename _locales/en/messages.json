@@ -182,6 +182,37 @@
   },
   "listsSaved": { "message": "Saved." },
 
+  "backupTitle": { "message": "Move settings" },
+  "backupHelp": {
+    "message": "Save your settings to a file to move them to another profile or browser: the mode, site lists, selected filter lists and switches. The file stays on your computer."
+  },
+  "backupExport": { "message": "Save to file" },
+  "backupImport": { "message": "Load from file…" },
+  "backupExported": { "message": "Settings file saved." },
+  "backupSummary": {
+    "message": "In the file: mode “$MODE$”, protected sites: $SITES$, allowlisted sites: $ALLOWED$, enabled filter lists: $LISTS$. Your current settings will be replaced.",
+    "placeholders": {
+      "mode": { "content": "$1", "example": "Only on selected sites" },
+      "sites": { "content": "$2", "example": "12" },
+      "allowed": { "content": "$3", "example": "3" },
+      "lists": { "content": "$4", "example": "11" }
+    }
+  },
+  "backupSkipped": {
+    "message": "Invalid and duplicate entries skipped: $COUNT$.",
+    "placeholders": { "count": { "content": "$1", "example": "2" } }
+  },
+  "backupApply": { "message": "Replace settings" },
+  "backupCancel": { "message": "Cancel" },
+  "backupImported": { "message": "Settings loaded from the file." },
+  "importTooLarge": { "message": "The file is too large to be a settings file." },
+  "importNotJson": { "message": "Couldn't read the file: it isn't JSON." },
+  "importNotOurs": { "message": "This isn't an RvvAdBlock settings file." },
+  "importNewer": {
+    "message": "The file was saved by a newer version of the extension. Update the extension and try again."
+  },
+  "importTooMany": { "message": "The file has too many sites (up to 5000 in each list)." },
+
   "aboutTitle": { "message": "About" },
   "aboutVersion": {
     "message": "Version $VERSION$",

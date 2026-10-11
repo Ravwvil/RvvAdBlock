@@ -185,3 +185,64 @@ describe('закрытие всплывающих окон', () => {
     });
   });
 });
+
+describe('импорт настроек', () => {
+  const imported = (patch: Partial<Settings> = {}): Settings => ({
+    ...defaultSettings(),
+    mode: 'selected',
+    sites: ['anime.example'],
+    allowlist: ['bank.example'],
+    rulesets: { ...defaultSettings().rulesets, easyprivacy: false },
+    popups: false,
+    ...patch,
+  });
+
+  it('заменяет все настройки и сразу применяет их', async () => {
+    await handle({ type: 'allowSite', host: 'old.example' });
+    const settings = await settingsOf(handle({ type: 'importSettings', settings: imported() }));
+    expect(settings).toEqual(imported());
+    expect(stored()).toEqual(imported());
+    // Режим «selected»: правило области действия — для всех, кроме включённых сайтов.
+    expect(mock.state.dynamicRules).toEqual([
+      expect.objectContaining({
+        condition: expect.objectContaining({
+          excludedRequestDomains: ['anime.example'],
+        }) as unknown,
+      }),
+    ]);
+    expect(mock.state.enabledRulesets.sort()).toEqual(allExcept('easyprivacy'));
+  });
+
+  it('service worker нормализует настройки сам: лишнее отбрасывается', async () => {
+    const dirty = {
+      ...imported(),
+      sites: ['WWW.Anime.example', 'не домен'],
+      extra: true,
+    } as unknown as Settings;
+    const settings = await settingsOf(handle({ type: 'importSettings', settings: dirty }));
+    expect(settings.sites).toEqual(['anime.example']);
+    expect(settings).not.toHaveProperty('extra');
+  });
+
+  it('больше 5000 сайтов — ошибка, настройки не меняются', async () => {
+    const sites = Array.from({ length: 5001 }, (_, i) => `s${i}.example`);
+    await expect(
+      handle({ type: 'importSettings', settings: imported({ sites }) }),
+    ).resolves.toEqual({ ok: false, error: 'errorAllowlistFull' });
+    expect(stored().sites).toEqual([]);
+  });
+
+  it.each([{ type: 'importSettings' }, { type: 'importSettings', settings: 'text' }])(
+    'некорректный запрос %j отклоняется',
+    async (message) => {
+      await expect(handle(message)).resolves.toEqual({ ok: false, error: 'errorBadRequest' });
+    },
+  );
+
+  it('от content script не принимается', async () => {
+    await expect(
+      handle({ type: 'importSettings', settings: imported() }, CONTENT_SCRIPT),
+    ).resolves.toEqual({ ok: false, error: 'errorForbidden' });
+    expect(mock.chrome.storage.local.set).not.toHaveBeenCalled();
+  });
+});
