@@ -27,6 +27,7 @@ const META: ScriptletsMeta = {
       world: 'MAIN',
       file: 'scriptlets/ublock/main-dyn-set-constant.js',
       keys: ['fmovies.*'],
+      scriptlet: 'set-constant',
     },
   ],
   excludedHosts: [],

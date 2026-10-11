@@ -1,5 +1,6 @@
 // Закрытие всплывающих окон: обработчик chrome.tabs.onCreated на моке chrome.*.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as PopupsModule from '../../../src/background/popups.ts';
 import { FILTER_LIST_IDS } from '../../../src/shared/filter-lists.ts';
 import { popupListPath, type PopupList } from '../../../src/shared/popups.ts';
 import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
@@ -27,14 +28,17 @@ function packageFiles(lists = LISTS): Map<string, unknown> {
 }
 
 let mock: ChromeMock;
-let handleTabCreated: (tab: chrome.tabs.Tab) => Promise<void>;
+let popups: typeof PopupsModule;
+/** Как в service worker, но без общей очереди: задача выполняется сразу. */
+const handleTabCreated = (tab: chrome.tabs.Tab): Promise<void> =>
+  popups.handleTabCreated(tab, (task) => task());
 
 async function setup(patch: Partial<Settings> = {}, files = packageFiles()): Promise<void> {
   mock = await installChromeMock({
     storage: { [SETTINGS_KEY]: { ...defaultSettings(), mode: 'all', ...patch } },
   });
   servePackageFiles(files);
-  ({ handleTabCreated } = await import('../../../src/background/popups.ts'));
+  popups = await import('../../../src/background/popups.ts');
   mock.state.tabs.set(OPENER, { url: 'https://site.com/page' });
   clicks = new Map();
   mock.chrome.scripting.executeScript.mockImplementation((injection) =>
@@ -59,13 +63,18 @@ function navigates(ms: number, tab: Partial<chrome.tabs.Tab>): void {
 }
 
 /** Страница открывает вкладку; возвращает true, если расширение её закрыло. */
-async function opened(tab: Partial<chrome.tabs.Tab>, openerTabId: number | null = OPENER) {
+async function opened(
+  tab: Partial<chrome.tabs.Tab>,
+  openerTabId: number | null = OPENER,
+  created: Partial<chrome.tabs.Tab> = {},
+) {
   mock.state.tabs.set(POPUP, tab);
   // Окно, открытое страницей, в событии создания уже «загружено» (пустое), адреса у него нет.
   const done = handleTabCreated({
     id: POPUP,
     status: 'complete',
     ...(openerTabId === null ? {} : { openerTabId }),
+    ...created,
   } as chrome.tabs.Tab);
   await vi.runAllTimersAsync();
   await done;
@@ -85,6 +94,27 @@ describe('handleTabCreated', () => {
     await setup();
     expect(await opened({ pendingUrl: AD })).toBe(true);
     expect(mock.chrome.tabs.remove).toHaveBeenCalledWith(POPUP);
+  });
+
+  it('закрытое окно записывается в журнал сессии: вкладка-источник, её сайт и хост окна', async () => {
+    await setup();
+    await opened({ pendingUrl: AD });
+    expect(mock.state.session).toEqual({
+      closedPopups: [{ tabId: OPENER, source: 'site.com', host: 'ad.example' }],
+    });
+    // Второе окно дописывается к первому; на диск (storage.local) журнал не попадает.
+    await opened({ pendingUrl: 'https://ad.example/other' });
+    expect(mock.state.session.closedPopups).toHaveLength(2);
+    expect(Object.keys(mock.state.storage)).toEqual([SETTINGS_KEY]);
+  });
+
+  it('в журнал не попадают незакрытые окна и окна инкогнито', async () => {
+    await setup();
+    expect(await opened({ pendingUrl: 'https://shop.example/' })).toBe(false);
+    // Пока шла проверка первого окна, прежнее нажатие устарело.
+    clicked('https://site.com');
+    expect(await opened({ pendingUrl: AD }, OPENER, { incognito: true })).toBe(true);
+    expect(mock.state.session).toEqual({});
   });
 
   it('запись о нажатии читает сразу, не дожидаясь загрузки страницы-источника', async () => {

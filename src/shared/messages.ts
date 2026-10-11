@@ -77,7 +77,17 @@ export interface ActionRefreshRequest {
   readonly type: 'action:refresh';
 }
 
-export type Request = UiRequest | CosmeticRequest | SurveyRequest | ActionRefreshRequest;
+/**
+ * Запрос popup: что списки делают на сайте host (ответ — SiteInfo из site-info.ts). Принимается
+ * только от страниц расширения.
+ */
+export interface SiteInfoRequest {
+  readonly type: 'siteInfo';
+  readonly host: string;
+}
+
+export type Request =
+  UiRequest | CosmeticRequest | SurveyRequest | ActionRefreshRequest | SiteInfoRequest;
 
 /** Коды ошибок совпадают с ключами локализации в _locales. */
 export type ErrorCode =

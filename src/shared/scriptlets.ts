@@ -55,6 +55,8 @@ export interface ScriptletBundle {
   readonly file: string;
   /** Хосты для шаблонов регистрации (с поддоменами); [ALL_HOSTS] — все сайты. */
   readonly hosts: readonly string[];
+  /** Скриптлет бандла («set-constant»); у бандла общих правил его нет. */
+  readonly scriptlet?: string;
 }
 
 /** Бандл правил с entity («site.*») и «host>>»: внедряется service worker. */
@@ -66,6 +68,8 @@ export interface ScriptletDynamicBundle {
   readonly file: string;
   /** Ключи «site.*», «/выражение/», «host>>», «site.*>>», для которых в бандле есть вызовы. */
   readonly keys: readonly string[];
+  /** Скриптлет бандла («set-constant»). */
+  readonly scriptlet: string;
 }
 
 export interface ScriptletsMeta {

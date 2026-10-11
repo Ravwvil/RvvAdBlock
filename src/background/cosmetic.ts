@@ -40,6 +40,8 @@ export interface CosmeticPlan {
   readonly css: string;
   /** Процедурные фильтры для content script. */
   readonly procedural: ProceduralFilter[];
+  /** Сколько правил написано именно для этого сайта: скрытие, стили и процедурные фильтры. */
+  readonly specific: number;
 }
 
 /** Ответ content script на cosmetic:request. */
@@ -160,11 +162,10 @@ async function listHostData(scope: CosmeticScope, id: FilterListId): Promise<Lis
 }
 
 /** Доменные селекторы, общие селекторы с исключениями, стили и процедурные фильтры хоста. */
-async function specificData(
-  scope: CosmeticScope,
-): Promise<{ css: string; procedural: ProceduralFilter[] }> {
+async function specificData(scope: CosmeticScope): Promise<Omit<CosmeticPlan, 'files'>> {
   const { meta } = scope.prepared;
   const selectors = new Set<string>();
+  const specific = new Set<string>();
   const styles = new Map<string, string>();
   const procedural = new Map<string, ProceduralFilter>();
   for (const id of scope.lists) {
@@ -179,7 +180,7 @@ async function specificData(
     if (scope.allowGeneric) {
       for (const s of listMeta.conditional) if (!except.has(s)) selectors.add(s);
     }
-    for (const s of hide) if (!except.has(s)) selectors.add(s);
+    for (const s of hide) if (!except.has(s)) specific.add(s);
     for (const [k, css] of listStyles) if (!except.has(k)) styles.set(k, css);
     for (const [k, filter] of listProcedural) if (!except.has(k)) procedural.set(k, filter);
   }
@@ -188,8 +189,9 @@ async function specificData(
     .map((k) => `${styles.get(k) ?? ''}\n`)
     .join('');
   return {
-    css: hideCss([...selectors].sort()) + styleCss,
+    css: hideCss([...new Set([...selectors, ...specific])].sort()) + styleCss,
     procedural: [...procedural.keys()].sort().map((k) => procedural.get(k) as ProceduralFilter),
+    specific: specific.size + styles.size + procedural.size,
   };
 }
 

@@ -19,6 +19,7 @@ const meta: ScriptletsMeta = {
       world: 'MAIN',
       file: 'scriptlets/ublock/main-dyn-set-constant.js',
       keys: ['fmovies.*', 'anime.site>>'],
+      scriptlet: 'set-constant',
     },
     {
       id: 'rvv-sl-adguardru-isolated-dyn-remove-class',
@@ -26,6 +27,7 @@ const meta: ScriptletsMeta = {
       world: 'ISOLATED',
       file: 'scriptlets/adguardru/isolated-dyn-remove-class.js',
       keys: ['kino.*', '/^rezka\\d+\\.ag$/'],
+      scriptlet: 'set-constant',
     },
   ],
   excludedHosts: ['youtube.com'],
@@ -158,6 +160,7 @@ describe('запомненные хосты', () => {
           world: 'MAIN',
           file: 'scriptlets/ublock/main-dyn-abort-on-property-read.js',
           keys: ['fmovies.*'],
+          scriptlet: 'set-constant',
         },
       ],
     };

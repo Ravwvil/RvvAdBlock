@@ -107,6 +107,8 @@ const isDynamicKey = (key: string): boolean =>
 /** Часть таблицы для одного бандла: вызовы перенумерованы, лишние ссылки убраны. */
 interface BundlePart {
   readonly suffix: string;
+  /** Скриптлет части («set-constant»); у части общих правил — null. */
+  readonly scriptlet: string | null;
   readonly hosts: readonly string[];
   readonly entries: Map<string, number[]>;
   readonly generic: number[];
@@ -176,14 +178,22 @@ function splitTable(source: WorldTable, offKeys: ReadonlySet<string>): BundlePar
   const isLive = (ref: number): boolean => !source.disabled.has(ref >= 0 ? ref : ~ref);
   const off = [...offKeys];
 
-  const all: BundlePart = { suffix: 'all', hosts: [ALL_HOSTS], entries: new Map(), generic, off };
+  const all: BundlePart = {
+    suffix: 'all',
+    scriptlet: null,
+    hosts: [ALL_HOSTS],
+    entries: new Map(),
+    generic,
+    off,
+  };
   const byScriptlet = new Map<string, BundlePart>();
   const partFor = (ref: number, dynamic = false): BundlePart => {
     const name = source.calls[ref >= 0 ? ref : ~ref]?.name ?? '';
-    const suffix = `${dynamic ? 'dyn-' : ''}${bundleSuffix(name)}`;
+    const scriptlet = bundleSuffix(name);
+    const suffix = `${dynamic ? 'dyn-' : ''}${scriptlet}`;
     let part = byScriptlet.get(suffix);
     if (!part) {
-      part = { suffix, hosts: [], entries: new Map(), generic: [], off };
+      part = { suffix, scriptlet, hosts: [], entries: new Map(), generic: [], off };
       byScriptlet.set(suffix, part);
     }
     return part;
@@ -353,16 +363,24 @@ export async function writeScriptletBundles(
         writeFileSync(target, text);
         listStats.bytes += Buffer.byteLength(text);
         const id = `${SCRIPTLET_SCRIPT_PREFIX}${list.id}-${name}`;
-        if (part.suffix.startsWith('dyn-')) {
+        const { scriptlet } = part;
+        if (scriptlet !== null && part.suffix.startsWith('dyn-')) {
           // Ключи, на которых бандл что-то выполняет (исключения внедрения не требуют).
           const keys = [...built.table.hosts, ...(built.table.patterns ?? [])]
             .filter(([key, refs]) => isDynamicKey(key) && refs.some((ref) => ref >= 0))
             .map(([key]) => key);
-          dynamic.push({ id, list: list.id, world, file, keys });
+          dynamic.push({ id, list: list.id, world, file, keys, scriptlet });
           listStats.bundles.dynamic++;
           listStats.bytes += writeSuffixHelpers(outDir, file);
         } else {
-          bundles.push({ id, list: list.id, world, file, hosts: part.hosts });
+          bundles.push({
+            id,
+            list: list.id,
+            world,
+            file,
+            hosts: part.hosts,
+            ...(scriptlet === null ? {} : { scriptlet }),
+          });
           listStats.bundles[part.suffix === 'all' ? 'all' : 'hosts']++;
         }
       }

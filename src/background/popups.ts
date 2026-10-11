@@ -34,9 +34,16 @@ import {
   type PreparedPopupList,
 } from '../shared/popups.ts';
 import { enabledLists } from '../shared/settings.ts';
+import {
+  addClosedPopup,
+  CLOSED_POPUPS_KEY,
+  normalizeClosedPopups,
+  type ClosedPopup,
+} from '../shared/site-info.ts';
 import { findAllowlistEntry, isSiteProtected } from '../shared/site-scope.ts';
 import type { SuffixList } from '../shared/psl.ts';
 import { loadSuffixList } from './psl.ts';
+import type { Schedule } from './queue.ts';
 import { loadSettings } from './settings-store.ts';
 
 /**
@@ -132,6 +139,8 @@ async function lastClick(tabId: number): Promise<FrameClick | null> {
 }
 
 interface Opener {
+  /** Хост страницы вкладки, из которой открыто окно. */
+  readonly topHost: string;
   /** Хост документа, открывшего вкладку: фрейм, в котором нажал пользователь, или сама страница. */
   readonly sourceHost: string;
   /** Адрес ссылки, на которую нажал пользователь ('' — не на ссылку): такую вкладку не закрываем. */
@@ -158,6 +167,7 @@ async function openerContext(openerTabId: number, created: number): Promise<Open
   ]);
   if (!click || created - click.time > CLICK_WINDOW_MS) return null;
   return {
+    topHost,
     sourceHost: httpHostOf(click.origin) ?? topHost,
     trustedUrl: click.href,
     lists,
@@ -179,6 +189,19 @@ function shouldClose(opener: Opener, url: string): boolean {
   return matchPopup(opener.lists, { url, host, sourceHost: opener.sourceHost }, opener.suffixes);
 }
 
+/**
+ * Записывает закрытое окно в журнал для popup (см. CLOSED_POPUPS_KEY): иначе пользователь видит
+ * только, что вкладка мелькнула и исчезла. Запись — через общую очередь: окна могут закрываться
+ * одновременно.
+ */
+function recordClosed(schedule: Schedule, entry: ClosedPopup): Promise<void> {
+  return schedule(async () => {
+    const stored = await chrome.storage.session.get(CLOSED_POPUPS_KEY);
+    const log = addClosedPopup(normalizeClosedPopups(stored[CLOSED_POPUPS_KEY]), entry);
+    await chrome.storage.session.set({ [CLOSED_POPUPS_KEY]: log });
+  });
+}
+
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Результат promise или fallback, если он не готов за ms миллисекунд. */
@@ -198,7 +221,7 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Pro
  * Обработчик chrome.tabs.onCreated: следит за вкладкой, открытой страницей, и закрывает её, если
  * её адрес подошёл под фильтр $popup. Завершается, когда вкладка закрыта или истёк срок.
  */
-export async function handleTabCreated(tab: chrome.tabs.Tab): Promise<void> {
+export async function handleTabCreated(tab: chrome.tabs.Tab, schedule: Schedule): Promise<void> {
   const { id: tabId, openerTabId } = tab;
   if (tabId === undefined || openerTabId === undefined) return;
   // Вкладку, которая уже загружается, открыл сам браузер (см. заголовок файла).
@@ -233,14 +256,25 @@ export async function handleTabCreated(tab: chrome.tabs.Tab): Promise<void> {
     }
     const { opener } = source;
     if (opener === null) break;
-    if (opener && unchecked.splice(0).some((url) => shouldClose(opener, url))) {
+    const matched = opener
+      ? unchecked.splice(0).find((url) => shouldClose(opener, url))
+      : undefined;
+    if (opener && matched !== undefined) {
       // Пользователь уже нажимал в этой вкладке — значит, это его переход, а не реклама (в uBO
       // для этого есть «последняя нажатая ссылка»). Запись читается, пока жив документ, в
       // котором нажали: адрес из фильтров в этот момент обычно ещё только загружается.
       const clicked = await withTimeout(lastClick(tabId), CANDIDATE_CLICK_TIMEOUT_MS, null);
       if (clicked === null || clicked.time < created + CANDIDATE_CLICK_MIN_AGE_MS) {
-        // Вкладку могли закрыть за это время — это не ошибка.
-        await chrome.tabs.remove(tabId).catch(() => undefined);
+        // Вкладку могли закрыть за это время — это не ошибка, но и в журнал такое окно не идёт.
+        const closed = await chrome.tabs.remove(tabId).then(
+          () => true,
+          () => false,
+        );
+        const host = httpHostOf(matched);
+        // Окна инкогнито в журнал не попадают: он пережил бы закрытие такого окна.
+        if (closed && host && !tab.incognito) {
+          await recordClosed(schedule, { tabId: openerTabId, source: opener.topHost, host });
+        }
       }
       break;
     }

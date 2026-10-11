@@ -120,6 +120,42 @@ test.describe('всплывающие окна', () => {
     await expectOpen(extension, plain, LANDING);
   });
 
+  test('закрытые окна видны в popup вкладки, которая их открыла', async ({ extension, server }) => {
+    const page = await openPopupsPage(extension, server);
+    for (let i = 0; i < 2; i++) {
+      await expectClosed(extension, await openBy(extension, page, '#open-ad'));
+    }
+    const [cosmeticLabel, closedLabel] = await extension.evaluate(
+      () =>
+        [
+          chrome.i18n.getMessage('popupSiteCosmetic'),
+          chrome.i18n.getMessage('popupSiteClosed'),
+        ] as const,
+      0,
+    );
+    const popupOf = async (tab: Page): Promise<Page> => {
+      const popup = await extension.context.newPage();
+      await popup.goto(
+        `chrome-extension://${extension.extensionId}/popup/popup.html?tabId=${await extension.tabIdOf(tab)}`,
+      );
+      return popup;
+    };
+    const popup = await popupOf(page);
+    await popup.locator('#site-details summary').click();
+    await expect(popup.locator('#site-details-list li')).toHaveText([
+      `${cosmeticLabel}1`,
+      `${closedLabel}2`,
+      'popad.localhost ×2',
+    ]);
+
+    // Другая вкладка того же сайта окон не открывала.
+    const second = await extension.context.newPage();
+    await second.goto(server.origin('site.localhost') + '/popups.html?second');
+    const other = await popupOf(second);
+    await other.locator('#site-details summary').click();
+    await expect(other.locator('#site-details-list li')).toHaveText([`${cosmeticLabel}1`]);
+  });
+
   test('отдельное окно, noopener и about:blank с переходом на рекламу — закрываются', async ({
     extension,
     server,

@@ -18,6 +18,8 @@ function event() {
 
 export interface MockState {
   storage: Record<string, unknown>;
+  /** chrome.storage.session: данные до перезапуска браузера. */
+  session: Record<string, unknown>;
   enabledRulesets: string[];
   dynamicRules: chrome.declarativeNetRequest.Rule[];
   actionOptions: chrome.declarativeNetRequest.ExtensionActionOptions | null;
@@ -47,6 +49,7 @@ export interface ChromeMockOptions {
 export function createChromeMock(options: ChromeMockOptions = {}) {
   const state: MockState = {
     storage: structuredClone(options.storage ?? {}),
+    session: {},
     enabledRulesets: [...(options.enabledRulesets ?? [])],
     dynamicRules: [],
     actionOptions: null,
@@ -58,6 +61,33 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
     tabs: new Map(),
   };
   const storageChanged = event();
+  /** Область chrome.storage поверх объекта: get, set и событие onChanged. */
+  const storageArea = (store: Record<string, unknown>, name: string) => ({
+    get: vi.fn((keys?: string | string[] | null) => {
+      const list =
+        keys === undefined || keys === null
+          ? Object.keys(store)
+          : Array.isArray(keys)
+            ? keys
+            : [keys];
+      const result: Record<string, unknown> = {};
+      for (const key of list) {
+        if (key in store) result[key] = structuredClone(store[key]);
+      }
+      return Promise.resolve(result);
+    }),
+    set: vi.fn((items: Record<string, unknown>) => {
+      const changes: Record<string, { oldValue?: unknown; newValue?: unknown }> = {};
+      for (const [key, value] of Object.entries(items)) {
+        changes[key] = { oldValue: store[key], newValue: value };
+        store[key] = structuredClone(value);
+      }
+      for (const listener of storageChanged.listeners) {
+        (listener as (c: typeof changes, area: string) => void)(changes, name);
+      }
+      return Promise.resolve();
+    }),
+  });
   const scriptIndex = (id: string): number => state.contentScripts.findIndex((s) => s.id === id);
 
   const chromeMock = {
@@ -72,32 +102,8 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
     i18n: { getMessage: vi.fn((key: string) => key) },
     storage: {
       onChanged: storageChanged,
-      local: {
-        get: vi.fn((keys?: string | string[] | null) => {
-          const list =
-            keys === undefined || keys === null
-              ? Object.keys(state.storage)
-              : Array.isArray(keys)
-                ? keys
-                : [keys];
-          const result: Record<string, unknown> = {};
-          for (const key of list) {
-            if (key in state.storage) result[key] = structuredClone(state.storage[key]);
-          }
-          return Promise.resolve(result);
-        }),
-        set: vi.fn((items: Record<string, unknown>) => {
-          const changes: Record<string, { oldValue?: unknown; newValue?: unknown }> = {};
-          for (const [key, value] of Object.entries(items)) {
-            changes[key] = { oldValue: state.storage[key], newValue: value };
-            state.storage[key] = structuredClone(value);
-          }
-          for (const listener of storageChanged.listeners) {
-            (listener as (c: typeof changes, area: string) => void)(changes, 'local');
-          }
-          return Promise.resolve();
-        }),
-      },
+      local: storageArea(state.storage, 'local'),
+      session: storageArea(state.session, 'session'),
     },
     declarativeNetRequest: {
       getEnabledRulesets: vi.fn(() => Promise.resolve([...state.enabledRulesets])),

@@ -91,6 +91,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Строка с именами под строкой-счётчиком: скриптлеты, хосты закрытых окон. */
+.counter__lists li.counter__names {
+  display: block;
+  padding-top: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .counter__label {
   color: var(--muted);
 }

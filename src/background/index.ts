@@ -5,6 +5,7 @@ import {
   SURVEY_MAX_TOKEN_LENGTH,
   SURVEY_MAX_TOKENS,
   type CosmeticRequest,
+  type SiteInfoRequest,
   type SurveyRequest,
 } from '../shared/messages.ts';
 import { refreshTabAction } from './action.ts';
@@ -14,9 +15,10 @@ import { handleEntityHost } from './entity-rules.ts';
 import { handleTabCreated } from './popups.ts';
 import { createSerialQueue } from './queue.ts';
 import { reconcile } from './reconcile.ts';
-import { handleUiRequest } from './rpc.ts';
+import { handleUiRequest, isExtensionPage } from './rpc.ts';
 import { handleDynamicScriptlets } from './scriptlets.ts';
 import { hasStoredSettings, loadSettings, saveSettings } from './settings-store.ts';
+import { siteInfo } from './site-info.ts';
 
 const queue = createSerialQueue();
 
@@ -36,7 +38,7 @@ chrome.runtime.onStartup.addListener(() => syncState('onStartup'));
 
 // Вкладка, открытая страницей, может оказаться всплывающим окном с рекламой.
 chrome.tabs.onCreated.addListener((tab) => {
-  handleTabCreated(tab).catch((error: unknown) =>
+  handleTabCreated(tab, (task) => queue.run(task)).catch((error: unknown) =>
     console.error('Ошибка проверки всплывающего окна:', error),
   );
 });
@@ -69,6 +71,12 @@ function isSurveyRequest(message: unknown): message is SurveyRequest {
     (m.quirks === undefined || typeof m.quirks === 'boolean') &&
     (m.top === undefined || m.top === null || (typeof m.top === 'string' && m.top.length <= 253))
   );
+}
+
+function isSiteInfoRequest(message: unknown): message is SiteInfoRequest {
+  if (typeof message !== 'object' || message === null) return false;
+  const m = message as { type?: unknown; host?: unknown };
+  return m.type === 'siteInfo' && typeof m.host === 'string' && m.host.length <= 253;
 }
 
 function isActionRefresh(message: unknown): boolean {
@@ -119,6 +127,17 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
       .catch((error: unknown) => {
         console.error('Ошибка косметической фильтрации:', error);
         return { procedural: [] };
+      })
+      .then(sendResponse, () => undefined);
+    return true;
+  }
+  if (isSiteInfoRequest(message)) {
+    // Сведения о сайте для popup; посторонним (content scripts) не отвечаем.
+    if (!isExtensionPage(sender)) return false;
+    siteInfo(message.host)
+      .catch((error: unknown) => {
+        console.error('Ошибка сведений о сайте:', error);
+        return null;
       })
       .then(sendResponse, () => undefined);
     return true;

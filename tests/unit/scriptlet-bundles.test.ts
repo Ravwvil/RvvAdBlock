@@ -59,11 +59,12 @@ describe('writeScriptletBundles', () => {
     );
 
     expect(meta.excludedHosts).toEqual(['youtube.com']);
-    expect(meta.bundles.map((b) => [b.id, b.world, b.hosts])).toEqual([
-      ['rvv-sl-ublock-main-all', 'MAIN', ['*']],
-      ['rvv-sl-ublock-main-abort-on-property-read', 'MAIN', ['a.com']],
-      ['rvv-sl-ublock-main-set-constant', 'MAIN', ['a.com', 'b.com']],
-      ['rvv-sl-ublock-isolated-remove-class', 'ISOLATED', ['a.com']],
+    // Последнее поле — скриптлет бандла; у бандла общих правил его нет.
+    expect(meta.bundles.map((b) => [b.id, b.world, b.hosts, b.scriptlet])).toEqual([
+      ['rvv-sl-ublock-main-all', 'MAIN', ['*'], undefined],
+      ['rvv-sl-ublock-main-abort-on-property-read', 'MAIN', ['a.com'], 'abort-on-property-read'],
+      ['rvv-sl-ublock-main-set-constant', 'MAIN', ['a.com', 'b.com'], 'set-constant'],
+      ['rvv-sl-ublock-isolated-remove-class', 'ISOLATED', ['a.com'], 'remove-class'],
     ]);
     expect(stats.get('ublock')?.bundles).toEqual({ all: 1, hosts: 3, dynamic: 1 });
     // Правило с entity — в отдельном бандле, который внедряет service worker.
@@ -74,6 +75,7 @@ describe('writeScriptletBundles', () => {
         world: 'MAIN',
         file: 'scriptlets/ublock/main-dyn-set-constant.js',
         keys: ['site.*'],
+        scriptlet: 'set-constant',
       },
     ]);
     expect(existsSync(join(dir, 'scriptlets/ublock/main-dyn-set-constant.js'))).toBe(true);

@@ -27,6 +27,19 @@
     "message": "Rules for site mirrors (site.*)",
     "description": "Breakdown row: dynamic rules for domains like site.*"
   },
+  "popupSiteDetails": { "message": "More about this site" },
+  "popupSiteCosmetic": {
+    "message": "Hiding rules for this site",
+    "description": "How many hiding rules, styles and procedural filters the lists have for this site"
+  },
+  "popupSiteScriptlets": {
+    "message": "Anti-ad scripts",
+    "description": "How many different scriptlets from the lists act on this site; their names go below"
+  },
+  "popupSiteClosed": {
+    "message": "Ad pop-ups closed",
+    "description": "How many ad tabs opened by this page the extension has closed; their sites go below"
+  },
   "popupSiteToggle": { "message": "Protection on this site" },
   "popupAllowedBy": {
     "message": "This site is allowlisted by the entry “$ENTRY$”.",

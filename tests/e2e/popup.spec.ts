@@ -62,6 +62,54 @@ test.describe('popup: что заблокировано на странице', 
     ]);
   });
 
+  test('подробнее о сайте: правила скрытия и скриптлеты, написанные именно для него', async ({
+    extension,
+    server,
+  }) => {
+    const [cosmeticLabel, scriptletsLabel] = await extension.evaluate(
+      () =>
+        [
+          chrome.i18n.getMessage('popupSiteCosmetic'),
+          chrome.i18n.getMessage('popupSiteScriptlets'),
+        ] as const,
+      0,
+    );
+    /** Popup для страницы сайта host. */
+    const popupFor = async (host: string, path = '/page.html') => {
+      const site = await extension.context.newPage();
+      await site.goto(`${server.origin(host)}${path}`);
+      const tabId = await extension.tabIdOf(site);
+      const popup = await extension.context.newPage();
+      await popup.goto(
+        `chrome-extension://${extension.extensionId}/popup/popup.html?tabId=${tabId}`,
+      );
+      return popup;
+    };
+
+    // Одно правило скрытия для сайта (site.localhost##.site-only-ad); общие правила не в счёт.
+    const withRule = await popupFor('site.localhost');
+    await withRule.locator('#site-details summary').click();
+    await expect(withRule.locator('#site-details-list li')).toHaveText([`${cosmeticLabel}1`]);
+
+    // Скриптлеты из правил хоста и правил «scriptlets.*», из двух списков — каждый один раз.
+    const withScriptlets = await popupFor('scriptlets.localhost', '/scriptlets.html');
+    await withScriptlets.locator('#site-details summary').click();
+    await expect(withScriptlets.locator('#site-details-list li')).toHaveText([
+      `${scriptletsLabel}8`,
+      'abort-on-property-read, json-prune, json-prune-fetch-response, m3u-prune, remove-class, ' +
+        'set-constant, trusted-set-constant, xml-prune',
+    ]);
+
+    // Для сайта в списках ничего нет — блока нет.
+    const plain = await popupFor('other.localhost');
+    await expect(plain.locator('#site-details')).toBeHidden();
+
+    // На сайте из белого списка расширение ничего не делает.
+    await extension.rpc({ type: 'allowSite', host: 'scriptlets.localhost' });
+    const allowed = await popupFor('scriptlets.localhost', '/scriptlets.html');
+    await expect(allowed.locator('#site-details')).toBeHidden();
+  });
+
   test('ничего не заблокировано или число недоступно — разбивки нет', async ({
     extension,
     server,

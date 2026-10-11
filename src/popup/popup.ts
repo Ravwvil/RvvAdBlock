@@ -1,6 +1,6 @@
 // Popup: текущий сайт, статус защиты, переключатели, число заблокированного на странице (всего и
-// по спискам),
-// подсказка о встроенном плеере YouTube, возраст списков фильтров.
+// по спискам), что ещё списки делают на сайте и какие окна с рекламой закрыты, подсказка о
+// встроенном плеере YouTube, возраст списков фильтров.
 import { findAllowlistEntry, isSiteProtected } from '../shared/allowlist.ts';
 import { httpHostOf } from '../shared/domain.ts';
 import { DYNAMIC_RULESET_ID } from '../shared/entity-rules.ts';
@@ -9,11 +9,12 @@ import type { FiltersMeta } from '../shared/filters-meta.ts';
 import type { UiRequest } from '../shared/messages.ts';
 import { toUnicodeHostname } from '../shared/punycode.ts';
 import { canonicalAllowlistHost, enabledLists, type Settings } from '../shared/settings.ts';
+import { CLOSED_POPUPS_KEY, closedPopupsOf, normalizeClosedPopups } from '../shared/site-info.ts';
 import { uncoveredYoutubeDomains } from '../shared/youtube.ts';
 import { blockedOnPage } from '../ui/blocked-count.ts';
 import { byId, h, isSwitchOn, setSwitch } from '../ui/dom.ts';
 import { applyI18n, relativeDays, t } from '../ui/i18n.ts';
-import { call, errorCode, loadFiltersMeta } from '../ui/rpc.ts';
+import { call, errorCode, loadFiltersMeta, siteInfo } from '../ui/rpc.ts';
 
 interface TabInfo {
   readonly id: number;
@@ -27,6 +28,8 @@ const statusTextEl = byId('site-status-text');
 const countEl = byId('blocked-count');
 const blockedDetails = byId('blocked-details');
 const blockedLists = byId('blocked-lists');
+const siteDetails = byId('site-details');
+const siteDetailsList = byId('site-details-list');
 const siteToggle = byId<HTMLButtonElement>('site-toggle');
 const globalToggle = byId<HTMLButtonElement>('global-toggle');
 const allowedByEl = byId('allowed-by');
@@ -163,9 +166,10 @@ async function showShortcut(): Promise<void> {
   if (shortcut) siteToggle.title = t('popupShortcut', shortcut);
 }
 
+const number = (value: number): string => value.toLocaleString(t('langCode'));
+
 async function showBlockedCount(meta: FiltersMeta): Promise<void> {
   const blocked = tab?.host ? await blockedOnPage(tab.id, meta) : null;
-  const number = (value: number): string => value.toLocaleString(t('langCode'));
   countEl.textContent = blocked === null ? '—' : number(blocked.total);
   countEl.title = blocked === null ? t('popupBlockedUnknown') : '';
   // Разбивка по спискам: какой список сколько заблокировал.
@@ -177,6 +181,42 @@ async function showBlockedCount(meta: FiltersMeta): Promise<void> {
     ),
   );
   blockedDetails.hidden = !blocked || blocked.total === 0;
+}
+
+/**
+ * Что расширение делает на сайте, кроме блокировки запросов: правила списков, написанные для
+ * него, и окна с рекламой, закрытые у этой вкладки (журнал — в chrome.storage.session).
+ */
+async function showSiteDetails(): Promise<void> {
+  const host = tab?.host;
+  if (!tab || !host) return;
+  const [info, stored] = await Promise.all([
+    siteInfo(host),
+    chrome.storage.session.get(CLOSED_POPUPS_KEY),
+  ]);
+  const closed = closedPopupsOf(normalizeClosedPopups(stored[CLOSED_POPUPS_KEY]), tab.id, host);
+  /** Строка «название — число» и, если есть что назвать, строка с именами под ней. */
+  const rows = (label: string, count: number, names = ''): HTMLElement[] =>
+    count === 0
+      ? []
+      : [
+          h('li', {}, h('span', {}, label), h('span', {}, number(count))),
+          names !== '' && h('li', { class: 'counter__names' }, names),
+        ].filter((row) => row !== false);
+  siteDetailsList.replaceChildren(
+    ...rows(t('popupSiteCosmetic'), info?.cosmetic ?? 0),
+    ...rows(t('popupSiteScriptlets'), info?.scriptlets.length ?? 0, info?.scriptlets.join(', ')),
+    ...rows(
+      t('popupSiteClosed'),
+      closed.reduce((sum, { count }) => sum + count, 0),
+      closed
+        .map(({ host: name, count }) =>
+          count > 1 ? `${toUnicodeHostname(name)} ×${count}` : toUnicodeHostname(name),
+        )
+        .join(', '),
+    ),
+  );
+  siteDetails.hidden = siteDetailsList.childElementCount === 0;
 }
 
 siteToggle.addEventListener('click', () => {
@@ -215,6 +255,7 @@ async function init(): Promise<void> {
   render();
   void showShortcut();
   void loadFrameHosts();
+  void showSiteDetails();
   filtersMeta = await loadFiltersMeta();
   renderListsAge();
   await showBlockedCount(filtersMeta);
