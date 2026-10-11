@@ -1,6 +1,7 @@
 // Возраст списков фильтров в popup и на странице настроек. Фикстурные списки «скачаны»
 // 01.01.2026; текущее время страницам расширения подменяет Playwright (page.clock).
 import type { Page } from '@playwright/test';
+import type { FilterListId } from '../../src/shared/filter-lists.ts';
 import { expect, test, type ExtensionHandle } from './helpers/extension.ts';
 
 const DOWNLOADED = Date.parse('2026-01-01T00:00:00.000Z');
@@ -50,11 +51,14 @@ test.describe('возраст списков фильтров', () => {
     const options = await openAfter(extension, 'options/options.html', 3);
     await expect(options.locator('#lists-age')).toBeVisible();
     const boxes = options.locator('#lists-items input[type="checkbox"]:checked');
-    // Чекбоксы снимаются по одному: страница применяет каждое изменение отдельно.
-    for (let left = await boxes.count(); left > 0; left--) {
-      await boxes.first().uncheck();
-      await expect(boxes).toHaveCount(left - 1);
+    // Списки выключаются запросами, а не щелчками: страница перерисовывает чекбоксы по каждому
+    // сохранению настроек, и быстрые щелчки подряд попадают на промежуточные состояния.
+    const ids = await boxes.evaluateAll((inputs) => inputs.map((input) => input.dataset.list));
+    expect(ids.length).toBeGreaterThan(0);
+    for (const id of ids) {
+      await extension.rpc({ type: 'setRulesetEnabled', id: id as FilterListId, enabled: false });
     }
+    await expect(boxes).toHaveCount(0);
     await expect(options.locator('#lists-age')).toBeHidden();
     await expect(options.locator('#lists-stale')).toBeHidden();
   });
