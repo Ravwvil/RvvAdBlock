@@ -31,7 +31,6 @@ export const SKIP_REASONS = {
   'js-injection': 'произвольный JavaScript из списка (#%# без //scriptlet) не выполняется',
   'scriptlet-unknown': 'такого скриптлета нет в uBlock Origin',
   'scriptlet-untrusted': 'trusted-скриптлет разрешён только в списках uBO и AdGuard',
-  'scriptlet-own-script': 'на этом сайте работает собственный скрипт расширения (YouTube)',
   'invalid-scriptlet': 'некорректная запись скриптлета',
   // Косметические фильтры
   snippet: 'сниппеты #$# (вне рамок проекта)',

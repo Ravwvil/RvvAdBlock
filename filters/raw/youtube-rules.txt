@@ -1,7 +1,7 @@
 ! Правила uBlock Origin для YouTube, которые требуют JavaScript (+js), из встроенных списков
-! uBlock filters и Quick fixes (только ветви !#if для Chromium MV3). Файл пишет filters:update.
-! Расширение эти правила не выполняет: src/youtube/ повторяет их логику вручную. Если файл
-! изменился (git diff), сверьте src/youtube/ с новыми правилами.
+! uBlock Origin (только ветви !#if для Chromium MV3). Файл пишет filters:update.
+! Встроенный скрипт src/youtube/ повторяет их логику вручную: если файл изменился (git diff),
+! сверьте src/youtube/ с новыми правилами.
 ublock: tv.youtube.com##+js(trusted-replace-xhr-response, '"adPlacements"', '"no_ads"', /playlist\?list=|\/player(?:\?.+)?$|watch\?[tv]=/)
 ublock: www.youtube.com##+js(trusted-replace-xhr-response, /"adPlacements.*?([A-Z]"\}|"\}{2\,4})\}\]\,/, , /playlist\?list=|\/player(?:\?.+)?$|watch\?[tv]=/)
 ublock: www.youtube.com##+js(trusted-replace-xhr-response, /"adPlacements.*?("adSlots"|"adBreakHeartbeatParams")/gms, $1, /\/player(?:\?.+)?$/)

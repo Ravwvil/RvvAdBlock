@@ -65,13 +65,13 @@ describe('reconcileScriptlets', () => {
 
   it('белый список обновляет только затронутые регистрации', async () => {
     await reconcileScriptlets(settings());
-    await reconcileScriptlets(settings({ allowlist: ['vk.com'] }));
+    await reconcileScriptlets(settings({ allowlist: ['m.vk.com'] }));
     expect(mock.chrome.scripting.updateContentScripts).toHaveBeenCalledTimes(1);
     const updated = mock.chrome.scripting.updateContentScripts.mock.calls[0]?.[0] ?? [];
     expect(updated.map((s) => s.id)).toEqual(['rvv-sl-ublock-main-set-constant']);
     expect(
       mock.state.contentScripts.find((s) => s.id.endsWith('set-constant'))?.excludeMatches,
-    ).toEqual(['*://*.vk.com/*']);
+    ).toEqual(['*://*.m.vk.com/*']);
   });
 
   it('снимает регистрации при выключении, не трогая чужие скрипты', async () => {

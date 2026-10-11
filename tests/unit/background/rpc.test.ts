@@ -63,6 +63,7 @@ describe('проверка отправителя и запроса', () => {
     { type: 'allowSite' },
     { type: 'setRulesetEnabled', id: 'unknown', enabled: true },
     { type: 'setYoutubeAds' },
+    { type: 'setYoutubeFromLists', enabled: 1 },
     null,
     'getSettings',
   ])('некорректный запрос %j отклоняется', async (message) => {
@@ -163,6 +164,16 @@ describe('скрипт для рекламы в плеере YouTube', () => {
     expect(stored().youtubeAds).toBe(false);
     expect(registered()).toBe(false);
     await handle({ type: 'setYoutubeAds', enabled: true });
+    expect(registered()).toBe(true);
+  });
+
+  it('правила из списков вместо встроенного скрипта: скрипт снимается и возвращается', async () => {
+    await handle({ type: 'setEnabled', enabled: true });
+    const settings = await settingsOf(handle({ type: 'setYoutubeFromLists', enabled: true }));
+    expect(settings.youtubeFromLists).toBe(true);
+    expect(stored().youtubeFromLists).toBe(true);
+    expect(registered()).toBe(false);
+    await handle({ type: 'setYoutubeFromLists', enabled: false });
     expect(registered()).toBe(true);
   });
 

@@ -32,7 +32,7 @@ const meta: ScriptletsMeta = {
     },
   ],
   dynamic: [],
-  excludedHosts: ['youtube.com'],
+  excludedHosts: ['nodoc.com'],
 };
 
 const settings = (patch: Partial<Settings> = {}): Settings => ({
@@ -63,8 +63,12 @@ describe('scriptletRegistrations', () => {
       world: 'MAIN',
       persistAcrossSessions: true,
     });
-    // Общий бандл не работает на доменах собственного скрипта.
-    expect(all?.excludeMatches).toEqual(['*://*.youtube.com/*']);
+    // Общий бандл не работает на страницах с @@…$document и — пока там встроенный скрипт — на YouTube.
+    expect(all?.excludeMatches).toEqual([
+      '*://*.nodoc.com/*',
+      '*://*.youtube-nocookie.com/*',
+      '*://*.youtube.com/*',
+    ]);
   });
 
   it('белый список исключается только из бандлов, которых он касается', () => {
@@ -81,14 +85,19 @@ describe('scriptletRegistrations', () => {
     expect(byId.get('rvv-sl-adguardru-isolated-remove-class')?.excludeMatches).toEqual([]);
     expect(byId.get('rvv-sl-ublock-main-all')?.excludeMatches).toEqual([
       '*://*.m.vk.com/*',
+      '*://*.nodoc.com/*',
       '*://*.other.org/*',
+      '*://*.youtube-nocookie.com/*',
       '*://*.youtube.com/*',
     ]);
-    // Запись белого списка для родительского домена тоже исключает хост бандла.
+    // Хост бандла, который белый список покрывает целиком, шаблона не получает: бандл только
+    // для таких хостов не регистрируется, у остальных хост просто выпадает из matches.
     const parent = scriptletRegistrations(meta, settings({ allowlist: ['ru'] }), [], TEST_PSL);
-    expect(parent.find((r) => r.id.endsWith('remove-class'))?.excludeMatches).toEqual([
-      '*://*.ru/*',
-    ]);
+    expect(parent.find((r) => r.id.endsWith('remove-class'))).toBeUndefined();
+    expect(parent.find((r) => r.id.endsWith('set-constant'))).toMatchObject({
+      matches: ['*://*.vk.com/*', '*://1.2.3.4/*'],
+      excludeMatches: [],
+    });
   });
 
   it('выключенный список, выключенные скриптлеты и глобальное выключение', () => {

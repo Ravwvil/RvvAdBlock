@@ -19,6 +19,7 @@ describe('defaultSettings', () => {
       allowlist: [],
       rulesets: defaultLists(),
       youtubeAds: true,
+      youtubeFromLists: false,
       scriptlets: true,
       popups: true,
     });
@@ -50,6 +51,7 @@ describe('normalizeSettings', () => {
         allowlist: ['b.com', 'a.com'],
         rulesets,
         youtubeAds: false,
+        youtubeFromLists: true,
         scriptlets: false,
         popups: false,
       }),
@@ -61,6 +63,7 @@ describe('normalizeSettings', () => {
       allowlist: ['a.com', 'b.com'],
       rulesets,
       youtubeAds: false,
+      youtubeFromLists: true,
       scriptlets: false,
       popups: false,
     });

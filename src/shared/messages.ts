@@ -21,8 +21,10 @@ export type UiRequest =
   /** Удалить конкретную запись списка сайтов (страница настроек). */
   | { readonly type: 'removeSiteEntry'; readonly host: string }
   | { readonly type: 'setRulesetEnabled'; readonly id: FilterListId; readonly enabled: boolean }
-  /** Включить или выключить скрипт для рекламы в плеере YouTube. */
+  /** Убирать или нет рекламу в плеере YouTube. */
   | { readonly type: 'setYoutubeAds'; readonly enabled: boolean }
+  /** YouTube: правила uBlock Origin из списков (true) или встроенный скрипт (false). */
+  | { readonly type: 'setYoutubeFromLists'; readonly enabled: boolean }
   /** Включить или выключить скриптлеты из встроенных списков. */
   | { readonly type: 'setScriptlets'; readonly enabled: boolean }
   /** Включить или выключить закрытие всплывающих окон с рекламой. */

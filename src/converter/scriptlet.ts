@@ -45,11 +45,6 @@ export interface ScriptletParseOptions {
   readonly catalog: ScriptletCatalog;
   /** Список доверенный (uBO, AdGuard): разрешены trusted-* скриптлеты. */
   readonly trusted: boolean;
-  /**
-   * Домены, где работает собственный скрипт расширения (YouTube): скриптлеты списков там
-   * не выполняются, чтобы не перехватывать одно и то же дважды.
-   */
-  readonly excludedDomains?: readonly string[];
 }
 
 const UBO_RE = /^([^\s]*?)#(@?)#\+js\((.*)\)$/;
@@ -60,10 +55,6 @@ const ADG_JS_RE = /^[^\s]*?#@?%#/;
 /** Строка — правило со скриптлетом (или внедрением JS), даже если его не удастся разобрать. */
 export function isScriptletLine(line: string): boolean {
   return UBO_RE.test(line) || ADG_JS_RE.test(line);
-}
-
-function isExcludedDomain(host: string, excluded: readonly string[]): boolean {
-  return excluded.some((d) => host === d || host.endsWith('.' + d));
 }
 
 /**
@@ -103,18 +94,10 @@ export function parseScriptletFilter(
     (negated ? exclude : include).push(ancestors ? `${key}>>` : key);
   }
 
-  const excludedDomains = options.excludedDomains ?? [];
-  const plain = (key: string): string => key.replace(/>>$/, '').replace(/\.\*$/, '');
-  const kept = include.filter((key) => !isExcludedDomain(plain(key), excludedDomains));
-  if (include.length > 0 && kept.length === 0) return skip('scriptlet-own-script');
-  // Общие правила не должны попадать и на домены собственного скрипта.
-  const excludeAll =
-    kept.length === 0 || kept.includes('*') ? [...exclude, ...excludedDomains] : exclude;
-
   if (body === '') {
     // «#@#+js()» — отключить все скриптлеты; «##+js()» смысла не имеет.
     return exception
-      ? { exception, include: kept, exclude: [...new Set(excludeAll)], scriptlet: null, args: [] }
+      ? { exception, include, exclude: [...new Set(exclude)], scriptlet: null, args: [] }
       : skip('invalid-scriptlet');
   }
   const parsed = options.catalog.parseArgs(body, adg !== null);
@@ -129,8 +112,8 @@ export function parseScriptletFilter(
   }
   return {
     exception,
-    include: kept,
-    exclude: [...new Set(excludeAll)].sort(),
+    include,
+    exclude: [...new Set(exclude)].sort(),
     scriptlet,
     args,
   };

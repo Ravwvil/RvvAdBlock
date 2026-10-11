@@ -17,6 +17,7 @@ describe('правила uBO для YouTube', () => {
     'www.youtube.com##ytd-ad-slot-renderer',
     '||youtube.com/youtubei/v1/get_watch?$xhr,1p,replace=/"adSlots"/"no_ads"/',
     '! www.youtube.com##+js(set, x, false)',
+    '! m.youtube.com,www.youtube.com##+js(set, x, false)',
   ])('не он: %s', (line) => {
     expect(isYoutubeScriptlet(line)).toBe(false);
   });

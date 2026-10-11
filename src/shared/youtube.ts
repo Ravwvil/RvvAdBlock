@@ -1,5 +1,7 @@
-// Где и когда работает встроенный скрипт для рекламы в плеере YouTube (src/youtube/).
+// Реклама в плеере YouTube: где и когда работает встроенный скрипт (src/youtube/) и когда вместо
+// него действуют правила uBlock Origin из списков.
 import { isSameOrSubdomain } from './domain.ts';
+import type { FilterListId } from './filter-lists.ts';
 import { restrictToSites } from './site-scope.ts';
 import type { Settings } from './settings.ts';
 
@@ -24,6 +26,30 @@ export const YOUTUBE_DOMAINS: readonly string[] = [
 ];
 
 /**
+ * Списки uBlock Origin. В режиме «правила из списков» на YouTube выполняются скриптлеты только
+ * этих списков — так же, как в самом uBO; правила других списков для YouTube писались под другие
+ * блокировщики и вместе с ними не проверялись.
+ */
+export const YOUTUBE_RULE_LISTS: readonly FilterListId[] = [
+  'ublock',
+  'ublockfixes',
+  'ublockunbreak',
+  'ublockprivacy',
+];
+
+/**
+ * Выполняются ли скриптлеты списка list на доменах YouTube. Пока там работает встроенный скрипт
+ * или реклама в плеере не убирается вовсе, скриптлеты списков на YouTube не выполняются: два
+ * способа перехватывали бы одно и то же.
+ */
+export function youtubeRulesFrom(
+  settings: Pick<Settings, 'youtubeAds' | 'youtubeFromLists'>,
+  list: FilterListId,
+): boolean {
+  return settings.youtubeAds && settings.youtubeFromLists && YOUTUBE_RULE_LISTS.includes(list);
+}
+
+/**
  * Хосты основного сайта: только там YouTube борется с блокировщиками, и только там работают
  * приёмы против этого (как в правилах uBO для www.youtube.com). На m., music. и встроенном
  * плеере youtube-nocookie.com рекламу убирает разбор JSON.
@@ -36,14 +62,16 @@ export const YOUTUBE_WWW_HOSTS: readonly string[] = [
 /**
  * Домены YouTube, плееры которых есть на странице, но скрипт в них не работает: в режиме
  * «selected» он регистрируется только для включённых сайтов (см. youtubeScript). hosts — хосты
- * фреймов страницы. Пустой список — подсказывать пользователю нечего.
+ * фреймов страницы. Пустой список — подсказывать пользователю нечего. С правилами из списков
+ * подсказка не нужна: во фрейм другого сайта во включённой вкладке бандлы внедряет service worker.
  */
 export function uncoveredYoutubeDomains(
   settings: Settings,
   hosts: readonly string[],
   domains: readonly string[] = YOUTUBE_DOMAINS,
 ): string[] {
-  if (!settings.enabled || !settings.youtubeAds || settings.mode !== 'selected') return [];
+  if (!settings.enabled || !settings.youtubeAds || settings.youtubeFromLists) return [];
+  if (settings.mode !== 'selected') return [];
   const covered = restrictToSites(domains, settings.sites);
   const uncovered = new Set<string>();
   for (const host of hosts) {
@@ -58,7 +86,7 @@ const patterns = (hosts: readonly string[]): string[] => hosts.map((h) => `*://*
 
 /**
  * Регистрация скрипта для текущих настроек или null, если скрипт не нужен: защита выключена,
- * выключена настройка или весь YouTube в белом списке. Записи белого списка для поддоменов
+ * выключена настройка, вместо скрипта выбраны правила из списков или весь YouTube в белом списке. Записи белого списка для поддоменов
  * (например, music.youtube.com) исключаются через excludeMatches.
  *
  * Белый список проверяется по адресу самого плеера: во встроенном плеере на сайте из белого
@@ -72,7 +100,7 @@ export function youtubeScript(
   settings: Settings,
   domains: readonly string[] = YOUTUBE_DOMAINS,
 ): chrome.scripting.RegisteredContentScript | null {
-  if (!settings.enabled || !settings.youtubeAds) return null;
+  if (!settings.enabled || !settings.youtubeAds || settings.youtubeFromLists) return null;
   if (settings.mode === 'selected') {
     const hosts = restrictToSites(domains, settings.sites);
     if (hosts.length === 0) return null;

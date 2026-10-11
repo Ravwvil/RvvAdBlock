@@ -63,6 +63,7 @@ const ATTRIBUTION_FILE = 'ATTRIBUTION.md';
 
 const globalToggle = byId<HTMLButtonElement>('global-toggle');
 const youtubeToggle = byId<HTMLButtonElement>('youtube-toggle');
+const youtubeListsToggle = byId<HTMLButtonElement>('youtube-lists-toggle');
 const scriptletsToggle = byId<HTMLButtonElement>('scriptlets-toggle');
 const popupsToggle = byId<HTMLButtonElement>('popups-toggle');
 const modeInputs = [...document.querySelectorAll<HTMLInputElement>('input[name="mode"]')];
@@ -207,6 +208,8 @@ function renderListsAge(): void {
 function render(): void {
   setSwitch(globalToggle, settings.enabled);
   setSwitch(youtubeToggle, settings.youtubeAds);
+  // Способ выбирать незачем, пока реклама в плеере не убирается вовсе.
+  setSwitch(youtubeListsToggle, settings.youtubeFromLists, !settings.youtubeAds);
   setSwitch(scriptletsToggle, settings.scriptlets);
   setSwitch(popupsToggle, settings.popups);
   for (const radio of modeInputs) radio.checked = radio.value === settings.mode;
@@ -288,6 +291,14 @@ globalToggle.addEventListener('click', () => {
 youtubeToggle.addEventListener('click', () => {
   protectionStatus.textContent = '';
   void apply({ type: 'setYoutubeAds', enabled: !isSwitchOn(youtubeToggle) }, protectionStatus);
+});
+
+youtubeListsToggle.addEventListener('click', () => {
+  protectionStatus.textContent = '';
+  void apply(
+    { type: 'setYoutubeFromLists', enabled: !isSwitchOn(youtubeListsToggle) },
+    protectionStatus,
+  );
 });
 
 scriptletsToggle.addEventListener('click', () => {

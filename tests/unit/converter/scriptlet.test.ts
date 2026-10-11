@@ -13,7 +13,7 @@ let options: ScriptletParseOptions;
 
 beforeAll(async () => {
   library = await loadScriptletLibrary();
-  options = { catalog: library.catalog, trusted: true, excludedDomains: ['youtube.com'] };
+  options = { catalog: library.catalog, trusted: true };
 });
 
 function parse(line: string, overrides: Partial<ScriptletParseOptions> = {}): ScriptletFilter {
@@ -83,8 +83,7 @@ describe('разбор скриптлетов', () => {
     ]);
     const generic = parse('*,~edu,~bank.com##+js(nowoif)');
     expect(generic.include).toEqual(['*']);
-    // На домены собственного скрипта (YouTube) общее правило не попадает.
-    expect(generic.exclude).toEqual(['bank.com', 'edu', 'youtube.com']);
+    expect(generic.exclude).toEqual(['bank.com', 'edu']);
   });
 
   it('исключения: с аргументами и «#@#+js()» — отключить все', () => {
@@ -102,9 +101,9 @@ describe('разбор скриптлетов', () => {
     expect(parse('a.com#@#+js(trusted-set, x, 1)', { trusted: false }).exception).toBe(true);
   });
 
-  it('YouTube пропускается целиком или убирается из списка доменов', () => {
-    expect(skipOf('www.youtube.com##+js(set, a, 1)')).toEqual({ skip: 'scriptlet-own-script' });
-    expect(parse('youtube.com,vk.com##+js(set, a, 1)').include).toEqual(['vk.com']);
+  it('правила для YouTube разбираются как любые: где им работать, решают настройки', () => {
+    expect(parse('www.youtube.com##+js(set, a, 1)').include).toEqual(['www.youtube.com']);
+    expect(parse('youtube.com,vk.com##+js(set, a, 1)').include).toEqual(['youtube.com', 'vk.com']);
   });
 
   it('выражение вместо домена: uBO /…/ и AdGuard [$domain=/…/]', () => {

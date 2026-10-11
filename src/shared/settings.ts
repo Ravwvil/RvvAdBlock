@@ -21,8 +21,13 @@ export interface Settings {
   readonly allowlist: readonly string[];
   /** Включён ли встроенный список фильтров. */
   readonly rulesets: Readonly<Record<FilterListId, boolean>>;
-  /** Убирать рекламу из плеера YouTube встроенным скриптом (src/youtube/). */
+  /** Убирать рекламу из плеера YouTube. */
   readonly youtubeAds: boolean;
+  /**
+   * Чем её убирать: false — встроенным скриптом (src/youtube/), true — правилами uBlock Origin из
+   * списков (скриптлеты, как на остальных сайтах).
+   */
+  readonly youtubeFromLists: boolean;
   /** Выполнять скриптлеты из встроенных списков (код uBO, src/scriptlets/). */
   readonly scriptlets: boolean;
   /** Закрывать вкладки, открытые страницей, по фильтрам $popup встроенных списков. */
@@ -41,6 +46,7 @@ export function defaultSettings(): Settings {
       boolean
     >,
     youtubeAds: true,
+    youtubeFromLists: false,
     scriptlets: true,
     popups: true,
   };
@@ -95,6 +101,8 @@ export function normalizeSettings(raw: unknown): Settings {
 
   // Поле появилось позже: в старых настройках его нет — значит, действует значение по умолчанию.
   const youtubeAds = typeof raw.youtubeAds === 'boolean' ? raw.youtubeAds : defaults.youtubeAds;
+  const youtubeFromLists =
+    typeof raw.youtubeFromLists === 'boolean' ? raw.youtubeFromLists : defaults.youtubeFromLists;
   const scriptlets = typeof raw.scriptlets === 'boolean' ? raw.scriptlets : defaults.scriptlets;
   const popups = typeof raw.popups === 'boolean' ? raw.popups : defaults.popups;
 
@@ -106,6 +114,7 @@ export function normalizeSettings(raw: unknown): Settings {
     allowlist: hostList(raw.allowlist),
     rulesets,
     youtubeAds,
+    youtubeFromLists,
     scriptlets,
     popups,
   };

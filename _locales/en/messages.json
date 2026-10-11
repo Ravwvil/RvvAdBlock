@@ -91,12 +91,18 @@
   },
   "optionsYoutubeToggle": { "message": "Remove ads from YouTube videos" },
   "optionsYoutubeHelp": {
-    "message": "A built-in script removes ads from videos on youtube.com and in YouTube videos embedded on other sites, and gets around the player block for ad blocker users. It only works while protection is on; to turn it off on YouTube, add youtube.com to the allowlist."
+    "message": "Removes ads from videos on youtube.com and in YouTube videos embedded on other sites, and gets around the player block for ad blocker users. It only works while protection is on; to turn it off on YouTube, add youtube.com to the allowlist."
+  },
+  "optionsYoutubeListsToggle": {
+    "message": "YouTube: uBlock Origin rules instead of the built-in script"
+  },
+  "optionsYoutubeListsHelp": {
+    "message": "Off: ads in YouTube videos are removed by the extension's built-in script. On: by uBlock Origin rules from the filter lists, so fixes arrive with list updates. This needs the uBlock filters and uBlock filters – Quick fixes lists and anti-ad scripts from filter lists to be on. If ads appear or videos stop playing, switch it back."
   },
 
   "optionsScriptletsToggle": { "message": "Anti-ad scripts from filter lists" },
   "optionsScriptletsHelp": {
-    "message": "Runs scriptlets from the built-in filter lists — uBlock Origin code bundled in the extension. They remove ads in video players and on sites where ads can't be blocked by address, popups and anti-adblock walls. Not applied on allowlisted sites or on YouTube (it has its own script)."
+    "message": "Runs scriptlets from the built-in filter lists — uBlock Origin code bundled in the extension. They remove ads in video players and on sites where ads can't be blocked by address, popups and anti-adblock walls. Not applied on allowlisted sites, or on YouTube while the built-in script works there."
   },
   "optionsPopupsToggle": { "message": "Close ad popups" },
   "optionsPopupsHelp": {

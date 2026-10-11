@@ -37,8 +37,11 @@ scriptlets.localhost##+js(trusted-set, trustedOk, {"value": "ok"})
 ! Исключение одного вызова на поддомене и отключение всех скриптлетов на другом.
 sub.scriptlets.localhost#@#+js(set, adsEnabled, false)
 off.scriptlets.localhost#@#+js()
-! Общее правило для всех сайтов — кроме домена собственного скрипта (YouTube).
+! Общее правило для всех сайтов; на YouTube — только когда там выбраны правила из списков.
 ##+js(set, genericFlag, true)
+! Правило uBO для YouTube (в сборке e2e youtube.localhost — домен YouTube): выполняется, только
+! когда в настройках выбраны правила из списков вместо встроенного скрипта.
+youtube.localhost##+js(set, ytListFlag, true)
 ! Скриптлеты с entity и «host>>»: первый визит — через service worker, дальше — регистрация.
 scriptlets.*##+js(set, entityFlag, true)
 ! Ещё два бандла entity на том же сайте — в мире страницы и в изолированном: каждому нужен свой

@@ -46,7 +46,6 @@ import {
   UBO_DIR,
   verifyUboVendor,
 } from './ubo-vendor.ts';
-import { YOUTUBE_DOMAINS } from '../../src/shared/youtube.ts';
 
 export type BuildProfile = 'prod' | 'e2e';
 
@@ -111,13 +110,10 @@ function usedRedirectFiles(rulesets: readonly (readonly Pick<DnrRule, 'action'>[
 }
 
 /**
- * Домены собственного скрипта расширения (YouTube): скриптлеты списков там не выполняются.
- * Сборка e2e добавляет хост тестовой страницы (см. RVV_E2E_YOUTUBE_DOMAINS в scripts/build.ts).
+ * Хост тестовой страницы, который сборка e2e добавляет к доменам YouTube (см.
+ * RVV_E2E_YOUTUBE_DOMAINS в scripts/build.ts).
  */
 export const E2E_YOUTUBE_DOMAINS: readonly string[] = ['youtube.localhost'];
-export function ownScriptDomains(profile: BuildProfile): readonly string[] {
-  return profile === 'e2e' ? [...YOUTUBE_DOMAINS, ...E2E_YOUTUBE_DOMAINS] : YOUTUBE_DOMAINS;
-}
 
 export async function runConversion(options: ConversionOptions): Promise<ConversionResult> {
   const rawDir = rawListsDir(options.profile);
@@ -125,7 +121,6 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
   const ubo = verifyUboVendor();
   const redirects = await loadRedirectCatalog();
   const scriptletLibrary = await loadScriptletLibrary();
-  const ownDomains = ownScriptDomains(options.profile);
   const reports: ListReport[] = [];
   const raws = FILTER_LISTS.map((list) => ({ list, raw: readRawList(rawDir, list.id) }));
 
@@ -142,12 +137,11 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
       scriptlets: {
         catalog: scriptletLibrary.catalog,
         trusted: list.trusted,
-        excludedDomains: ownDomains,
       },
     }),
   }));
 
-  // Скриптлеты: где они не нужны вовсе — @@…$document из списков и домены собственного скрипта.
+  // Скриптлеты: где они не нужны вовсе — @@…$document из списков.
   const documentHosts = compiledLists.flatMap((c) =>
     c.compiled.hostExceptions.filter((e) => e.document).flatMap((e) => e.domains),
   );
@@ -155,7 +149,7 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
     options.outDir,
     compiledLists.map((c) => ({ id: c.list.id, filters: c.compiled.scriptlets })),
     scriptletLibrary,
-    { excludedHosts: [...new Set([...documentHosts, ...ownDomains])], uboVersion: ubo.version },
+    { excludedHosts: [...new Set(documentHosts)], uboVersion: ubo.version },
   );
   const modifierExceptions = compiledLists.flatMap((c) => c.compiled.modifierExceptions);
   // $redirect-rule («подменить, если заблокировано») остаётся только для хостов, которые

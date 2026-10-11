@@ -138,9 +138,16 @@ test.describe('продакшен-сборка', () => {
       FILTER_LISTS.filter((l) => l.enabledByDefault).map((l) => l.id),
     );
     expect(enabledByDefault.size).toBe(FILTER_LISTS.length - 2);
+    // Кроме бандлов только для YouTube: пока там работает встроенный скрипт, им негде работать.
+    const onYoutube = (host: string): boolean =>
+      ['youtube.com', 'youtube-nocookie.com'].some((d) => host === d || host.endsWith(`.${d}`));
+    const expected = meta.bundles.filter(
+      (b) => enabledByDefault.has(b.list) && b.hosts.some((host) => !onYoutube(host)),
+    );
+    expect(expected.length).toBeLessThan(meta.bundles.length);
     await expect
       .poll(async () => (await registered()).length, { timeout: 30_000 })
-      .toBe(meta.bundles.filter((b) => enabledByDefault.has(b.list)).length + 1);
+      .toBe(expected.length + 1);
     const scripts = await registered();
     expect(scripts.find((s) => s.id === YOUTUBE_SCRIPT_ID)).toMatchObject({
       js: ['youtube.js'],
@@ -150,12 +157,7 @@ test.describe('продакшен-сборка', () => {
       allFrames: true,
     });
     const scriptlets = scripts.filter((s) => s.id.startsWith(SCRIPTLET_SCRIPT_PREFIX));
-    expect(scriptlets.map((s) => s.id).sort()).toEqual(
-      meta.bundles
-        .filter((b) => enabledByDefault.has(b.list))
-        .map((b) => b.id)
-        .sort(),
-    );
+    expect(scriptlets.map((s) => s.id).sort()).toEqual(expected.map((b) => b.id).sort());
     for (const script of scriptlets) {
       expect(script, script.id).toMatchObject({ runAt: 'document_start', allFrames: true });
       expect(script.matches?.length, script.id).toBeGreaterThan(0);

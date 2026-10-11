@@ -78,9 +78,50 @@ test.describe('скриптлеты из списков (код uBO)', () => {
     const other = (await openScriptletsPage(extension, server, 'site.localhost')).result;
     expect(other.genericFlag).toBe(true);
     expect(other.adsEnabled).toBeUndefined();
-    // На домене собственного скрипта (YouTube) скриптлеты списков не работают.
+    // На YouTube, пока там работает встроенный скрипт, скриптлеты списков не выполняются.
     const own = (await openScriptletsPage(extension, server, 'youtube.localhost')).result;
     expect(own.genericFlag).toBeUndefined();
+  });
+
+  test('YouTube: правила uBO из списков вместо встроенного скрипта', async ({
+    extension,
+    server,
+  }) => {
+    type Flags = { ytListFlag?: boolean; ytAdgFlag?: boolean; genericFlag?: boolean };
+    const flags = async () => {
+      const { page } = await openScriptletsPage(extension, server, 'youtube.localhost');
+      return page.evaluate(() => {
+        const { ytListFlag, ytAdgFlag, genericFlag } = window as Flags;
+        return { ytListFlag, ytAdgFlag, genericFlag };
+      });
+    };
+    const builtIn = (): Promise<boolean> =>
+      extension.evaluate(
+        async () =>
+          (await chrome.scripting.getRegisteredContentScripts({ ids: ['youtube-player-ads'] }))
+            .length === 1,
+        0,
+      );
+
+    // По умолчанию — встроенный скрипт: ни одно правило списков на YouTube не выполняется.
+    expect(await builtIn()).toBe(true);
+    expect(await flags()).toEqual({});
+
+    // Правила из списков: работают правила uBO (и для YouTube, и общее), встроенный скрипт снят.
+    // Правило AdGuard для YouTube не выполняется.
+    await extension.rpc({ type: 'setYoutubeFromLists', enabled: true });
+    expect(await builtIn()).toBe(false);
+    expect(await flags()).toEqual({ ytListFlag: true, genericFlag: true });
+
+    // Реклама в плеере не убирается вовсе — значит, и правилами.
+    await extension.rpc({ type: 'setYoutubeAds', enabled: false });
+    expect(await builtIn()).toBe(false);
+    expect(await flags()).toEqual({});
+
+    await extension.rpc({ type: 'setYoutubeAds', enabled: true });
+    await extension.rpc({ type: 'setYoutubeFromLists', enabled: false });
+    expect(await builtIn()).toBe(true);
+    expect(await flags()).toEqual({});
   });
 
   test('белый список, переключатель в настройках и глобальное выключение', async ({

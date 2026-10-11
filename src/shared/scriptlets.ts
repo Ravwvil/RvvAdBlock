@@ -19,6 +19,7 @@ import type { FilterListId } from './filter-lists.ts';
 import { entitySuffixLabels, hostKeys, type SuffixList } from './psl.ts';
 import { hostnameChain, isPatternKey, matchesPattern } from './scriptlet-keys.ts';
 import type { Settings } from './settings.ts';
+import { YOUTUBE_DOMAINS, youtubeRulesFrom } from './youtube.ts';
 
 export const SCRIPTLETS_DIR = 'scriptlets';
 /**
@@ -75,7 +76,10 @@ export interface ScriptletDynamicBundle {
 export interface ScriptletsMeta {
   readonly bundles: readonly ScriptletBundle[];
   readonly dynamic: readonly ScriptletDynamicBundle[];
-  /** Где скриптлеты не нужны вовсе: @@…$document из списков, домены собственного скрипта. */
+  /**
+   * Где скриптлеты не нужны вовсе: @@…$document из списков. На доменах YouTube бандлы работают
+   * или нет в зависимости от настроек — см. youtubeRulesFrom.
+   */
   readonly excludedHosts: readonly string[];
 }
 
@@ -154,6 +158,8 @@ function relevantExclusions(hosts: readonly string[], excluded: readonly string[
  * (excludeMatches): фрейм другого сайта на странице из белого списка обрабатывается.
  * Бандлы entity и «host>>» регистрируются на запомненных хостах (learned) — отдельной
  * регистрацией на каждую длину публичного суффикса, вместе со скриптом-помощником.
+ * На доменах YouTube бандл работает, только если реклама там убирается правилами из списков, а
+ * его список — список uBO (youtubeRulesFrom); иначе эти домены у него исключены.
  *
  * В режиме «selected» шаблоны есть только для хостов включённых сайтов. Это и облегчает
  * расширение: каждый новый процесс вкладки или фрейма разбирает все шаблоны всех скриптов,
@@ -171,6 +177,9 @@ export function scriptletRegistrations(
   const excluded = selected
     ? [...meta.excludedHosts]
     : [...new Set([...settings.allowlist, ...meta.excludedHosts])];
+  const excludedWithYoutube = [...new Set([...excluded, ...YOUTUBE_DOMAINS])];
+  const excludedFor = (list: FilterListId): readonly string[] =>
+    youtubeRulesFrom(settings, list) ? excluded : excludedWithYoutube;
   const scoped = (hosts: readonly string[]): readonly string[] => {
     if (!selected) return hosts;
     return hosts.includes(ALL_HOSTS) ? settings.sites : restrictToSites(hosts, settings.sites);
@@ -200,12 +209,19 @@ export function scriptletRegistrations(
   ];
   return targets
     .filter((bundle) => settings.rulesets[bundle.list])
-    .map((bundle) => ({ ...bundle, hosts: scoped(bundle.hosts) }))
+    .map((bundle) => {
+      // Хост бандла, исключённый целиком, шаблона не получает: он всё равно не совпал бы.
+      const excludedSet = new Set(excludedFor(bundle.list));
+      const hosts = scoped(bundle.hosts).filter(
+        (host) => host === ALL_HOSTS || !withParents(host).some((p) => excludedSet.has(p)),
+      );
+      return { ...bundle, hosts };
+    })
     .filter((bundle) => bundle.hosts.length > 0)
     .map((bundle) => {
       const relevant = bundle.hosts.includes(ALL_HOSTS)
-        ? excluded
-        : relevantExclusions(bundle.hosts, excluded);
+        ? excludedFor(bundle.list)
+        : relevantExclusions(bundle.hosts, excludedFor(bundle.list));
       return {
         id: bundle.id,
         js: [...bundle.js],
@@ -218,6 +234,22 @@ export function scriptletRegistrations(
         persistAcrossSessions: true,
       };
     });
+}
+
+/**
+ * Чьим бандлам можно работать в документе с хостом own: функция «список → можно» или null, если
+ * скриптлеты на этом хосте не нужны вовсе (@@…$document). На доменах YouTube — только спискам uBO
+ * и только когда реклама там убирается правилами из списков.
+ */
+function allowedLists(
+  meta: ScriptletsMeta,
+  settings: Settings,
+  own: string,
+): ((list: FilterListId) => boolean) | null {
+  const chain = new Set(hostnameChain(own));
+  if (meta.excludedHosts.some((host) => chain.has(host))) return null;
+  const youtube = YOUTUBE_DOMAINS.some((domain) => chain.has(domain));
+  return (list) => !youtube || youtubeRulesFrom(settings, list);
 }
 
 /**
@@ -239,13 +271,15 @@ export function dynamicBundlesFor(
   } else if (findAllowlistEntry(own, settings.allowlist)) {
     return [];
   }
-  const excluded = new Set(meta.excludedHosts);
-  if (hostnameChain(own).some((host) => excluded.has(host))) return [];
+  const allowed = allowedLists(meta, settings, own);
+  if (!allowed) return [];
   const keys = new Set(hostKeys(own, suffixes));
   if (top && top !== own) for (const key of hostKeys(top, suffixes)) keys.add(`${key}>>`);
   const fits = (key: string): boolean =>
     isPatternKey(key) ? matchesPattern(key, own) : keys.has(key);
-  return meta.dynamic.filter((bundle) => settings.rulesets[bundle.list] && bundle.keys.some(fits));
+  return meta.dynamic.filter(
+    (bundle) => settings.rulesets[bundle.list] && allowed(bundle.list) && bundle.keys.some(fits),
+  );
 }
 
 /**
@@ -268,11 +302,13 @@ export function staticBundlesFor(
   own: string,
 ): ScriptletBundle[] {
   if (!settings.enabled || !settings.scriptlets || own === '') return [];
+  const allowed = allowedLists(meta, settings, own);
+  if (!allowed) return [];
   const chain = new Set(hostnameChain(own));
-  if (meta.excludedHosts.some((host) => chain.has(host))) return [];
   return meta.bundles.filter(
     (bundle) =>
       settings.rulesets[bundle.list] &&
+      allowed(bundle.list) &&
       (bundle.hosts.includes(ALL_HOSTS) || bundle.hosts.some((host) => chain.has(host))),
   );
 }
