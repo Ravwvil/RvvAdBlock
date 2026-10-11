@@ -11,7 +11,7 @@ import type { FilterListId } from './filter-lists.ts';
 import { SURVEY_MAX_TOKEN_LENGTH } from './messages.ts';
 import { hostKeys, type SuffixList } from './psl.ts';
 import type { ProceduralFilter } from './procedural.ts';
-import { matchesPattern } from './scriptlet-keys.ts';
+import { matchesPattern } from './domain.ts';
 
 export const COSMETIC_DIR = 'cosmetic';
 export const COSMETIC_META_PATH = `${COSMETIC_DIR}/meta.json`;

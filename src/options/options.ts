@@ -1,11 +1,7 @@
 // Страница настроек: глобальный выключатель, режим (только выбранные сайты или все, кроме белого
 // списка) и список сайтов этого режима, встроенные списки, экспорт и импорт настроек,
 // «О расширении».
-import {
-  findAllowlistEntry,
-  parseAllowlistInput,
-  type AllowlistInputError,
-} from '../shared/allowlist.ts';
+import { parseAllowlistInput, type AllowlistInputError } from '../shared/allowlist.ts';
 import type { FilterListId } from '../shared/filter-lists.ts';
 import { listsAge } from '../shared/filters-age.ts';
 import type { FilterListMeta, FiltersMeta } from '../shared/filters-meta.ts';
@@ -17,8 +13,8 @@ import {
   normalizeSettings,
   SETTINGS_KEY,
   type Settings,
-  type SiteMode,
 } from '../shared/settings.ts';
+import { findAllowlistEntry, type SiteMode } from '../shared/site-scope.ts';
 import { byId, h, isSwitchOn, setSwitch } from '../ui/dom.ts';
 import { applyI18n, relativeDays, t } from '../ui/i18n.ts';
 import { call, errorCode, loadFiltersMeta } from '../ui/rpc.ts';

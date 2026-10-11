@@ -25,7 +25,7 @@ import {
 } from '../shared/cosmetic-format.ts';
 import type { FilterListId } from '../shared/filter-lists.ts';
 import type { ProceduralFilter } from '../shared/procedural.ts';
-import { isPatternKey } from '../shared/scriptlet-keys.ts';
+import { isPatternKey } from '../shared/domain.ts';
 import type { CosmeticFilter } from './cosmetic.ts';
 import type { HostException } from './network.ts';
 

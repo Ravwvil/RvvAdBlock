@@ -12,13 +12,14 @@
 // Ещё он запоминает последнее нажатие во фрейме — для закрытия всплывающих окон.
 import { CLICK_RECORD_KEY, type ClickRecord } from '../shared/popup-click.ts';
 import { isSiteProtected, type SiteScope } from '../shared/site-scope.ts';
+import { httpHostOf } from '../shared/domain.ts';
 import type {
   ActionRefreshRequest,
   CosmeticRequest,
+  CosmeticResponse,
   SurveyRequest,
   SurveyResponse,
 } from '../shared/messages.ts';
-import type { ProceduralFilter } from '../shared/procedural.ts';
 import { watchAction } from './action.ts';
 import { startProcedural } from './procedural.ts';
 import { startSurvey } from './survey.ts';
@@ -31,23 +32,10 @@ function randomToken(): string {
 
 const token = randomToken();
 
-function onResponse(response: unknown): void {
-  const procedural = (response as { procedural?: unknown } | undefined)?.procedural;
-  if (Array.isArray(procedural) && procedural.length > 0) {
-    startProcedural(procedural as ProceduralFilter[], token);
-  }
-}
-
-/** Хост из origin; null — не http(s) (about:blank верхнего уровня, file: и т. п.). */
-function hostOfOrigin(origin: string | undefined): string | null {
-  const m = /^https?:\/\/(\[[^\]]+\]|[^/:]+)/.exec(origin ?? '');
-  return m?.[1] ? m[1].toLowerCase().replace(/\.$/, '') : null;
-}
-
 /** Сайт вкладки: для фрейма — самый внешний предок, для about:blank и srcdoc origin наследуется. */
 function tabHost(): string | null {
   const ancestors = location.ancestorOrigins;
-  return hostOfOrigin(ancestors.length > 0 ? ancestors[ancestors.length - 1] : location.origin);
+  return httpHostOf(ancestors.length > 0 ? ancestors[ancestors.length - 1] : location.origin);
 }
 
 /**
@@ -130,7 +118,10 @@ async function start(): Promise<void> {
     };
     return chrome.runtime.sendMessage<SurveyRequest, SurveyResponse | undefined>(survey);
   });
-  onResponse(await chrome.runtime.sendMessage(request));
+  const response = await chrome.runtime.sendMessage<CosmeticRequest, CosmeticResponse | undefined>(
+    request,
+  );
+  if (response && response.procedural.length > 0) startProcedural(response.procedural, token);
 }
 
 start().catch(() => {

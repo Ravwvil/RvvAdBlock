@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { toAsciiHostname } from '../../src/shared/domain.ts';
 import {
-  EMPTY_SUFFIX_LIST,
   hostEntities,
   hostKeys,
   parseSuffixList,
+  prepareSuffixList,
   publicSuffixLabels,
   registrableDomain,
 } from '../../src/shared/psl.ts';
@@ -90,7 +90,9 @@ describe('publicSuffixLabels и registrableDomain', () => {
   });
 
   it('с пустым списком суффикс — всегда последняя метка', () => {
-    expect(registrableDomain('www.example.co.uk', EMPTY_SUFFIX_LIST)).toBe('co.uk');
+    // Пустой список: суффикс — всегда последняя метка (правило PSL по умолчанию).
+    const empty = prepareSuffixList({ rules: [], wildcards: [], exceptions: [] });
+    expect(registrableDomain('www.example.co.uk', empty)).toBe('co.uk');
   });
 });
 

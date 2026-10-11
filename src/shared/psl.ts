@@ -8,7 +8,7 @@
 // service worker загружает его лениво (src/background/psl.ts). Здесь — формат и чистые функции,
 // общие для сборки, service worker и тестов: список всегда передаётся параметром.
 import { isIPv4 } from './domain.ts';
-import { hostnameChain } from './scriptlet-keys.ts';
+import { hostnameChain } from './domain.ts';
 
 export const PSL_PATH = 'psl.json';
 
@@ -35,13 +35,6 @@ export function prepareSuffixList(file: SuffixListFile): SuffixList {
     exceptions: new Set(file.exceptions),
   };
 }
-
-/** Пустой список: суффикс — всегда последняя метка (правило PSL по умолчанию). */
-export const EMPTY_SUFFIX_LIST: SuffixList = prepareSuffixList({
-  rules: [],
-  wildcards: [],
-  exceptions: [],
-});
 
 /**
  * Разбирает public_suffix_list.dat. Правила из одной метки (com, ru) не сохраняются: по алгоритму

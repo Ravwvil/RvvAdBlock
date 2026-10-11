@@ -23,10 +23,12 @@ export function loadSettings(): Promise<Settings> {
   return cache;
 }
 
-export async function saveSettings(settings: Settings): Promise<void> {
+/** Сохраняет настройки в каноническом виде и возвращает их такими, какими они сохранены. */
+export async function saveSettings(settings: Settings): Promise<Settings> {
   const normalized = normalizeSettings(settings);
   await chrome.storage.local.set({ [SETTINGS_KEY]: normalized });
   cache = Promise.resolve(normalized);
+  return normalized;
 }
 
 /** true, если в хранилище ещё нет настроек (первая установка). */

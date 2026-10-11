@@ -7,55 +7,36 @@ import { NO_ROOM_KEY, normalizeNoRoom } from '../shared/rulesets-status.ts';
 import { enabledLists, type Settings } from '../shared/settings.ts';
 import { YOUTUBE_SCRIPT_ID, youtubeScript } from '../shared/youtube.ts';
 import { reconcileAction } from './action.ts';
+import { syncContentScripts } from './content-scripts.ts';
 import { reconcileEntityRules } from './entity-rules.ts';
 import { reconcileScriptlets } from './scriptlets.ts';
 
 /** Где защита не работает — одно динамическое правило allowAllRequests (см. scopeRule). */
-export const ALLOWLIST_RULE_ID = 1;
+const SCOPE_RULE_ID = 1;
 /** Выше любого правила из списков (там максимум 4), поэтому это правило побеждает всегда. */
-export const ALLOWLIST_PRIORITY = 100;
-
-export function desiredRulesets(settings: Settings): string[] {
-  return settings.enabled ? enabledLists(settings) : [];
-}
+const SCOPE_RULE_PRIORITY = 100;
 
 /**
- * allowAllRequests для main_frame: разрешает саму страницу сайта из белого списка и все запросы
- * внутри неё, включая фреймы. requestDomains покрывает и поддомены.
+ * Правило области действия защиты: allowAllRequests для main_frame разрешает саму страницу и все
+ * запросы внутри неё, включая фреймы. В режиме «all» — для сайтов из белого списка (requestDomains
+ * покрывает и поддомены; пустой список — правила нет). В режиме «selected» наоборот: для любой
+ * вкладки, кроме включённых сайтов, поэтому на остальных сайтах правила списков не действуют.
+ * Действует на вкладки: запросы из service worker сайта к вкладке не привязаны и по-прежнему
+ * проходят через правила списков.
  */
-export function allowlistRule(
-  allowlist: readonly string[],
-): chrome.declarativeNetRequest.Rule | null {
-  if (allowlist.length === 0) return null;
-  return {
-    id: ALLOWLIST_RULE_ID,
-    priority: ALLOWLIST_PRIORITY,
-    action: { type: 'allowAllRequests' },
-    condition: {
-      requestDomains: [...allowlist],
-      resourceTypes: ['main_frame'],
-    },
-  };
-}
-
-/**
- * Правило области действия защиты. В режиме «all» — белый список. В режиме «selected» наоборот:
- * allowAllRequests для любой вкладки, кроме включённых сайтов, поэтому на остальных сайтах правила
- * списков не действуют. Действует на вкладки: запросы из service worker сайта к вкладке не
- * привязаны и по-прежнему проходят через правила списков.
- */
-export function scopeRule(
+function scopeRule(
   settings: Pick<Settings, 'mode' | 'sites' | 'allowlist'>,
 ): chrome.declarativeNetRequest.Rule | null {
-  if (settings.mode === 'all') return allowlistRule(settings.allowlist);
+  const selected = settings.mode === 'selected';
+  if (!selected && settings.allowlist.length === 0) return null;
+  const domains = selected
+    ? settings.sites.length > 0 && { excludedRequestDomains: [...settings.sites] }
+    : { requestDomains: [...settings.allowlist] };
   return {
-    id: ALLOWLIST_RULE_ID,
-    priority: ALLOWLIST_PRIORITY,
+    id: SCOPE_RULE_ID,
+    priority: SCOPE_RULE_PRIORITY,
     action: { type: 'allowAllRequests' },
-    condition: {
-      ...(settings.sites.length > 0 ? { excludedRequestDomains: [...settings.sites] } : {}),
-      resourceTypes: ['main_frame'],
-    },
+    condition: { ...domains, resourceTypes: ['main_frame'] },
   };
 }
 
@@ -66,7 +47,7 @@ export function scopeRule(
  * приоритета (FILTER_LIST_IDS), а не поместившиеся запоминаются для страницы настроек.
  */
 async function reconcileRulesets(settings: Settings): Promise<void> {
-  const desired = desiredRulesets(settings);
+  const desired: string[] = settings.enabled ? enabledLists(settings) : [];
   const current = await chrome.declarativeNetRequest.getEnabledRulesets();
   const enableRulesetIds = desired.filter((id) => !current.includes(id));
   const disableRulesetIds = current.filter((id) => !desired.includes(id));
@@ -128,48 +109,21 @@ function sameRule(
 async function reconcileScope(settings: Settings): Promise<void> {
   const desired = scopeRule(settings);
   const current = (await chrome.declarativeNetRequest.getDynamicRules()).find(
-    (rule) => rule.id === ALLOWLIST_RULE_ID,
+    (rule) => rule.id === SCOPE_RULE_ID,
   );
   const upToDate = desired === null ? !current : !!current && sameRule(current, desired);
   if (upToDate) return;
   // Удаление и добавление в одном вызове — атомарно.
   await chrome.declarativeNetRequest.updateDynamicRules({
-    removeRuleIds: current ? [ALLOWLIST_RULE_ID] : [],
+    removeRuleIds: current ? [SCOPE_RULE_ID] : [],
     addRules: desired ? [desired] : [],
   });
-}
-
-function sameScript(
-  a: chrome.scripting.RegisteredContentScript,
-  b: chrome.scripting.RegisteredContentScript,
-): boolean {
-  // Порядок шаблонов не важен: Chrome возвращает их отсортированными.
-  const set = (value: readonly string[] | undefined): string =>
-    JSON.stringify([...(value ?? [])].sort());
-  const list = (value: readonly string[] | undefined): string => JSON.stringify(value ?? []);
-  return (
-    list(a.js) === list(b.js) &&
-    set(a.matches) === set(b.matches) &&
-    set(a.excludeMatches) === set(b.excludeMatches) &&
-    a.runAt === b.runAt &&
-    !!a.allFrames === !!b.allFrames &&
-    (a.world ?? 'ISOLATED') === (b.world ?? 'ISOLATED')
-  );
 }
 
 /** Скрипт для рекламы в плеере YouTube: зарегистрирован, только когда он нужен. */
 async function reconcileYoutube(settings: Settings): Promise<void> {
   const desired = youtubeScript(settings);
-  const [current] = await chrome.scripting.getRegisteredContentScripts({
-    ids: [YOUTUBE_SCRIPT_ID],
-  });
-  if (!desired) {
-    if (current) await chrome.scripting.unregisterContentScripts({ ids: [YOUTUBE_SCRIPT_ID] });
-  } else if (!current) {
-    await chrome.scripting.registerContentScripts([desired]);
-  } else if (!sameScript(current, desired)) {
-    await chrome.scripting.updateContentScripts([desired]);
-  }
+  await syncContentScripts((id) => id === YOUTUBE_SCRIPT_ID, desired ? [desired] : []);
 }
 
 /**

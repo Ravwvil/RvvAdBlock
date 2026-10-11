@@ -1,12 +1,12 @@
 // Бандлы скриптлетов (scriptlets/meta.json в пакете) и их регистрация как content scripts.
-// Бандл — код скриптлетов uBO и таблица вызовов для части хостов одного списка в одном мире
+// Бандл — код скриптлетов (uBlock Origin, AdGuard Scriptlets) и таблица вызовов для части хостов одного списка в одном мире
 // (MAIN — мир страницы, ISOLATED — изолированный мир расширения). Chrome внедряет его на
 // document_start, до скриптов страницы, только на хостах бандла.
 //
 // Правила с entity («site.*»), выражением вместо домена («/…/») и «host>>» в шаблоны регистрации
 // не выражаются. Их бандлы (dynamic)
 // service worker внедряет по запросу content script, когда хост документа подходит, и
-// запоминает хост: со следующего визита бандл зарегистрирован и на нём (LearnedHosts).
+// запоминает хост: со следующего визита бандл зарегистрирован и на нём (HostPairs).
 //
 // Подходит ли хост под entity, service worker решает по списку публичных суффиксов. Вызовы на
 // странице выбирает сам бандл, а списка у него нет, поэтому перед бандлом выполняется его
@@ -14,10 +14,10 @@
 // Помощники у каждого бандла свои: один и тот же файл content script Chrome выполняет во фрейме
 // только один раз, даже если он указан в нескольких регистрациях (и в разных мирах).
 import { findAllowlistEntry, isSiteProtected, restrictToSites } from './site-scope.ts';
-import { isIPv4 } from './domain.ts';
+import { hostnameChain, isIPv4, isPatternKey, matchesPattern } from './domain.ts';
 import type { FilterListId } from './filter-lists.ts';
 import { entitySuffixLabels, hostKeys, type SuffixList } from './psl.ts';
-import { hostnameChain, isPatternKey, matchesPattern } from './scriptlet-keys.ts';
+import type { HostPairs } from './host-pairs.ts';
 import type { Settings } from './settings.ts';
 import { YOUTUBE_DOMAINS, youtubeRulesFrom } from './youtube.ts';
 
@@ -83,56 +83,14 @@ export interface ScriptletsMeta {
   readonly excludedHosts: readonly string[];
 }
 
-/** Запомненные хосты бандлов entity и «host>>»: [id бандла, хост], от старых к новым. */
-export type LearnedHosts = readonly (readonly [string, string])[];
-
-/** Ключ chrome.storage.local для LearnedHosts. */
+/** Ключ chrome.storage.local: запомненные хосты бандлов entity и «host>>» — [id бандла, хост]. */
 export const LEARNED_HOSTS_KEY = 'scriptletHosts';
-/** Больше не храним: самые старые записи вытесняются. */
-export const MAX_LEARNED_HOSTS = 500;
-
-/** Добавляет хост к бандлам; при переполнении вытесняет самые старые записи. */
-export function addLearnedHosts(
-  learned: LearnedHosts,
-  bundleIds: readonly string[],
-  host: string,
-): LearnedHosts {
-  const fresh = bundleIds.filter((id) => !learned.some(([b, h]) => b === id && h === host));
-  if (fresh.length === 0) return learned;
-  const next = [...learned, ...fresh.map((id) => [id, host] as const)];
-  return next.slice(Math.max(0, next.length - MAX_LEARNED_HOSTS));
-}
-
-/** Проверка данных из хранилища: повреждённые записи отбрасываются. */
-export function normalizeLearnedHosts(raw: unknown): LearnedHosts {
-  if (!Array.isArray(raw)) return [];
-  return (raw as unknown[])
-    .filter(
-      (entry): entry is [string, string] =>
-        Array.isArray(entry) &&
-        entry.length === 2 &&
-        typeof entry[0] === 'string' &&
-        typeof entry[1] === 'string',
-    )
-    .slice(-MAX_LEARNED_HOSTS);
-}
 
 /** Шаблоны адресов для хостов (включая поддомены). Отсортированы, как их возвращает Chrome. */
 export function hostPatterns(hosts: readonly string[]): string[] {
   if (hosts.includes(ALL_HOSTS)) return ['http://*/*', 'https://*/*'];
   const patterns = hosts.map((host) => (isIPv4(host) ? `*://${host}/*` : `*://*.${host}/*`));
   return [...new Set(patterns)].sort();
-}
-
-/** Хост и его родительские домены. */
-function withParents(host: string): string[] {
-  const out: string[] = [];
-  for (let rest = host; rest !== '';) {
-    out.push(rest);
-    const dot = rest.indexOf('.');
-    rest = dot < 0 ? '' : rest.slice(dot + 1);
-  }
-  return out;
 }
 
 /**
@@ -144,10 +102,10 @@ function relevantExclusions(hosts: readonly string[], excluded: readonly string[
   const excludedSet = new Set(excluded);
   const out = new Set<string>();
   for (const entry of excluded) {
-    if (withParents(entry).some((parent) => hostSet.has(parent))) out.add(entry);
+    if (hostnameChain(entry).some((parent) => hostSet.has(parent))) out.add(entry);
   }
   for (const host of hosts) {
-    for (const parent of withParents(host)) if (excludedSet.has(parent)) out.add(parent);
+    for (const parent of hostnameChain(host)) if (excludedSet.has(parent)) out.add(parent);
   }
   return [...out];
 }
@@ -168,7 +126,7 @@ function relevantExclusions(hosts: readonly string[], excluded: readonly string[
 export function scriptletRegistrations(
   meta: ScriptletsMeta,
   settings: Settings,
-  learned: LearnedHosts,
+  learned: HostPairs,
   suffixes: SuffixList,
 ): chrome.scripting.RegisteredContentScript[] {
   if (!settings.enabled || !settings.scriptlets) return [];
@@ -199,11 +157,12 @@ export function scriptletRegistrations(
     ...meta.bundles.map((bundle) => ({ ...bundle, js: [bundle.file] })),
     ...meta.dynamic.flatMap(({ id, list, world, file }) =>
       [...(learnedByBundle.get(id) ?? [])].flatMap(([labels, hosts]) => {
+        // «…-s2» — хосты с суффиксом из двух меток. Для суффикса длиннее MAX_SUFFIX_LABELS
+        // помощника нет: бандл регистрируется без него и правила entity на таком хосте не
+        // применяет, а правила с выражением и «host>>» — применяет, как при первом визите.
         const helper = suffixHelperFile(file, labels);
-        // «…-s2» — хосты с суффиксом из двух меток.
-        return helper === null
-          ? []
-          : [{ id: `${id}-s${labels}`, list, world, file, hosts, js: [helper, file] }];
+        const js = helper === null ? [file] : [helper, file];
+        return [{ id: `${id}-s${labels}`, list, world, file, hosts, js }];
       }),
     ),
   ];
@@ -213,7 +172,7 @@ export function scriptletRegistrations(
       // Хост бандла, исключённый целиком, шаблона не получает: он всё равно не совпал бы.
       const excludedSet = new Set(excludedFor(bundle.list));
       const hosts = scoped(bundle.hosts).filter(
-        (host) => host === ALL_HOSTS || !withParents(host).some((p) => excludedSet.has(p)),
+        (host) => host === ALL_HOSTS || !hostnameChain(host).some((p) => excludedSet.has(p)),
       );
       return { ...bundle, hosts };
     })

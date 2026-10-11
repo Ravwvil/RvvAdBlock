@@ -8,8 +8,6 @@ import type { SiteMode } from './site-scope.ts';
 export const SETTINGS_KEY = 'settings';
 export const SETTINGS_SCHEMA_VERSION = 1;
 
-export type { SiteMode };
-
 export interface Settings {
   readonly schemaVersion: typeof SETTINGS_SCHEMA_VERSION;
   /** Глобальный выключатель защиты. */
@@ -28,7 +26,7 @@ export interface Settings {
    * списков (скриптлеты, как на остальных сайтах).
    */
   readonly youtubeFromLists: boolean;
-  /** Выполнять скриптлеты из встроенных списков (код uBO, src/scriptlets/). */
+  /** Выполнять скриптлеты из встроенных списков (src/scriptlets/). */
   readonly scriptlets: boolean;
   /** Закрывать вкладки, открытые страницей, по фильтрам $popup встроенных списков. */
   readonly popups: boolean;
@@ -64,7 +62,7 @@ export function canonicalAllowlistHost(host: string): string | null {
   return ascii.startsWith('www.') && ascii.split('.').length > 2 ? ascii.slice(4) : ascii;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 

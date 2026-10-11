@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addEntityHosts,
   ENTITY_RULE_ID_BASE,
   entityBlockIdRange,
   entityDynamicRules,
   matchEntities,
-  MAX_ENTITY_HOSTS,
-  normalizeEntityHosts,
-  type EntityHosts,
   type EntityRulesFile,
 } from '../../src/shared/entity-rules.ts';
+import type { HostPairs } from '../../src/shared/host-pairs.ts';
 import { TEST_PSL } from './helpers/psl.ts';
 
 describe('matchEntities', () => {
@@ -38,41 +35,6 @@ describe('matchEntities', () => {
     expect(match('radio.ya.ru')).toEqual([]);
     expect(match('www.example.com')).toEqual([]);
     expect(matchEntities('fmovies.to', new Set(), TEST_PSL)).toEqual([]);
-  });
-});
-
-describe('запомненные хосты', () => {
-  it('addEntityHosts добавляет только новые пары и не меняет список без нужды', () => {
-    const learned: EntityHosts = [['a.*', 'a.com']];
-    expect(addEntityHosts(learned, [['a.*', 'a.com']])).toBe(learned);
-    expect(
-      addEntityHosts(learned, [
-        ['a.*', 'a.com'],
-        ['a.*', 'a.net'],
-      ]),
-    ).toEqual([
-      ['a.*', 'a.com'],
-      ['a.*', 'a.net'],
-    ]);
-  });
-
-  it('при переполнении вытесняются самые старые', () => {
-    const full: EntityHosts = Array.from({ length: MAX_ENTITY_HOSTS }, (_, i) => [
-      's.*',
-      `s.t${i}`,
-    ]);
-    const next = addEntityHosts(full, [['s.*', 's.new']]);
-    expect(next).toHaveLength(MAX_ENTITY_HOSTS);
-    expect(next[0]).toEqual(['s.*', 's.t1']);
-    expect(next.at(-1)).toEqual(['s.*', 's.new']);
-  });
-
-  it('normalizeEntityHosts отбрасывает повреждённые записи', () => {
-    expect(normalizeEntityHosts(undefined)).toEqual([]);
-    expect(normalizeEntityHosts('x')).toEqual([]);
-    expect(normalizeEntityHosts([['a.*', 'a.com'], ['a.*'], [1, 2], 'x', null])).toEqual([
-      ['a.*', 'a.com'],
-    ]);
   });
 });
 
@@ -108,7 +70,7 @@ describe('entityDynamicRules', () => {
       },
     ],
   };
-  const learned: EntityHosts = [
+  const learned: HostPairs = [
     ['site.*', 'site.org'],
     ['kino.*', 'kino.tv'],
     ['site.*', 'site.com'],
@@ -153,7 +115,7 @@ describe('entityDynamicRules', () => {
 
   it('запомненные пары перепроверяются по списку публичных суффиксов', () => {
     // Пара с чужим поддоменом могла остаться в хранилище от прежней сборки расширения.
-    const hosts: EntityHosts = [
+    const hosts: HostPairs = [
       ['site.*', 'site.company.com'],
       ['site.*', 'site.pp.ua'],
       ['site.*', 'site.org'],

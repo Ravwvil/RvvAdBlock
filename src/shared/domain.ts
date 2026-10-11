@@ -42,17 +42,36 @@ export function toAsciiHostname(raw: string, options: HostnameOptions = {}): str
   return isValidHostname(host, options) ? host : null;
 }
 
-/** «a.b.example.com» → ["a.b.example.com", "b.example.com", "example.com", "com"]. */
+/**
+ * Хост и его родительские домены: «a.b.example.com» → ["a.b.example.com", "b.example.com",
+ * "example.com", "com"]. У пустой строки цепочка пустая.
+ */
 export function hostnameChain(host: string): string[] {
   const chain: string[] = [];
-  let current = host;
-  for (;;) {
-    chain.push(current);
-    const dot = current.indexOf('.');
-    if (dot < 0) break;
-    current = current.slice(dot + 1);
+  for (let rest = host; rest !== '';) {
+    chain.push(rest);
+    const dot = rest.indexOf('.');
+    rest = dot < 0 ? '' : rest.slice(dot + 1);
   }
   return chain;
+}
+
+/**
+ * Ключ-выражение «/…/»: в правиле скрытия или скриптлета вместо домена стоит регулярное выражение
+ * для хоста документа (uBO «/^www\.site\d+\.xyz$/##…», AdGuard «[$domain=/site\d+/]##…»). Хост
+ * с «/» не начинается.
+ */
+export function isPatternKey(key: string): boolean {
+  return key.startsWith('/');
+}
+
+/** Подходит ли хост под ключ-выражение. Некорректные выражения отсеивает сборка. */
+export function matchesPattern(key: string, host: string): boolean {
+  try {
+    return new RegExp(key.slice(1, -1)).test(host);
+  } catch {
+    return false;
+  }
 }
 
 /** true, если host совпадает с domain или является его поддоменом. */

@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { SerialQueue } from '../../../src/background/queue.ts';
+import type { Schedule } from '../../../src/background/queue.ts';
 import type { UiRequest } from '../../../src/shared/messages.ts';
 import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
 import { installChromeMock, type ChromeMock } from '../helpers/chrome-mock.ts';
 
 let mock: ChromeMock;
-let queue: SerialQueue;
+let queue: Schedule;
 let toggleSiteRequest: (settings: Settings, host: string) => UiRequest | null;
 let handleCommand: (
   command: string,
   tab: chrome.tabs.Tab | undefined,
-  queue: SerialQueue,
+  queue: Schedule,
 ) => Promise<void>;
 
 const settings = (patch: Partial<Settings> = {}): Settings => ({ ...defaultSettings(), ...patch });

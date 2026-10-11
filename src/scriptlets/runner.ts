@@ -1,5 +1,5 @@
-// Запуск скриптлетов uBlock Origin в документе. Бандл собирается при сборке
-// (scripts/lib/scriptlet-bundles.ts): код нужных скриптлетов uBO как есть + таблица вызовов.
+// Запуск скриптлетов в документе. Бандл собирается при сборке (scripts/lib/scriptlet-bundles.ts):
+// код нужных скриптлетов uBlock Origin и AdGuard Scriptlets как есть + таблица вызовов.
 // Здесь только выбор вызовов для текущего документа — по его хосту и родительским доменам,
 // entity («site.*»), выражениям («/…/»), страницам-предкам («host>>») и исключениям #@#+js. Работает в мире
 // страницы (MAIN) или в изолированном мире расширения — как требует скриптлет.
@@ -8,19 +8,8 @@
 // хоста ему сообщает скрипт-помощник, который service worker ставит перед бандлом (см.
 // SUFFIX_LABELS_KEY в src/shared/scriptlet-keys.ts).
 
-import {
-  isPatternKey,
-  lookupKeys,
-  matchesPattern,
-  SUFFIX_LABELS_KEY,
-} from '../shared/scriptlet-keys.ts';
-
-export {
-  exactEntityKeys,
-  hostnameChain,
-  lookupKeys,
-  wideEntityKeys,
-} from '../shared/scriptlet-keys.ts';
+import { isPatternKey, matchesPattern } from '../shared/domain.ts';
+import { lookupKeys, SUFFIX_LABELS_KEY } from '../shared/scriptlet-keys.ts';
 
 export type ScriptletFunction = (...args: string[]) => unknown;
 

@@ -1,36 +1,7 @@
 // Ключи поиска скриптлетов для документа — общие для бандла (src/scriptlets/runner.ts) и
 // service worker, который по тем же ключам решает, внедрять ли бандлы entity и «host>>».
-// Модуль без зависимостей: он входит в каждый бандл.
-
-/**
- * Ключ-выражение «/…/»: в правиле вместо домена стоит регулярное выражение для хоста документа
- * (uBO «/^www\.site\d+\.xyz$/##…», AdGuard «[$domain=/site\d+/]##…»). Хост с «/» не начинается.
- */
-export function isPatternKey(key: string): boolean {
-  return key.startsWith('/');
-}
-
-/** Подходит ли хост под ключ-выражение. Некорректные выражения отсеивает сборка. */
-export function matchesPattern(key: string, host: string): boolean {
-  try {
-    return new RegExp(key.slice(1, -1)).test(host);
-  } catch {
-    return false;
-  }
-}
-
-/** Хост и его родительские домены: «a.b.c» → «a.b.c», «b.c», «c». */
-export function hostnameChain(hostname: string): string[] {
-  const chain: string[] = [];
-  let rest = hostname;
-  for (;;) {
-    if (rest !== '') chain.push(rest);
-    const dot = rest.indexOf('.');
-    if (dot < 0) break;
-    rest = rest.slice(dot + 1);
-  }
-  return chain;
-}
+// Модуль входит в каждый бандл, поэтому зависит только от domain.ts (у того зависимостей нет).
+import { hostnameChain } from './domain.ts';
 
 /**
  * Свойство глобального объекта, через которое service worker сообщает бандлу, сколько меток

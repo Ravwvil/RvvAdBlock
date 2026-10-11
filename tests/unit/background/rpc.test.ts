@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { SerialQueue } from '../../../src/background/queue.ts';
 import { FILTER_LISTS, type FilterListId } from '../../../src/shared/filter-lists.ts';
 import type { UiResponse } from '../../../src/shared/messages.ts';
 import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
@@ -30,7 +29,7 @@ beforeEach(async () => {
   mock.state.storage[SETTINGS_KEY] = { ...defaultSettings(), mode: 'all' };
   const { handleUiRequest } = await import('../../../src/background/rpc.ts');
   const { createSerialQueue } = await import('../../../src/background/queue.ts');
-  const queue: SerialQueue = createSerialQueue();
+  const queue = createSerialQueue();
   handle = (message, sender = PAGE) => handleUiRequest(message, sender, queue);
 });
 

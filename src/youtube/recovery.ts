@@ -136,7 +136,7 @@ export function isAdblockWall(response: unknown): boolean {
 }
 
 /** Плеер буферизует, но данных нет совсем: 0 секунд в буфере и разрешение 0x0. */
-export function isStuck(snapshot: PlayerSnapshot, state: RecoveryState): boolean {
+function isStuck(snapshot: PlayerSnapshot, state: RecoveryState): boolean {
   return (
     snapshot.buffering &&
     get(snapshot.stats, 'buffer_health_seconds') === '0.00 s' &&

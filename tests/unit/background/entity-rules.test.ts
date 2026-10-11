@@ -6,6 +6,8 @@ import {
   type EntityRulesFile,
 } from '../../../src/shared/entity-rules.ts';
 import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
+import type * as EntityRulesModule from '../../../src/background/entity-rules.ts';
+import { runNow } from '../helpers/queue.ts';
 import { installChromeMock, servePackageFiles, type ChromeMock } from '../helpers/chrome-mock.ts';
 
 const FILE: EntityRulesFile = {
@@ -42,11 +44,7 @@ const settings = (patch: Partial<Settings> = {}): Settings => ({
 
 let mock: ChromeMock;
 let reconcile: (settings: Settings) => Promise<void>;
-let handleEntityHost: (
-  sender: chrome.runtime.MessageSender,
-  schedule: (task: () => Promise<void>) => Promise<void>,
-) => Promise<void>;
-const now = (task: () => Promise<void>): Promise<void> => task();
+let handleEntityHost: typeof EntityRulesModule.handleEntityHost;
 
 const sender = (url: string, tabUrl = url): chrome.runtime.MessageSender =>
   ({
@@ -178,7 +176,7 @@ describe('reconcile: правила для entity-доменов', () => {
 describe('handleEntityHost', () => {
   it('запоминает подходящий хост и создаёт правила', async () => {
     await setup();
-    await handleEntityHost(sender('https://ww2.fmovies.to/film'), now);
+    await handleEntityHost(sender('https://ww2.fmovies.to/film'), runNow);
     expect(mock.state.storage[ENTITY_HOSTS_KEY]).toEqual([['fmovies.*', 'fmovies.to']]);
     expect(entityRuleIds()).toEqual([ENTITY_RULE_ID_BASE, ENTITY_RULE_ID_BASE + 1]);
     expect(mock.state.dynamicRules[0]?.condition.initiatorDomains).toEqual(['fmovies.to']);
@@ -187,7 +185,7 @@ describe('handleEntityHost', () => {
   it('второй хост той же entity добавляется в то же правило', async () => {
     await setup({}, [['fmovies.*', 'fmovies.to']]);
     await reconcile(settings());
-    await handleEntityHost(sender('https://fmovies.co.uk/'), now);
+    await handleEntityHost(sender('https://fmovies.co.uk/'), runNow);
     expect(mock.state.dynamicRules.map((rule) => rule.condition.initiatorDomains)).toEqual([
       ['fmovies.co.uk', 'fmovies.to'],
       ['fmovies.co.uk', 'fmovies.to'],
@@ -196,15 +194,15 @@ describe('handleEntityHost', () => {
 
   it('уже запомненный хост и хост без entity ничего не меняют', async () => {
     await setup({}, [['fmovies.*', 'fmovies.to']]);
-    await handleEntityHost(sender('https://fmovies.to/'), now);
-    await handleEntityHost(sender('https://other.org/'), now);
+    await handleEntityHost(sender('https://fmovies.to/'), runNow);
+    await handleEntityHost(sender('https://other.org/'), runNow);
     expect(mock.chrome.storage.local.set).not.toHaveBeenCalled();
     expect(mock.chrome.declarativeNetRequest.updateDynamicRules).not.toHaveBeenCalled();
   });
 
   it('фрейм: запоминается хост фрейма, если защита активна во вкладке', async () => {
     await setup();
-    await handleEntityHost(sender('https://kino.tv/embed', 'https://site.com/'), now);
+    await handleEntityHost(sender('https://kino.tv/embed', 'https://site.com/'), runNow);
     expect(mock.state.storage[ENTITY_HOSTS_KEY]).toEqual([['kino.*', 'kino.tv']]);
     // Шаблон uBlock для fmovies.* хостов не получил — правило только одно.
     expect(entityRuleIds()).toEqual([ENTITY_RULE_ID_BASE + 1]);
@@ -212,15 +210,15 @@ describe('handleEntityHost', () => {
 
   it('не запоминает, когда защита во вкладке не активна', async () => {
     await setup({ allowlist: ['fmovies.to'] });
-    await handleEntityHost(sender('https://fmovies.to/'), now);
+    await handleEntityHost(sender('https://fmovies.to/'), runNow);
     await setup({ mode: 'selected', sites: [] });
-    await handleEntityHost(sender('https://fmovies.to/'), now);
+    await handleEntityHost(sender('https://fmovies.to/'), runNow);
     await setup({ enabled: false });
-    await handleEntityHost(sender('https://fmovies.to/'), now);
+    await handleEntityHost(sender('https://fmovies.to/'), runNow);
     expect(mock.state.storage[ENTITY_HOSTS_KEY]).toBeUndefined();
 
     await setup({ mode: 'selected', sites: ['fmovies.to'] });
-    await handleEntityHost(sender('https://fmovies.to/'), now);
+    await handleEntityHost(sender('https://fmovies.to/'), runNow);
     expect(mock.state.storage[ENTITY_HOSTS_KEY]).toEqual([['fmovies.*', 'fmovies.to']]);
   });
 
@@ -229,7 +227,7 @@ describe('handleEntityHost', () => {
     const base = sender('https://fmovies.to/');
     await handleEntityHost(
       { ...base, tab: { ...base.tab, incognito: true } as chrome.tabs.Tab },
-      now,
+      runNow,
     );
     expect(mock.state.storage[ENTITY_HOSTS_KEY]).toBeUndefined();
     expect(entityRuleIds()).toEqual([]);
@@ -242,17 +240,17 @@ describe('handleEntityHost', () => {
       frameId: 9,
       documentLifecycle: 'prerender',
     } as chrome.runtime.MessageSender;
-    await handleEntityHost(prerendered, now);
+    await handleEntityHost(prerendered, runNow);
     expect(mock.state.storage[ENTITY_HOSTS_KEY]).toEqual([['fmovies.*', 'fmovies.to']]);
   });
 
   it('чужой поддомен с именем entity не запоминается, сайт на суффиксе из двух меток — да', async () => {
     await setup();
-    await handleEntityHost(sender('https://fmovies.company.com/'), now);
+    await handleEntityHost(sender('https://fmovies.company.com/'), runNow);
     expect(mock.state.storage[ENTITY_HOSTS_KEY]).toBeUndefined();
     expect(mock.chrome.declarativeNetRequest.updateDynamicRules).not.toHaveBeenCalled();
 
-    await handleEntityHost(sender('https://www.fmovies.pp.ua/'), now);
+    await handleEntityHost(sender('https://www.fmovies.pp.ua/'), runNow);
     expect(mock.state.storage[ENTITY_HOSTS_KEY]).toEqual([['fmovies.*', 'fmovies.pp.ua']]);
     expect(mock.state.dynamicRules.map((rule) => rule.condition.initiatorDomains)).toEqual([
       ['fmovies.pp.ua'],
@@ -274,7 +272,7 @@ describe('handleEntityHost', () => {
 
   it('повреждённый список хостов в хранилище не мешает', async () => {
     await setup({}, 'мусор');
-    await handleEntityHost(sender('https://fmovies.to/'), now);
+    await handleEntityHost(sender('https://fmovies.to/'), runNow);
     expect(mock.state.storage[ENTITY_HOSTS_KEY]).toEqual([['fmovies.*', 'fmovies.to']]);
   });
 });

@@ -1,7 +1,7 @@
 // Файл с настройками: экспорт и импорт на странице настроек — для переноса в другой профиль или
 // браузер. Файл создаётся и читается только по команде пользователя и никуда не отправляется.
 import { MAX_ALLOWLIST_ENTRIES } from './allowlist.ts';
-import { normalizeSettings, SETTINGS_SCHEMA_VERSION, type Settings } from './settings.ts';
+import { isRecord, normalizeSettings, SETTINGS_SCHEMA_VERSION, type Settings } from './settings.ts';
 
 /** Метка, по которой файл отличают от постороннего JSON. */
 export const SETTINGS_FILE_APP = 'RvvAdBlock';
@@ -41,10 +41,6 @@ export function settingsFile(settings: Settings, now: Date): SettingsFile {
 /** Имя файла экспорта с датой: rvvadblock-settings-2026-10-11.json. */
 export function settingsFileName(now: Date): string {
   return `rvvadblock-settings-${now.toISOString().slice(0, 10)}.json`;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**

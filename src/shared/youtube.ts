@@ -65,11 +65,8 @@ export const YOUTUBE_WWW_HOSTS: readonly string[] = [
  * фреймов страницы. Пустой список — подсказывать пользователю нечего. С правилами из списков
  * подсказка не нужна: во фрейм другого сайта во включённой вкладке бандлы внедряет service worker.
  */
-export function uncoveredYoutubeDomains(
-  settings: Settings,
-  hosts: readonly string[],
-  domains: readonly string[] = YOUTUBE_DOMAINS,
-): string[] {
+export function uncoveredYoutubeDomains(settings: Settings, hosts: readonly string[]): string[] {
+  const domains = YOUTUBE_DOMAINS;
   if (!settings.enabled || !settings.youtubeAds || settings.youtubeFromLists) return [];
   if (settings.mode !== 'selected') return [];
   const covered = restrictToSites(domains, settings.sites);
@@ -96,36 +93,25 @@ const patterns = (hosts: readonly string[]): string[] => hosts.map((h) => `*://*
  * включённых сайтов: по той же причине во встроенном плеере на другом включённом сайте он
  * не работает, пока не включён сам youtube.com.
  */
-export function youtubeScript(
-  settings: Settings,
-  domains: readonly string[] = YOUTUBE_DOMAINS,
-): chrome.scripting.RegisteredContentScript | null {
+export function youtubeScript(settings: Settings): chrome.scripting.RegisteredContentScript | null {
   if (!settings.enabled || !settings.youtubeAds || settings.youtubeFromLists) return null;
+  let hosts: readonly string[];
+  let excluded: readonly string[] = [];
   if (settings.mode === 'selected') {
-    const hosts = restrictToSites(domains, settings.sites);
-    if (hosts.length === 0) return null;
-    return {
-      id: YOUTUBE_SCRIPT_ID,
-      js: [YOUTUBE_SCRIPT_FILE],
-      matches: patterns(hosts),
-      excludeMatches: [],
-      runAt: 'document_start',
-      allFrames: true,
-      world: 'MAIN',
-      persistAcrossSessions: true,
-    };
+    hosts = restrictToSites(YOUTUBE_DOMAINS, settings.sites);
+  } else {
+    hosts = YOUTUBE_DOMAINS.filter(
+      (domain) => !settings.allowlist.some((entry) => isSameOrSubdomain(domain, entry)),
+    );
+    excluded = settings.allowlist.filter((entry) =>
+      hosts.some((domain) => isSameOrSubdomain(entry, domain)),
+    );
   }
-  const active = domains.filter(
-    (domain) => !settings.allowlist.some((entry) => isSameOrSubdomain(domain, entry)),
-  );
-  if (active.length === 0) return null;
-  const excluded = settings.allowlist.filter((entry) =>
-    active.some((domain) => isSameOrSubdomain(entry, domain)),
-  );
+  if (hosts.length === 0) return null;
   return {
     id: YOUTUBE_SCRIPT_ID,
     js: [YOUTUBE_SCRIPT_FILE],
-    matches: patterns(active),
+    matches: patterns(hosts),
     excludeMatches: patterns(excluded),
     runAt: 'document_start',
     allFrames: true,

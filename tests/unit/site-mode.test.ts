@@ -1,7 +1,6 @@
 // Режим «только на выбранных сайтах» (по умолчанию): где защита действует и что при этом
 // регистрируется. Режим «везде, кроме белого списка» покрыт остальными тестами.
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { SerialQueue } from '../../src/background/queue.ts';
 import { isSiteProtected, restrictToSites, type SiteScope } from '../../src/shared/site-scope.ts';
 import type { UiResponse } from '../../src/shared/messages.ts';
 import {
@@ -12,6 +11,7 @@ import {
 } from '../../src/shared/scriptlets.ts';
 import { defaultSettings, SETTINGS_KEY, type Settings } from '../../src/shared/settings.ts';
 import { youtubeScript } from '../../src/shared/youtube.ts';
+import { runNow } from './helpers/queue.ts';
 import { installChromeMock, servePackageFiles, type ChromeMock } from './helpers/chrome-mock.ts';
 import { TEST_PSL } from './helpers/psl.ts';
 
@@ -200,14 +200,13 @@ describe('service worker в режиме «selected»', () => {
       documentId: 'doc-1',
       tab: { id: 7, url: tabUrl },
     }) as chrome.runtime.MessageSender;
-  const now = (task: () => Promise<void>): Promise<void> => task();
 
   beforeEach(async () => {
     mock = await installChromeMock();
     servePackageFiles(new Map([['scriptlets/meta.json', META]]));
     const { handleUiRequest } = await import('../../src/background/rpc.ts');
     const { createSerialQueue } = await import('../../src/background/queue.ts');
-    const queue: SerialQueue = createSerialQueue();
+    const queue = createSerialQueue();
     handle = (message) => handleUiRequest(message, PAGE, queue);
   });
 
@@ -277,7 +276,7 @@ describe('service worker в режиме «selected»', () => {
     const { handleDynamicScriptlets } = await import('../../src/background/scriptlets.ts');
     await handleDynamicScriptlets(
       document('https://cdn.player.io/embed', 'https://kino.example/film'),
-      now,
+      runNow,
     );
     expect(mock.chrome.scripting.executeScript).toHaveBeenCalledWith({
       target: { tabId: 7, documentIds: ['doc-1'] },
@@ -289,17 +288,17 @@ describe('service worker в режиме «selected»', () => {
 
     // Сам включённый сайт: его бандлы зарегистрированы, внедрять нечего.
     mock.chrome.scripting.executeScript.mockClear();
-    await handleDynamicScriptlets(document('https://kino.example/film'), now);
+    await handleDynamicScriptlets(document('https://kino.example/film'), runNow);
     expect(mock.chrome.scripting.executeScript).not.toHaveBeenCalled();
   });
 
   it('скриптлеты: во вкладке невключённого сайта ничего не внедряется', async () => {
     mock.state.storage[SETTINGS_KEY] = settings({ sites: ['kino.example'] });
     const { handleDynamicScriptlets } = await import('../../src/background/scriptlets.ts');
-    await handleDynamicScriptlets(document('https://www.fmovies.to/film'), now);
+    await handleDynamicScriptlets(document('https://www.fmovies.to/film'), runNow);
     await handleDynamicScriptlets(
       document('https://kino.example/embed', 'https://other.org/page'),
-      now,
+      runNow,
     );
     expect(mock.chrome.scripting.executeScript).not.toHaveBeenCalled();
   });
@@ -307,7 +306,7 @@ describe('service worker в режиме «selected»', () => {
   it('скриптлеты: бандл entity на включённом сайте внедряется и запоминается', async () => {
     mock.state.storage[SETTINGS_KEY] = settings({ sites: ['fmovies.to'] });
     const { handleDynamicScriptlets } = await import('../../src/background/scriptlets.ts');
-    await handleDynamicScriptlets(document('https://www.fmovies.to/film'), now);
+    await handleDynamicScriptlets(document('https://www.fmovies.to/film'), runNow);
     expect(mock.chrome.scripting.executeScript).toHaveBeenCalledTimes(1);
     expect(mock.state.storage.scriptletHosts).toEqual([
       ['rvv-sl-ublock-main-dyn-set-constant', 'www.fmovies.to'],

@@ -5,7 +5,7 @@
 // Scriptlets (vendor/adguard); аргументы из списков — только данные. Аргументы разбирает парсер
 // uBO, имена сверяются с таблицей скриптлетов: и то и другое передаётся снаружи
 // (ScriptletCatalog), потому что конвертер не зависит от vendor/.
-import { isPatternKey } from '../shared/scriptlet-keys.ts';
+import { isPatternKey } from '../shared/domain.ts';
 import type { ScriptletWorld } from '../shared/scriptlets.ts';
 import { domainKey, parseFilterScope } from './filter-domains.ts';
 import { skip, type Skip } from './reasons.ts';

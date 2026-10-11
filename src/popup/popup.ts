@@ -1,7 +1,7 @@
 // Popup: текущий сайт, статус защиты, переключатели, число заблокированного на странице (всего и
 // по спискам), что ещё списки делают на сайте и какие окна с рекламой закрыты, подсказка о
 // встроенном плеере YouTube, возраст списков фильтров.
-import { findAllowlistEntry, isSiteProtected } from '../shared/allowlist.ts';
+import { TOGGLE_SITE_COMMAND } from '../shared/commands.ts';
 import { httpHostOf } from '../shared/domain.ts';
 import { DYNAMIC_RULESET_ID } from '../shared/entity-rules.ts';
 import { listsAge } from '../shared/filters-age.ts';
@@ -10,6 +10,7 @@ import type { UiRequest } from '../shared/messages.ts';
 import { toUnicodeHostname } from '../shared/punycode.ts';
 import { canonicalAllowlistHost, enabledLists, type Settings } from '../shared/settings.ts';
 import { CLOSED_POPUPS_KEY, closedPopupsOf, normalizeClosedPopups } from '../shared/site-info.ts';
+import { findAllowlistEntry, isSiteProtected } from '../shared/site-scope.ts';
 import { uncoveredYoutubeDomains } from '../shared/youtube.ts';
 import { blockedOnPage } from '../ui/blocked-count.ts';
 import { byId, h, isSwitchOn, setSwitch } from '../ui/dom.ts';
@@ -162,7 +163,7 @@ async function loadFrameHosts(): Promise<void> {
 /** Сочетание клавиш переключателя сайта — во всплывающей подсказке к нему (если назначено). */
 async function showShortcut(): Promise<void> {
   const commands = await chrome.commands.getAll();
-  const shortcut = commands.find((command) => command.name === 'toggle-site')?.shortcut;
+  const shortcut = commands.find((command) => command.name === TOGGLE_SITE_COMMAND)?.shortcut;
   if (shortcut) siteToggle.title = t('popupShortcut', shortcut);
 }
 

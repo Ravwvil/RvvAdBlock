@@ -1,6 +1,16 @@
-// Какому документу и какой странице принадлежит запрос content script — одно место для
-// косметики, скриптлетов и правил для entity-доменов.
+// Кто прислал сообщение: страница расширения или content script, какому документу и какой
+// странице он принадлежит — одно место для косметики, скриптлетов и правил для entity-доменов.
 import { httpHostOf, toAsciiHostname } from '../shared/domain.ts';
+
+/** Изменяющие запросы принимаются только со страниц самого расширения (не от content scripts). */
+export function isExtensionPage(sender: chrome.runtime.MessageSender): boolean {
+  if (sender.id !== chrome.runtime.id || !sender.url) return false;
+  try {
+    return new URL(sender.url).origin === new URL(chrome.runtime.getURL('/')).origin;
+  } catch {
+    return false;
+  }
+}
 
 export interface DocumentHosts {
   /** Хост документа-отправителя; у about:blank и подобных фреймов — хост его origin. */
@@ -33,4 +43,32 @@ export function documentHosts(
     return { own, top };
   }
   return { own, top: httpHostOf(sender.tab?.url) };
+}
+
+/** Документ во вкладке, из которого content script прислал сообщение. */
+export interface SenderDocument {
+  /** Куда вставлять CSS и скрипты: именно этот документ, а не тот, что придёт ему на смену. */
+  readonly target: { readonly tabId: number; readonly documentIds: [string] };
+  readonly own: string;
+  readonly top: string | null;
+  /** Вкладка окна инкогнито: её хосты не запоминаются. */
+  readonly incognito: boolean;
+}
+
+/** null — сообщение пришло не из документа http(s) во вкладке: обрабатывать нечего. */
+export function senderDocument(
+  sender: chrome.runtime.MessageSender,
+  reportedTop?: string | null,
+): SenderDocument | null {
+  const tabId = sender.tab?.id;
+  const documentId = sender.documentId;
+  if (tabId === undefined || tabId < 0 || !documentId) return null;
+  const { own, top } = documentHosts(sender, reportedTop);
+  if (!own) return null;
+  return {
+    target: { tabId, documentIds: [documentId] },
+    own,
+    top,
+    incognito: sender.tab?.incognito === true,
+  };
 }

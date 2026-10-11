@@ -17,7 +17,8 @@ import { dirname, join } from 'node:path';
 import type { ScriptletFilter } from '../../src/converter/scriptlet.ts';
 import type { ScriptletTable } from '../../src/scriptlets/runner.ts';
 import type { FilterListId } from '../../src/shared/filter-lists.ts';
-import { isPatternKey, SUFFIX_LABELS_KEY } from '../../src/shared/scriptlet-keys.ts';
+import { isPatternKey } from '../../src/shared/domain.ts';
+import { SUFFIX_LABELS_KEY } from '../../src/shared/scriptlet-keys.ts';
 import {
   ALL_HOSTS,
   MAX_SUFFIX_LABELS,

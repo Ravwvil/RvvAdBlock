@@ -1,16 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   documentHosts,
-  exactEntityKeys,
-  hostnameChain,
-  lookupKeys,
   runScriptlets,
   selectCalls,
   takeSuffixLabels,
-  wideEntityKeys,
   type ScriptletTable,
 } from '../../../src/scriptlets/runner.ts';
-import { SUFFIX_LABELS_KEY } from '../../../src/shared/scriptlet-keys.ts';
+import { hostnameChain } from '../../../src/shared/domain.ts';
+import {
+  exactEntityKeys,
+  lookupKeys,
+  SUFFIX_LABELS_KEY,
+  wideEntityKeys,
+} from '../../../src/shared/scriptlet-keys.ts';
 
 const table = (patch: Partial<ScriptletTable>): ScriptletTable => ({
   args: [],
@@ -22,16 +24,6 @@ const table = (patch: Partial<ScriptletTable>): ScriptletTable => ({
 });
 
 describe('ключи поиска', () => {
-  it('цепочка родительских доменов', () => {
-    expect(hostnameChain('a.b.example.com')).toEqual([
-      'a.b.example.com',
-      'b.example.com',
-      'example.com',
-      'com',
-    ]);
-    expect(hostnameChain('localhost')).toEqual(['localhost']);
-  });
-
   it('entity хоста — при известной длине публичного суффикса', () => {
     expect(exactEntityKeys('www.site.co.uk', 2)).toEqual(['www.site.*', 'site.*']);
     expect(exactEntityKeys('www.site.co.uk', 1)).toEqual(['www.site.co.*', 'site.co.*', 'co.*']);

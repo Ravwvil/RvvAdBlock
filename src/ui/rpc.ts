@@ -1,17 +1,15 @@
 // Вызовы service worker со страниц расширения.
-import type { ErrorCode, SiteInfoRequest, UiRequest, UiResponse } from '../shared/messages.ts';
+import {
+  RpcError,
+  type ErrorCode,
+  type SiteInfoRequest,
+  type UiRequest,
+  type UiResponse,
+} from '../shared/messages.ts';
 import type { SiteInfo } from '../shared/site-info.ts';
 import type { Settings } from '../shared/settings.ts';
 import type { FiltersMeta } from '../shared/filters-meta.ts';
 import { FILTERS_META_PATH } from '../shared/filters-meta.ts';
-
-export class RpcError extends Error {
-  readonly code: ErrorCode;
-  constructor(code: ErrorCode) {
-    super(code);
-    this.code = code;
-  }
-}
 
 export async function call(request: UiRequest): Promise<Settings> {
   let response: UiResponse | undefined;

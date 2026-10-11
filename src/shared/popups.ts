@@ -5,7 +5,7 @@
 // сверяет сам service worker: с адресом вкладки, которую открыла страница.
 import type { FilterListId } from './filter-lists.ts';
 import { hostKeys, registrableDomain, type SuffixList } from './psl.ts';
-import { hostnameChain } from './scriptlet-keys.ts';
+import { hostnameChain } from './domain.ts';
 
 export const POPUPS_DIR = 'popups';
 

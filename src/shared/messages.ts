@@ -1,6 +1,8 @@
 // Сообщения между страницами расширения (popup, настройки), content script и service worker.
 import type { FilterListId } from './filter-lists.ts';
-import type { Settings, SiteMode } from './settings.ts';
+import type { ProceduralFilter } from './procedural.ts';
+import type { Settings } from './settings.ts';
+import type { SiteMode } from './site-scope.ts';
 
 /** Запросы от страниц расширения. Изменяющие запросы SW принимает только от них. */
 export type UiRequest =
@@ -47,6 +49,11 @@ export interface CosmeticRequest {
   readonly top?: string | null;
 }
 
+/** Ответ на cosmetic:request: процедурные фильтры, которые выполняет content script. */
+export interface CosmeticResponse {
+  readonly procedural: readonly ProceduralFilter[];
+}
+
 /** Сколько class и id content script отправляет в одном сообщении. */
 export const SURVEY_MAX_TOKENS = 2000;
 /** Длина «.class» или «#id», длиннее которой простых общих селекторов в списках нет. */
@@ -88,12 +95,18 @@ export interface SiteInfoRequest {
   readonly host: string;
 }
 
-export type Request =
-  UiRequest | CosmeticRequest | SurveyRequest | ActionRefreshRequest | SiteInfoRequest;
-
 /** Коды ошибок совпадают с ключами локализации в _locales. */
 export type ErrorCode =
   'errorInvalidHost' | 'errorAllowlistFull' | 'errorForbidden' | 'errorBadRequest' | 'errorUnknown';
+
+/** Ошибка с кодом: service worker превращает её в ответ, страница — в текст для пользователя. */
+export class RpcError extends Error {
+  readonly code: ErrorCode;
+  constructor(code: ErrorCode) {
+    super(code);
+    this.code = code;
+  }
+}
 
 export type UiResponse =
   | { readonly ok: true; readonly settings: Settings }

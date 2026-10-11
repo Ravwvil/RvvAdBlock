@@ -33,7 +33,7 @@ function regexOf(pattern: readonly [string, string]): RegExp {
 }
 
 /** Шаблон текста: «/re/flags» — регулярное выражение, иначе подстрока. */
-export function textMatcher(pattern: string): (text: string) => boolean {
+function textMatcher(pattern: string): (text: string) => boolean {
   const m = /^\/(.+)\/([gimsuy]*)$/.exec(pattern);
   if (m?.[1] !== undefined) {
     const re = regexOf([m[1], m[2] ?? '']);
@@ -178,7 +178,7 @@ function applyTask(task: ProceduralTask, nodes: Context[]): Context[] {
 }
 
 /** Выполняет выражение в контексте input; результат — элементы без повторов. */
-export function run(selector: ProceduralSelector, input: Context = document): Element[] {
+function run(selector: ProceduralSelector, input: Context = document): Element[] {
   // Путь страницы от элементов не зависит: если он не подходит, DOM можно не обходить.
   const path = location.pathname + location.search;
   for (const task of selector.tasks) {

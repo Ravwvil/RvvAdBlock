@@ -79,12 +79,12 @@ const BYPASS_SCRIPT_NEEDLE = 'window,"fetch"';
  * rmnt, script, window,"fetch": текст такого встроенного скрипта очищается до выполнения.
  * Парсер выполняет встроенный скрипт после микрозадач, в которых срабатывает MutationObserver.
  */
-export function neuterBypassScripts(needle = BYPASS_SCRIPT_NEEDLE): void {
+export function neuterBypassScripts(): void {
   const check = (text: Node | null): void => {
     if (
       text instanceof Text &&
       text.parentNode?.nodeName === 'SCRIPT' &&
-      text.nodeValue?.includes(needle)
+      text.nodeValue?.includes(BYPASS_SCRIPT_NEEDLE)
     ) {
       text.nodeValue = '';
     }

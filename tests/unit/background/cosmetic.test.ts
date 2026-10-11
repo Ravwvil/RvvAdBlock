@@ -95,7 +95,6 @@ beforeEach(async () => {
   mock.state.storage[SETTINGS_KEY] = { ...defaultSettings(), mode: 'all' };
   serveCosmeticData();
   cosmetic = await import('../../../src/background/cosmetic.ts');
-  cosmetic.resetCosmeticCache();
 });
 
 const ALL: FilterListId[] = [...FILTER_LIST_IDS];

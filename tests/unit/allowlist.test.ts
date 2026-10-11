@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findAllowlistEntry, parseAllowlistInput } from '../../src/shared/allowlist.ts';
+import { parseAllowlistInput } from '../../src/shared/allowlist.ts';
+import { findAllowlistEntry } from '../../src/shared/site-scope.ts';
 
 describe('parseAllowlistInput', () => {
   it.each([

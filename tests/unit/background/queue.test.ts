@@ -12,15 +12,15 @@ describe('createSerialQueue', () => {
           resolve(name);
         }, ms),
       );
-    const results = await Promise.all([queue.run(task('a', 20)), queue.run(task('b', 1))]);
+    const results = await Promise.all([queue(task('a', 20)), queue(task('b', 1))]);
     expect(results).toEqual(['a', 'b']);
     expect(log).toEqual(['a', 'b']);
   });
 
   it('ошибка одной задачи не блокирует следующие', async () => {
     const queue = createSerialQueue();
-    const failing = queue.run(() => Promise.reject(new Error('boom')));
-    const next = queue.run(() => Promise.resolve('ok'));
+    const failing = queue(() => Promise.reject(new Error('boom')));
+    const next = queue(() => Promise.resolve('ok'));
     await expect(failing).rejects.toThrow('boom');
     await expect(next).resolves.toBe('ok');
   });

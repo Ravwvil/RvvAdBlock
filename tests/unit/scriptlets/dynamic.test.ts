@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, type Settings } from '../../../src/shared/settings.ts';
 import {
-  addLearnedHosts,
   dynamicBundlesFor,
-  MAX_LEARNED_HOSTS,
-  normalizeLearnedHosts,
   scriptletRegistrations,
   type ScriptletsMeta,
 } from '../../../src/shared/scriptlets.ts';
@@ -100,27 +97,7 @@ describe('dynamicBundlesFor', () => {
   });
 });
 
-describe('запомненные хосты', () => {
-  it('добавляются без повторов, самые старые вытесняются', () => {
-    const one = addLearnedHosts([], ['a', 'b'], 'x.com');
-    expect(one).toEqual([
-      ['a', 'x.com'],
-      ['b', 'x.com'],
-    ]);
-    expect(addLearnedHosts(one, ['a'], 'x.com')).toBe(one);
-    let many = one;
-    for (let i = 0; i < MAX_LEARNED_HOSTS; i++) many = addLearnedHosts(many, ['a'], `h${i}.com`);
-    expect(many).toHaveLength(MAX_LEARNED_HOSTS);
-    expect(many[0]).toEqual(['a', 'h0.com']);
-  });
-
-  it('повреждённые данные из хранилища отбрасываются', () => {
-    expect(normalizeLearnedHosts('x')).toEqual([]);
-    expect(normalizeLearnedHosts([['a', 'x.com'], ['b'], [1, 'y.com'], 'z'])).toEqual([
-      ['a', 'x.com'],
-    ]);
-  });
-
+describe('регистрация бандлов entity на запомненных хостах', () => {
   it('бандл entity регистрируется только на запомненных хостах, вместе со скриптом-помощником', () => {
     expect(scriptletRegistrations(meta, settings(), [], TEST_PSL)).toEqual([]);
     const regs = scriptletRegistrations(
@@ -180,7 +157,9 @@ describe('запомненные хосты', () => {
     expect(new Set(helpers).size).toBe(helpers.length);
   });
 
-  it('суффикс длиннее четырёх меток — помощника нет, хост не регистрируется', () => {
+  it('суффикс длиннее четырёх меток — помощника нет, бандл регистрируется без него', () => {
+    // Иначе запомненный хост остался бы без бандла: по запросу его уже не внедряют. Правила
+    // entity без помощника не применяются, правила с выражением и «host>>» — применяются.
     const deep = { ...TEST_PSL, rules: new Set([...TEST_PSL.rules, 'a.b.c.d.example']) };
     expect(
       scriptletRegistrations(
@@ -189,7 +168,13 @@ describe('запомненные хосты', () => {
         [['rvv-sl-ublock-main-dyn-set-constant', 'fmovies.a.b.c.d.example']],
         deep,
       ),
-    ).toEqual([]);
+    ).toEqual([
+      expect.objectContaining({
+        id: 'rvv-sl-ublock-main-dyn-set-constant-s5',
+        js: ['scriptlets/ublock/main-dyn-set-constant.js'],
+        matches: ['*://*.fmovies.a.b.c.d.example/*'],
+      }),
+    ]);
   });
 
   it('хосты с суффиксами разной длины — отдельные регистрации со своими помощниками', () => {

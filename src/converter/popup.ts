@@ -3,7 +3,7 @@
 // вкладки, открытой страницей.
 import { isValidHostname } from '../shared/domain.ts';
 import type { PopupList, PopupRule } from '../shared/popups.ts';
-import { hostnameChain } from '../shared/scriptlet-keys.ts';
+import { hostnameChain } from '../shared/domain.ts';
 import type { DomainType } from './dnr-types.ts';
 import { skip, type Skip } from './reasons.ts';
 

@@ -6,8 +6,6 @@
 // content script сообщает, какие class и id на ней появились (handleSurveyRequest).
 //
 // Данные (cosmetic/*) лежат в пакете расширения и подгружаются лениво, по шардам.
-// Кэш в памяти — только оптимизация: после остановки service worker он строится заново.
-import { isSiteProtected } from '../shared/allowlist.ts';
 import {
   chainIntersects,
   COSMETIC_META_PATH,
@@ -20,17 +18,18 @@ import {
   shardIndex,
   shardPath,
   type CosmeticMeta,
-  type GenericSimpleFile,
   type Shard,
   type SimpleIndex,
 } from '../shared/cosmetic-format.ts';
 import type { FilterListId } from '../shared/filter-lists.ts';
-import type { SurveyResponse } from '../shared/messages.ts';
+import type { CosmeticResponse, SurveyResponse } from '../shared/messages.ts';
 import { markerCss, PROCEDURAL_TOKEN_RE, type ProceduralFilter } from '../shared/procedural.ts';
 import { enabledLists } from '../shared/settings.ts';
+import { isSiteProtected } from '../shared/site-scope.ts';
 import type { SuffixList } from '../shared/psl.ts';
 import { loadSuffixList } from './psl.ts';
-import { documentHosts } from './sender.ts';
+import { packageFiles } from './package-files.ts';
+import { senderDocument } from './sender.ts';
 import { loadSettings } from './settings-store.ts';
 
 export interface CosmeticPlan {
@@ -44,60 +43,21 @@ export interface CosmeticPlan {
   readonly specific: number;
 }
 
-/** Ответ content script на cosmetic:request. */
-export interface CosmeticResponse {
-  readonly procedural: readonly ProceduralFilter[];
-}
-
 interface PreparedMeta {
   readonly meta: CosmeticMeta;
   readonly elemhide: ReadonlySet<string>;
   readonly generichide: ReadonlySet<string>;
 }
 
-let metaPromise: Promise<PreparedMeta> | null = null;
-let simplePromise: Promise<SimpleIndex> | null = null;
-const shardCache = new Map<string, Promise<Shard>>();
-
-async function fetchJson<T>(path: string): Promise<T> {
-  const response = await fetch(chrome.runtime.getURL(path));
-  if (!response.ok) throw new Error(`Не удалось загрузить ${path}: ${response.status}`);
-  return (await response.json()) as T;
-}
-
-function loadMeta(): Promise<PreparedMeta> {
-  metaPromise ??= fetchJson<CosmeticMeta>(COSMETIC_META_PATH).then((meta) => ({
-    meta,
-    elemhide: new Set(meta.elemhide),
-    generichide: new Set(meta.generichide),
-  }));
-  // Ошибку не кэшируем — следующий запрос попробует снова.
-  metaPromise.catch(() => (metaPromise = null));
-  return metaPromise;
-}
-
-function loadSimple(): Promise<SimpleIndex> {
-  simplePromise ??= fetchJson<GenericSimpleFile>(COSMETIC_SIMPLE_PATH).then(prepareSimpleIndex);
-  simplePromise.catch(() => (simplePromise = null));
-  return simplePromise;
-}
-
-function loadShard(path: string): Promise<Shard> {
-  let shard = shardCache.get(path);
-  if (!shard) {
-    shard = fetchJson<Shard>(path);
-    shardCache.set(path, shard);
-    shard.catch(() => shardCache.delete(path));
-  }
-  return shard;
-}
-
-/** Сбрасывает кэши (для тестов). */
-export function resetCosmeticCache(): void {
-  metaPromise = null;
-  simplePromise = null;
-  shardCache.clear();
-}
+const loadMetaFile = packageFiles((meta: CosmeticMeta): PreparedMeta => ({
+  meta,
+  elemhide: new Set(meta.elemhide),
+  generichide: new Set(meta.generichide),
+}));
+const loadMeta = (): Promise<PreparedMeta> => loadMetaFile(COSMETIC_META_PATH);
+const loadSimpleFile = packageFiles(prepareSimpleIndex);
+const loadSimple = (): Promise<SimpleIndex> => loadSimpleFile(COSMETIC_SIMPLE_PATH);
+const loadShard = packageFiles((shard: Shard) => shard);
 
 interface CosmeticScope {
   readonly prepared: PreparedMeta;
@@ -222,9 +182,8 @@ export async function handleCosmeticRequest(
   token?: string,
   reportedTop?: string | null,
 ): Promise<CosmeticResponse> {
-  const tabId = sender.tab?.id;
-  const documentId = sender.documentId;
-  if (tabId === undefined || tabId < 0 || !documentId) return NOTHING;
+  const doc = senderDocument(sender, reportedTop);
+  if (!doc) return NOTHING;
 
   // Параллельно: настройки, метаданные косметики и список публичных суффиксов (после «холодного»
   // старта SW это экономит время).
@@ -236,14 +195,11 @@ export async function handleCosmeticRequest(
 
   // Защита включается и выключается для всей вкладки, включая фреймы, — как и правило
   // allowAllRequests: решает сайт вкладки (список включённых сайтов или белый список).
-  const { own: frameHost, top: topHost } = documentHosts(sender, reportedTop);
-  if (!isSiteProtected(settings, topHost)) return NOTHING;
-  if (!frameHost) return NOTHING;
-
-  const scope = scopeFor(prepared, suffixes, frameHost, topHost, enabledLists(settings));
+  if (!isSiteProtected(settings, doc.top)) return NOTHING;
+  const scope = scopeFor(prepared, suffixes, doc.own, doc.top, enabledLists(settings));
   if (!scope) return NOTHING;
 
-  const target = { tabId, documentIds: [documentId] };
+  const { target } = doc;
   const injections: Promise<void>[] = [];
   // Общий CSS вставляем сразу, не дожидаясь шардов с доменными селекторами.
   const files = genericFiles(scope);
@@ -281,9 +237,8 @@ export async function handleSurveyRequest(
   quirks: boolean,
   reportedTop?: string | null,
 ): Promise<SurveyResponse> {
-  const tabId = sender.tab?.id;
-  const documentId = sender.documentId;
-  if (tabId === undefined || tabId < 0 || !documentId) return STOP;
+  const doc = senderDocument(sender, reportedTop);
+  if (!doc) return STOP;
 
   const [settings, prepared, suffixes, simple] = await Promise.all([
     loadSettings(),
@@ -291,9 +246,8 @@ export async function handleSurveyRequest(
     loadSuffixList(),
     loadSimple(),
   ]);
-  const { own: frameHost, top: topHost } = documentHosts(sender, reportedTop);
-  if (!isSiteProtected(settings, topHost) || !frameHost) return STOP;
-  const scope = scopeFor(prepared, suffixes, frameHost, topHost, enabledLists(settings));
+  if (!isSiteProtected(settings, doc.top)) return STOP;
+  const scope = scopeFor(prepared, suffixes, doc.own, doc.top, enabledLists(settings));
   if (!scope?.allowGeneric) return STOP;
 
   const matched = matchSimple(simple, tokens, scope.lists, quirks);
@@ -319,7 +273,7 @@ export async function handleSurveyRequest(
   if (selectors.length === 0) return CONTINUE;
   try {
     await chrome.scripting.insertCSS({
-      target: { tabId, documentIds: [documentId] },
+      target: doc.target,
       css: hideCss(selectors.sort()),
       origin: 'USER',
     });

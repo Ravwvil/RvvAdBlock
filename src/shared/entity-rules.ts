@@ -4,6 +4,7 @@
 // на которых пользователь побывал (src/background/entity-rules.ts). Формат и чистые функции —
 // общие для сборки и service worker.
 import type { FilterListId } from './filter-lists.ts';
+import type { HostPairs } from './host-pairs.ts';
 import { hostEntities, type SuffixList } from './psl.ts';
 
 export const ENTITY_RULES_PATH = 'entity-rules.json';
@@ -39,13 +40,8 @@ export interface EntityRulesFile {
   readonly blockCount: number;
 }
 
-/** Запомненные хосты: [entity, домен], от старых к новым. */
-export type EntityHosts = readonly (readonly [string, string])[];
-
-/** Ключ chrome.storage.local для EntityHosts. */
+/** Ключ chrome.storage.local: запомненные хосты — пары [entity, домен]. */
 export const ENTITY_HOSTS_KEY = 'entityHosts';
-/** Больше не храним: самые старые записи вытесняются. */
-export const MAX_ENTITY_HOSTS = 500;
 
 /**
  * Какие из заданных entity подходят хосту: пары [entity, домен]. Домен — та часть хоста, которой
@@ -59,31 +55,6 @@ export function matchEntities(
   suffixes: SuffixList,
 ): [string, string][] {
   return hostEntities(host, suffixes).filter(([entity]) => entities.has(entity));
-}
-
-/** Добавляет пары; при переполнении вытесняет самые старые. Без новых пар возвращает тот же список. */
-export function addEntityHosts(
-  learned: EntityHosts,
-  pairs: readonly (readonly [string, string])[],
-): EntityHosts {
-  const fresh = pairs.filter(([e, d]) => !learned.some(([le, ld]) => le === e && ld === d));
-  if (fresh.length === 0) return learned;
-  const next = [...learned, ...fresh];
-  return next.slice(Math.max(0, next.length - MAX_ENTITY_HOSTS));
-}
-
-/** Проверка данных из хранилища: повреждённые записи отбрасываются. */
-export function normalizeEntityHosts(raw: unknown): EntityHosts {
-  if (!Array.isArray(raw)) return [];
-  return (raw as unknown[])
-    .filter(
-      (entry): entry is [string, string] =>
-        Array.isArray(entry) &&
-        entry.length === 2 &&
-        typeof entry[0] === 'string' &&
-        typeof entry[1] === 'string',
-    )
-    .slice(-MAX_ENTITY_HOSTS);
 }
 
 export interface EntityDynamicRule {
@@ -102,7 +73,7 @@ export interface EntityDynamicRule {
 export function entityDynamicRules(
   file: EntityRulesFile,
   enabledLists: readonly FilterListId[],
-  learned: EntityHosts,
+  learned: HostPairs,
   suffixes: SuffixList,
 ): EntityDynamicRule[] {
   const byEntity = new Map<string, Set<string>>();

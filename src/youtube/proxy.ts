@@ -19,7 +19,7 @@ export function functionSource(fn: object): string {
 }
 
 /** Обёртка над fn: каждый вызов проходит через apply. */
-export function proxied<F extends AnyFunction>(fn: F, apply: ApplyHandler): F {
+function proxied<F extends AnyFunction>(fn: F, apply: ApplyHandler): F {
   return new Proxy(fn, {
     apply: (target, thisArg: unknown, args: unknown[]): unknown => apply(target, thisArg, args),
     get(target, prop, receiver): unknown {

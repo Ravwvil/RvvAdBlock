@@ -1,8 +1,6 @@
 // Белый список сайтов: разбор ввода пользователя и поиск записи, которая покрывает хост.
 import { canonicalAllowlistHost } from './settings.ts';
 
-export { findAllowlistEntry, isSiteProtected, type SiteScope } from './site-scope.ts';
-
 /** Разумный предел размера белого списка (одно динамическое правило с requestDomains). */
 export const MAX_ALLOWLIST_ENTRIES = 5000;
 

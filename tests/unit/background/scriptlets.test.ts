@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { defaultSettings, type Settings } from '../../../src/shared/settings.ts';
 import type { ScriptletsMeta } from '../../../src/shared/scriptlets.ts';
+import { runNow } from '../helpers/queue.ts';
 import { installChromeMock, servePackageFiles, type ChromeMock } from '../helpers/chrome-mock.ts';
 
 const META: ScriptletsMeta = {
@@ -95,11 +96,10 @@ describe('handleDynamicScriptlets', () => {
       documentId: 'doc-1',
       url,
     }) as chrome.runtime.MessageSender;
-  const now = (task: () => Promise<void>): Promise<void> => task();
 
   it('внедряет бандл entity, запоминает хост и регистрирует бандл на нём', async () => {
     const { handleDynamicScriptlets } = await import('../../../src/background/scriptlets.ts');
-    await handleDynamicScriptlets(sender('https://www.fmovies.to/film'), now);
+    await handleDynamicScriptlets(sender('https://www.fmovies.to/film'), runNow);
     expect(mock.chrome.scripting.executeScript).toHaveBeenCalledWith({
       target: { tabId: 7, documentIds: ['doc-1'] },
       // Перед бандлом — скрипт-помощник: у «www.fmovies.to» публичный суффикс из одной метки.
@@ -125,17 +125,17 @@ describe('handleDynamicScriptlets', () => {
 
     // Второй визит: бандл уже зарегистрирован на хосте и сработал сам.
     mock.chrome.scripting.executeScript.mockClear();
-    await handleDynamicScriptlets(sender('https://www.fmovies.to/other'), now);
+    await handleDynamicScriptlets(sender('https://www.fmovies.to/other'), runNow);
     expect(mock.chrome.scripting.executeScript).not.toHaveBeenCalled();
   });
 
   it('суффикс из двух меток — свой помощник; чужой поддомен с именем entity не трогается', async () => {
     const { handleDynamicScriptlets } = await import('../../../src/background/scriptlets.ts');
-    await handleDynamicScriptlets(sender('https://fmovies.company.com/'), now);
+    await handleDynamicScriptlets(sender('https://fmovies.company.com/'), runNow);
     expect(mock.chrome.scripting.executeScript).not.toHaveBeenCalled();
     expect(mock.state.storage.scriptletHosts).toBeUndefined();
 
-    await handleDynamicScriptlets(sender('https://fmovies.pp.ua/film'), now);
+    await handleDynamicScriptlets(sender('https://fmovies.pp.ua/film'), runNow);
     expect(mock.chrome.scripting.executeScript).toHaveBeenCalledWith(
       expect.objectContaining({
         files: [
@@ -155,22 +155,22 @@ describe('handleDynamicScriptlets', () => {
       const base = sender('https://www.fmovies.to/film');
       return { ...base, tab: { ...base.tab, incognito: true } as chrome.tabs.Tab };
     };
-    await handleDynamicScriptlets(incognito(), now);
+    await handleDynamicScriptlets(incognito(), runNow);
     expect(mock.chrome.scripting.executeScript).toHaveBeenCalledTimes(1);
     expect(mock.state.storage.scriptletHosts).toBeUndefined();
     expect(mock.state.contentScripts).toEqual([]);
     // При следующем визите — снова внедрение, как при первом.
-    await handleDynamicScriptlets(incognito(), now);
+    await handleDynamicScriptlets(incognito(), runNow);
     expect(mock.chrome.scripting.executeScript).toHaveBeenCalledTimes(2);
   });
 
   it('без подходящих ключей и на сайте из белого списка ничего не внедряет', async () => {
     const { handleDynamicScriptlets } = await import('../../../src/background/scriptlets.ts');
-    await handleDynamicScriptlets(sender('https://other.org/'), now);
+    await handleDynamicScriptlets(sender('https://other.org/'), runNow);
     await mock.chrome.storage.local.set({
       settings: { ...defaultSettings(), mode: 'all', allowlist: ['fmovies.to'] },
     });
-    await handleDynamicScriptlets(sender('https://fmovies.to/'), now);
+    await handleDynamicScriptlets(sender('https://fmovies.to/'), runNow);
     expect(mock.chrome.scripting.executeScript).not.toHaveBeenCalled();
     expect(mock.state.storage.scriptletHosts).toBeUndefined();
   });

@@ -24,13 +24,11 @@
 // Состояние живёт только на время проверки одной вкладки: если service worker остановят раньше,
 // вкладка просто не закроется.
 import { httpHostOf } from '../shared/domain.ts';
-import type { FilterListId } from '../shared/filter-lists.ts';
 import { CLICK_RECORD_KEY } from '../shared/popup-click.ts';
 import {
   matchPopup,
   popupListPath,
   preparePopupList,
-  type PopupList,
   type PreparedPopupList,
 } from '../shared/popups.ts';
 import { enabledLists } from '../shared/settings.ts';
@@ -42,6 +40,7 @@ import {
 } from '../shared/site-info.ts';
 import { findAllowlistEntry, isSiteProtected } from '../shared/site-scope.ts';
 import type { SuffixList } from '../shared/psl.ts';
+import { packageFiles } from './package-files.ts';
 import { loadSuffixList } from './psl.ts';
 import type { Schedule } from './queue.ts';
 import { loadSettings } from './settings-store.ts';
@@ -51,12 +50,12 @@ import { loadSettings } from './settings-store.ts';
  * 10 секунд заново при каждой проверке; здесь срок — от создания вкладки: чем дольше вкладка под
  * наблюдением, тем вероятнее закрыть её после перехода, который сделал сам пользователь.
  */
-export const POPUP_WINDOW_MS = 10_000;
+const POPUP_WINDOW_MS = 10_000;
 /**
  * Сколько нажатие «разрешает» странице открыть окно: столько в Chrome живёт user activation.
  * Вкладка, созданная позже, открыта не страницей.
  */
-export const CLICK_WINDOW_MS = 5000;
+const CLICK_WINDOW_MS = 5000;
 /**
  * Нажатие в новой вкладке считается переходом пользователя, только если случилось не раньше
  * этого срока после её создания: второй щелчок двойного нажатия приходится уже в открывшееся
@@ -73,27 +72,7 @@ const POLL_DELAYS_MS = [5, 10, 20, 40, 80, 150];
 /** Дальше — реже: так ловятся переходы уже загруженной вкладки (about:blank → реклама). */
 const POLL_INTERVAL_MS = 300;
 
-const listCache = new Map<FilterListId, Promise<PreparedPopupList>>();
-
-function loadPopupList(id: FilterListId): Promise<PreparedPopupList> {
-  let list = listCache.get(id);
-  if (!list) {
-    const path = popupListPath(id);
-    list = fetch(chrome.runtime.getURL(path)).then(async (response) => {
-      if (!response.ok) throw new Error(`Не удалось загрузить ${path}: ${response.status}`);
-      return preparePopupList((await response.json()) as PopupList);
-    });
-    listCache.set(id, list);
-    // Ошибку не кэшируем — следующая вкладка попробует снова.
-    list.catch(() => listCache.delete(id));
-  }
-  return list;
-}
-
-/** Сбрасывает кэш (для тестов). */
-export function resetPopupsCache(): void {
-  listCache.clear();
-}
+const loadPopupList = packageFiles(preparePopupList);
 
 interface FrameClick {
   readonly time: number;
@@ -161,7 +140,7 @@ async function openerContext(openerTabId: number, created: number): Promise<Open
   const topHost = httpHostOf((await chrome.tabs.get(openerTabId)).url);
   if (!topHost || !isSiteProtected(settings, topHost)) return null;
   const [lists, suffixes, click] = await Promise.all([
-    Promise.all(enabledLists(settings).map(loadPopupList)),
+    Promise.all(enabledLists(settings).map((id) => loadPopupList(popupListPath(id)))),
     loadSuffixList(),
     lastClick(openerTabId),
   ]);
