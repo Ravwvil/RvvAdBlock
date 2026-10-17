@@ -61,6 +61,22 @@ describe('renameAdKeys', () => {
     expect(rewrite?.('не JSON')).toBe('не JSON');
     expect(rewriterFor('/youtubei/v1/next')).toBeNull();
   });
+
+  it('m.youtube.com: из ответа /get_watch убираются и рекламные поля, и рекламные карточки', () => {
+    const watch = JSON.stringify([
+      { playerResponse: { adPlacements: [] } },
+      { response: { itemSectionRenderer: { contents: [{ adSlotRenderer: {} }, { id: 1 }] } } },
+    ]);
+    const rewrite = rewriterFor('/youtubei/v1/get_watch?prettyPrint=false', true);
+    expect(JSON.parse(rewrite?.(watch) ?? '')).toEqual([
+      { playerResponse: { no_ads: [] } },
+      { response: { itemSectionRenderer: { contents: [{ id: 1 }] } } },
+    ]);
+    // Без флага (www и XHR) карточки остаются: правило uBO только для fetch на m.youtube.com.
+    expect(rewriterFor('/youtubei/v1/get_watch?prettyPrint=false')?.(watch)).toContain(
+      'adSlotRenderer',
+    );
+  });
 });
 
 describe('boostedDelay', () => {

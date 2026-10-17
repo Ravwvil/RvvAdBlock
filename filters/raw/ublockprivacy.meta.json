@@ -2,11 +2,11 @@
   "id": "ublockprivacy",
   "title": "uBlock filters – Privacy",
   "sourceUrl": "https://ublockorigin.github.io/uAssets/filters/privacy.txt",
-  "downloadedAt": "2026-09-30T20:46:24.901Z",
+  "downloadedAt": "2026-10-17T23:18:56.592Z",
   "version": null,
-  "lastModified": "Wed, 30 Sep 2026 16:51:16 +0000",
-  "sha256": "20bd8dac6b6afe17c04b1bb2ce7709737b08941605ecdb664244cd8139736cb0",
-  "bytes": 192822,
+  "lastModified": "Sat, 17 Oct 2026 19:16:08 +0000",
+  "sha256": "16ab84e98600dd7381244a61b163d7f9a213a68e120e838480f41a51bd72eb0b",
+  "bytes": 193370,
   "license": "GPL-3.0-only",
   "includes": [
     "https://ublockorigin.github.io/uAssets/filters/resource-abuse.txt"

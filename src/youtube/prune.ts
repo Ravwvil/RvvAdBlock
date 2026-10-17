@@ -56,6 +56,32 @@ export function pruneShorts(value: unknown): boolean {
   return pruneReelEntries(value.reelWatchSequenceResponse) || direct;
 }
 
+/**
+ * Убирает рекламные карточки (элементы с adSlotRenderer) из всех itemSectionRenderer.contents на
+ * любой глубине — как правило uBO для m.youtube.com:
+ * json-edit-fetch-response, ..itemSectionRenderer.contents.*[?.adSlotRenderer].
+ */
+export function pruneAdSlotItems(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    let changed = false;
+    for (const item of value) changed = pruneAdSlotItems(item) || changed;
+    return changed;
+  }
+  if (!isObject(value)) return false;
+  let changed = false;
+  const section = value.itemSectionRenderer;
+  if (isObject(section) && Array.isArray(section.contents)) {
+    const contents = section.contents as unknown[];
+    const kept = contents.filter((item) => !(isObject(item) && item.adSlotRenderer));
+    if (kept.length !== contents.length) {
+      contents.splice(0, contents.length, ...kept);
+      changed = true;
+    }
+  }
+  for (const child of Object.values(value)) changed = pruneAdSlotItems(child) || changed;
+  return changed;
+}
+
 function pruneObject(value: JsonObject, keys: readonly AdKey[]): boolean {
   let changed = stripKeys(value, keys);
   // Обёртки ответа (/next, /get_watch) кладут ответ плеера в поле playerResponse.

@@ -28,9 +28,15 @@ describe('userAgentWithStrategy', () => {
 });
 
 describe('editPlayerRequest', () => {
-  const request = (strategy: (typeof STRATEGIES)[number] | null) => ({
+  // Метка — не обязательно текущая стратегия: правила uBO ещё учитывают прежнюю «instream».
+  const request = (marker: string | null) => ({
     attestationRequest: { omitBotguardData: true },
-    context: { client: { clientName: 'WEB', userAgent: userAgentWithStrategy(UA, strategy) } },
+    context: {
+      client: {
+        clientName: 'WEB',
+        userAgent: marker ? UA.replace('x64)', `x64; ${marker})`) : UA,
+      },
+    },
     playbackContext: {
       contentPlaybackContext: {
         referer: 'https://www.youtube.com/watch?v=abc',
@@ -70,6 +76,21 @@ describe('editPlayerRequest', () => {
     expect(editPlayerRequest(request(strategy), 1, clone)).toMatchObject(expected);
   });
 
+  it('inline: только метка #reloadxhr в referer', () => {
+    const edited = editPlayerRequest(request('inline'), 1, clone);
+    expect(edited).toMatchObject({
+      playbackContext: {
+        contentPlaybackContext: {
+          lactMilliseconds: '-1',
+          referer: 'https://www.youtube.com/watch?v=abc#reloadxhr',
+        },
+      },
+    });
+    expect(edited).not.toHaveProperty('params');
+    expect(edited).not.toHaveProperty('context.client.clientScreen');
+    expect(edited).not.toHaveProperty('playbackContext.adPlaybackContext');
+  });
+
   it('метка #reloadxhr не дублируется', () => {
     const body = request('yahi');
     body.playbackContext.contentPlaybackContext.referer += '#reloadxhr';
@@ -107,8 +128,9 @@ const ADBLOCK_WALL = {
 
 const snapshot = (patch: Partial<PlayerSnapshot> = {}): PlayerSnapshot => ({
   hasPlayer: true,
-  onWatchPage: true,
+  onPlayerPage: true,
   inPlaylistUrl: false,
+  urlStart: NaN,
   response: { videoDetails: { videoId: 'abc' } },
   stats: { debug_info: '', buffer_health_seconds: '10.00 s', resolution: '1920x1080' },
   playlistId: 'PL',
@@ -146,7 +168,7 @@ describe('decide', () => {
       strategy: 'lactmilli',
       reload: { videoId: 'abc', start: 12 },
     });
-    expect(state.remaining).toEqual(['lactmilli', 'instream', 'yahi']);
+    expect(state.remaining).toEqual(['lactmilli', 'inline', 'yahi']);
   });
 
   it('стратегии кончились — исходный userAgent без перезапроса', () => {
@@ -188,7 +210,7 @@ describe('decide', () => {
         playbackTracking: { videostatsPlaybackUrl: { baseUrl: 'https://s/?r=#reloadxhr' } },
       },
     });
-    expect(markStuck(stuck, INITIAL_STATE).remaining).toEqual(['lactmilli', 'instream', 'yahi']);
+    expect(markStuck(stuck, INITIAL_STATE).remaining).toEqual(['lactmilli', 'inline', 'yahi']);
   });
 
   it('обычное воспроизведение и досмотренное видео — ничего не делаем', () => {
@@ -209,7 +231,39 @@ describe('decide', () => {
 
   it('уход со страницы ролика сбрасывает перебор стратегий', () => {
     const state: RecoveryState = { remaining: ['yahi'], stuck: false };
-    expect(decide(snapshot({ onWatchPage: false }), state).state.remaining).toEqual(STRATEGIES);
+    expect(decide(snapshot({ onPlayerPage: false }), state).state.remaining).toEqual(STRATEGIES);
+  });
+
+  it('без «Статистики для сисадминов» ничего не делаем — ни стратегий, ни перемотки', () => {
+    expect(decide(snapshot({ response: ADBLOCK_WALL, stats: undefined }), INITIAL_STATE)).toEqual({
+      state: INITIAL_STATE,
+      action: { type: 'none' },
+    });
+    const ssap = snapshot({ stats: null, progress: { current: 3, duration: 15, loaded: 15 } });
+    expect(decide(ssap, INITIAL_STATE).action).toEqual({ type: 'none' });
+  });
+
+  it('позиция перезапроса: startSeconds, иначе параметр t адреса, иначе 0', () => {
+    const wall = (startSeconds: number, urlStart: number) =>
+      decide(
+        snapshot({
+          response: { ...ADBLOCK_WALL, playerConfig: { playbackStartConfig: { startSeconds } } },
+          urlStart,
+        }),
+        INITIAL_STATE,
+      ).action;
+    expect(wall(12, 90)).toMatchObject({ reload: { start: 12 } });
+    expect(wall(0, 90)).toMatchObject({ reload: { start: 90 } });
+    expect(wall(0, NaN)).toMatchObject({ reload: { start: 0 } });
+  });
+
+  it('плейлист не восстанавливается, пока ролик не сдвинулся с позиции старта', () => {
+    const atStart = snapshot({
+      inPlaylistUrl: true,
+      playlistId: null,
+      progress: { current: 0.05, duration: 200, loaded: 30 },
+    });
+    expect(decide(atStart, INITIAL_STATE).action).toEqual({ type: 'none' });
   });
 });
 

@@ -2,10 +2,10 @@
   "id": "ublockfixes",
   "title": "uBlock filters – Quick fixes",
   "sourceUrl": "https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt",
-  "downloadedAt": "2026-09-30T20:46:23.382Z",
+  "downloadedAt": "2026-10-17T23:18:55.790Z",
   "version": null,
-  "lastModified": "Tue, 29 Sep 2026 15:40:47 +0000",
-  "sha256": "06ba2f341c24e43aad10e6064958f9bb9f8d950ab5934b1ab4e479c96e19722d",
-  "bytes": 80319,
+  "lastModified": "Thu, 15 Oct 2026 18:42:02 +0000",
+  "sha256": "65cdd45ec71e63c5fc5c5988e0faaaba760a5c7557e8e64837ffad5209f2a966",
+  "bytes": 86905,
   "license": "GPL-3.0-only"
 }

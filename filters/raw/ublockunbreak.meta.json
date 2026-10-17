@@ -2,10 +2,10 @@
   "id": "ublockunbreak",
   "title": "uBlock filters – Unbreak",
   "sourceUrl": "https://ublockorigin.github.io/uAssets/filters/unbreak.txt",
-  "downloadedAt": "2026-09-30T20:46:24.031Z",
+  "downloadedAt": "2026-10-17T23:18:56.062Z",
   "version": null,
-  "lastModified": "Wed, 23 Sep 2026 10:04:33 +0000",
-  "sha256": "5c6792d57427b9f1c8a055de15209b3699bf79dab3a243cc1667d568603a6d16",
-  "bytes": 280386,
+  "lastModified": "Fri, 16 Oct 2026 20:52:07 +0000",
+  "sha256": "a4f39f0adb17a6995586e076ba596c581a77ac14a18ddc4816c3a5a801c49b9c",
+  "bytes": 280658,
   "license": "GPL-3.0-only"
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Обход блокировки плеера YouTube и пропуск рекламы, вшитой в видеопоток (SSAP), на www.youtube.com.
 //
-// Перенос логики правил uBlock Origin «uBlock filters – Quick fixes» (сентябрь 2026, GPL-3.0):
+// Перенос логики правил uBlock Origin «uBlock filters – Quick fixes» (октябрь 2026, GPL-3.0):
 // rpnt для встроенного скрипта serverContract и trusted-edit-inbound-object для JSON.stringify.
 //
 // Как это работает. Если YouTube отвечает экраном «блокировщики рекламы запрещены» или плеер
@@ -13,10 +13,13 @@
 // сисадминов» — «SSAP, AD»), плеер перематывается к концу рекламного фрагмента.
 import { callOriginal, hookMethod } from './proxy.ts';
 
-export const STRATEGIES = ['channel', 'lactmilli', 'instream', 'yahi'] as const;
+export const STRATEGIES = ['channel', 'lactmilli', 'inline', 'yahi'] as const;
 export type Strategy = (typeof STRATEGIES)[number];
 
-/** Метки стратегий в userAgent (включая старые, которые uBO ещё учитывает в правилах). */
+/**
+ * Метки стратегий в userAgent (включая старые, которые uBO ещё учитывает в правилах). У «inline»
+ * своей правки запроса нет: только метка #reloadxhr в referer, как у всех.
+ */
 const MARKERS_RE = /adunit|channel|lactmilli|instream|inline|yahi|eafg/;
 /** Справка YouTube, на которую ссылается экран «блокировщики рекламы запрещены». */
 const ADBLOCK_HELP_URL = 'https://support.google.com/youtube/answer/3037019';
@@ -85,8 +88,11 @@ export interface PlayerProgress {
 /** Состояние плеера #movie_player в момент проверки. */
 export interface PlayerSnapshot {
   readonly hasPlayer: boolean;
-  readonly onWatchPage: boolean;
+  /** Страница ролика (/watch?) или встроенный плеер (/embed/). */
+  readonly onPlayerPage: boolean;
   readonly inPlaylistUrl: boolean;
+  /** Позиция из параметра t адреса (parseInt, как в uBO): «90», «90s» → 90; нет — NaN. */
+  readonly urlStart: number;
   /** getPlayerResponse(), getStatsForNerds(), getPlaylistId() — как есть. */
   readonly response: unknown;
   readonly stats: unknown;
@@ -159,7 +165,7 @@ export function decide(
   snapshot: PlayerSnapshot,
   state: RecoveryState,
 ): { state: RecoveryState; action: RecoveryAction } {
-  if (!snapshot.hasPlayer || !snapshot.onWatchPage) {
+  if (!snapshot.hasPlayer || !snapshot.onPlayerPage) {
     return { state: { ...state, remaining: STRATEGIES }, action: NONE };
   }
   const progress = snapshot.progress;
@@ -168,7 +174,8 @@ export function decide(
       progress.duration > 0 &&
       (progress.loaded < progress.duration || progress.duration - progress.current > 1)) ||
     Boolean(get(snapshot.response, 'videoDetails', 'isLive'));
-  if (!playing) return { state, action: NONE };
+  // Без «Статистики для сисадминов» не понять, что происходит с плеером, — ничего не делаем.
+  if (!playing || !snapshot.stats) return { state, action: NONE };
 
   const debugInfo = get(snapshot.stats, 'debug_info');
   if (typeof debugInfo === 'string' && debugInfo.startsWith('SSAP, AD')) {
@@ -180,7 +187,7 @@ export function decide(
 
   const videoId = get(snapshot.response, 'videoDetails', 'videoId');
   const startValue = get(snapshot.response, 'playerConfig', 'playbackStartConfig', 'startSeconds');
-  const start = typeof startValue === 'number' ? startValue : 0;
+  const start = (typeof startValue === 'number' && startValue) || snapshot.urlStart || 0;
   const reload = typeof videoId === 'string' ? { videoId, start } : null;
 
   if (isAdblockWall(snapshot.response)) {
@@ -207,6 +214,7 @@ export function decide(
   if (
     !state.stuck &&
     progress !== null &&
+    progress.current - start > 0.1 &&
     progress.current - start < 5 &&
     snapshot.inPlaylistUrl &&
     snapshot.playlistId === null
@@ -257,8 +265,9 @@ function takeSnapshot(): PlayerSnapshot {
   const player = playerElement();
   return {
     hasPlayer: player !== null,
-    onWatchPage: location.href.includes('/watch?'),
+    onPlayerPage: location.href.includes('/watch?') || location.href.includes('/embed/'),
     inPlaylistUrl: location.href.includes('&list='),
+    urlStart: parseInt(new URLSearchParams(location.search).get('t') ?? '', 10),
     response: callPlayer(player, 'getPlayerResponse'),
     stats: callPlayer(player, 'getStatsForNerds'),
     playlistId: callPlayer(player, 'getPlaylistId'),
@@ -332,7 +341,7 @@ function hookRequestEditing(): void {
   });
 }
 
-/** Запуск на www.youtube.com (кроме встроенного плеера и YouTube TV). */
+/** Запуск на www.youtube.com, в том числе во встроенном плеере (кроме YouTube TV). */
 export function startRecovery(): void {
   let state = INITIAL_STATE;
   let premium = false;

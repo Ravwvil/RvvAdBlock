@@ -2,7 +2,7 @@
 // Как в правилах uBO для www.youtube.com (trusted-replace-fetch-response, json-prune-xhr-response):
 // ответ переписывается целиком до того, как его прочитает страница, поэтому неважно, как именно
 // плеер его разбирает — json(), text() + JSON.parse или поток.
-import { pruneAds, pruneShorts, RESPONSE_AD_KEYS } from './prune.ts';
+import { pruneAdSlotItems, pruneAds, pruneShorts, RESPONSE_AD_KEYS } from './prune.ts';
 import { callOriginal, hookGetter, hookMethod } from './proxy.ts';
 
 /** Адреса с данными плеера: /player, /get_watch, /playlist?, watch?v= (XHR). */
@@ -44,9 +44,16 @@ function jsonRewriter(prune: (value: unknown) => boolean): TextRewriter {
 }
 
 const pruneShortsText = jsonRewriter(pruneShorts);
+const pruneAdSlotsText = jsonRewriter(pruneAdSlotItems);
 
-/** Как переписать ответ с этим адресом, или null — ответ не трогаем. */
-export function rewriterFor(url: string): TextRewriter | null {
+/**
+ * Как переписать ответ с этим адресом, или null — ответ не трогаем. adSlots — убрать ещё и
+ * рекламные карточки из ответа /get_watch (fetch на m.youtube.com).
+ */
+export function rewriterFor(url: string, adSlots = false): TextRewriter | null {
+  if (adSlots && url.includes('/get_watch')) {
+    return isPlayerDataUrl(url) ? (text) => pruneAdSlotsText(renameAdKeys(text)) : pruneAdSlotsText;
+  }
   // /^\W+$/ — адрес без букв и цифр: так в правилах uBO помечен ещё один запрос плеера.
   if (isPlayerDataUrl(url) || /^\W+$/.test(url)) return renameAdKeys;
   if (isReelUrl(url)) return pruneShortsText;
@@ -82,10 +89,10 @@ async function rewriteResponse(response: Response, rewrite: TextRewriter): Promi
   }
 }
 
-export function hookFetch(): void {
+export function hookFetch(adSlots: boolean): void {
   hookMethod(window, 'fetch', (target, thisArg, args) => {
     const result = callOriginal(target, thisArg, args) as Promise<Response>;
-    const rewrite = rewriterFor(requestUrl(args[0]));
+    const rewrite = rewriterFor(requestUrl(args[0]), adSlots);
     return rewrite ? result.then((response) => rewriteResponse(response, rewrite)) : result;
   });
 }

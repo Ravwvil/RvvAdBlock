@@ -2,10 +2,10 @@
   "id": "adguardmobile",
   "title": "AdGuard Mobile Ads",
   "sourceUrl": "https://filters.adtidy.org/extension/chromium-mv3/filters/11.txt",
-  "downloadedAt": "2026-09-30T20:46:27.690Z",
-  "version": "2.0.72.44",
-  "lastModified": "2026-09-30T15:07:14+00:00",
-  "sha256": "dab466a43edc9c8675e5521d876d18f47641139b769b38e584bdf3c3003dea40",
-  "bytes": 524951,
+  "downloadedAt": "2026-10-17T23:18:57.834Z",
+  "version": "2.0.72.82",
+  "lastModified": "2026-10-16T09:06:35+00:00",
+  "sha256": "79640afb0d961eba3aeedcca8972b10866362bdbc798d1ec994aa58c882c3255",
+  "bytes": 527047,
   "license": "GPL-3.0-only"
 }

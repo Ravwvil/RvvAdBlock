@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { pruneAds, pruneShorts, RESPONSE_AD_KEYS } from '../../../src/youtube/prune.ts';
+import {
+  pruneAdSlotItems,
+  pruneAds,
+  pruneShorts,
+  RESPONSE_AD_KEYS,
+} from '../../../src/youtube/prune.ts';
 
 const playerResponse = () => ({
   videoDetails: { videoId: 'abc' },
@@ -66,4 +71,35 @@ describe('pruneAds', () => {
       expect(JSON.stringify(value)).toBe(before);
     },
   );
+});
+
+describe('pruneAdSlotItems (m.youtube.com, ответ /get_watch)', () => {
+  it('убирает рекламные карточки из itemSectionRenderer.contents на любой глубине', () => {
+    const watch = [
+      { playerResponse: { videoDetails: {} } },
+      {
+        response: {
+          contents: {
+            sections: [
+              {
+                itemSectionRenderer: {
+                  contents: [{ videoWithContextRenderer: { id: 1 } }, { adSlotRenderer: {} }],
+                },
+              },
+            ],
+          },
+        },
+      },
+    ];
+    expect(pruneAdSlotItems(watch)).toBe(true);
+    expect(JSON.stringify(watch)).not.toContain('adSlotRenderer');
+    expect(JSON.stringify(watch)).toContain('videoWithContextRenderer');
+  });
+
+  it('без рекламных карточек ничего не меняет', () => {
+    const clean = { itemSectionRenderer: { contents: [{ adSlotRenderer: null }, { a: 1 }] } };
+    const before = JSON.stringify(clean);
+    expect(pruneAdSlotItems(clean)).toBe(false);
+    expect(JSON.stringify(clean)).toBe(before);
+  });
 });

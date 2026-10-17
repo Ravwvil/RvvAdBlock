@@ -2,10 +2,10 @@
   "id": "adguardtracking",
   "title": "AdGuard Tracking Protection",
   "sourceUrl": "https://filters.adtidy.org/extension/chromium-mv3/filters/3.txt",
-  "downloadedAt": "2026-09-30T20:46:26.381Z",
-  "version": "2.1.12.62",
-  "lastModified": "2026-09-30T17:05:33+00:00",
-  "sha256": "cb438da33f7f7139c2b1923214c5f50855d206f3db17ba7e2542a26f18c016c2",
-  "bytes": 3445868,
+  "downloadedAt": "2026-10-17T23:18:57.349Z",
+  "version": "2.1.13.70",
+  "lastModified": "2026-10-17T17:09:32+00:00",
+  "sha256": "149e42263c98ddd01353c51d0a8e139dcabf10c104c39ef8d34e77e756071652",
+  "bytes": 3548612,
   "license": "GPL-3.0-only"
 }
