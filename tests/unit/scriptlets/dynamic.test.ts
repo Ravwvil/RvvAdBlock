@@ -7,26 +7,13 @@ import {
 } from '../../../src/shared/scriptlets.ts';
 import { TEST_PSL } from '../helpers/psl.ts';
 import { allModeWith as settings } from '../helpers/settings.ts';
+import { dynamicBundle } from '../helpers/scriptlets.ts';
 
 const meta: ScriptletsMeta = {
   bundles: [],
   dynamic: [
-    {
-      id: 'rvv-sl-ublock-main-dyn-set-constant',
-      list: 'ublock',
-      world: 'MAIN',
-      file: 'scriptlets/ublock/main-dyn-set-constant.js',
-      keys: ['fmovies.*', 'anime.site>>'],
-      scriptlet: 'set-constant',
-    },
-    {
-      id: 'rvv-sl-adguardru-isolated-dyn-remove-class',
-      list: 'adguardru',
-      world: 'ISOLATED',
-      file: 'scriptlets/adguardru/isolated-dyn-remove-class.js',
-      keys: ['kino.*', '/^rezka\\d+\\.ag$/'],
-      scriptlet: 'set-constant',
-    },
+    dynamicBundle('ublock', 'MAIN', 'set-constant', ['fmovies.*', 'anime.site>>']),
+    dynamicBundle('adguardru', 'ISOLATED', 'remove-class', ['kino.*', '/^rezka\\d+\\.ag$/']),
   ],
   excludedHosts: ['youtube.com'],
 };
@@ -127,14 +114,7 @@ describe('регистрация бандлов entity на запомненны
       ...meta,
       dynamic: [
         ...meta.dynamic,
-        {
-          id: 'rvv-sl-ublock-main-dyn-abort-on-property-read',
-          list: 'ublock',
-          world: 'MAIN',
-          file: 'scriptlets/ublock/main-dyn-abort-on-property-read.js',
-          keys: ['fmovies.*'],
-          scriptlet: 'set-constant',
-        },
+        dynamicBundle('ublock', 'MAIN', 'abort-on-property-read', ['fmovies.*']),
       ],
     };
     const helpers = scriptletRegistrations(

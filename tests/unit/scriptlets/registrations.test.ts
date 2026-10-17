@@ -7,30 +7,13 @@ import {
   type ScriptletsMeta,
 } from '../../../src/shared/scriptlets.ts';
 import { allModeWith as settings } from '../helpers/settings.ts';
+import { bundle } from '../helpers/scriptlets.ts';
 
 const meta: ScriptletsMeta = {
   bundles: [
-    {
-      id: 'rvv-sl-ublock-main-all',
-      list: 'ublock',
-      world: 'MAIN',
-      file: 'scriptlets/ublock/main-all.js',
-      hosts: ['*'],
-    },
-    {
-      id: 'rvv-sl-ublock-main-set-constant',
-      list: 'ublock',
-      world: 'MAIN',
-      file: 'scriptlets/ublock/main-set-constant.js',
-      hosts: ['vk.com', 'rutube.ru', '1.2.3.4'],
-    },
-    {
-      id: 'rvv-sl-adguardru-isolated-remove-class',
-      list: 'adguardru',
-      world: 'ISOLATED',
-      file: 'scriptlets/adguardru/isolated-remove-class.js',
-      hosts: ['ok.ru'],
-    },
+    bundle('ublock', 'MAIN', 'all', ['*']),
+    bundle('ublock', 'MAIN', 'set-constant', ['vk.com', 'rutube.ru', '1.2.3.4']),
+    bundle('adguardru', 'ISOLATED', 'remove-class', ['ok.ru']),
   ],
   dynamic: [],
   excludedHosts: ['nodoc.com'],

@@ -5,6 +5,7 @@ import type { ScriptletsMeta } from '../../../src/shared/scriptlets.ts';
 import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
 import { installChromeMock, servePackageFiles, type ChromeMock } from '../helpers/chrome-mock.ts';
 import { cosmeticFiles } from '../helpers/cosmetic.ts';
+import { bundle, dynamicBundle } from '../helpers/scriptlets.ts';
 
 const EASYLIST = [
   // Общие правила — не про сайт: в счёт не идут (и простые, и с исключением на другом сайте).
@@ -22,47 +23,13 @@ const EASYLIST = [
 
 const META: ScriptletsMeta = {
   bundles: [
-    {
-      id: 'rvv-sl-ublock-main-all',
-      list: 'ublock',
-      world: 'MAIN',
-      file: 'scriptlets/ublock/main-all.js',
-      hosts: ['*'],
-    },
-    {
-      id: 'rvv-sl-ublock-main-set-constant',
-      list: 'ublock',
-      world: 'MAIN',
-      file: 'scriptlets/ublock/main-set-constant.js',
-      hosts: ['example.com'],
-      scriptlet: 'set-constant',
-    },
-    {
-      id: 'rvv-sl-adguardru-main-set-constant',
-      list: 'adguardru',
-      world: 'MAIN',
-      file: 'scriptlets/adguardru/main-set-constant.js',
-      hosts: ['example.com'],
-      scriptlet: 'set-constant',
-    },
-    {
-      id: 'rvv-sl-ublock-isolated-remove-class',
-      list: 'ublock',
-      world: 'ISOLATED',
-      file: 'scriptlets/ublock/isolated-remove-class.js',
-      hosts: ['other.com'],
-      scriptlet: 'remove-class',
-    },
+    bundle('ublock', 'MAIN', 'all', ['*']),
+    bundle('ublock', 'MAIN', 'set-constant', ['example.com']),
+    bundle('adguardru', 'MAIN', 'set-constant', ['example.com']),
+    bundle('ublock', 'ISOLATED', 'remove-class', ['other.com']),
   ],
   dynamic: [
-    {
-      id: 'rvv-sl-ublock-main-dyn-abort-on-property-read',
-      list: 'ublock',
-      world: 'MAIN',
-      file: 'scriptlets/ublock/main-dyn-abort-on-property-read.js',
-      keys: ['example.*', '/^kino\\d+\\.com$/'],
-      scriptlet: 'abort-on-property-read',
-    },
+    dynamicBundle('ublock', 'MAIN', 'abort-on-property-read', ['example.*', '/^kino\\d+\\.com$/']),
   ],
   excludedHosts: [],
 };

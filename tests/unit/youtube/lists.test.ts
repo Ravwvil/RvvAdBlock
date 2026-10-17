@@ -14,34 +14,17 @@ import {
   youtubeScript,
 } from '../../../src/shared/youtube.ts';
 import { TEST_PSL } from '../helpers/psl.ts';
-
-const bundle = (list: 'ublock' | 'ublockfixes' | 'adguardbase', name: string, hosts: string[]) => ({
-  id: `rvv-sl-${list}-main-${name}`,
-  list,
-  world: 'MAIN' as const,
-  file: `scriptlets/${list}/main-${name}.js`,
-  hosts,
-  ...(name === 'all' ? {} : { scriptlet: name }),
-});
+import { bundle, dynamicBundle } from '../helpers/scriptlets.ts';
 
 const meta: ScriptletsMeta = {
   bundles: [
-    bundle('ublock', 'all', ['*']),
-    bundle('ublock', 'set-constant', ['www.youtube.com', 'youtube-nocookie.com', 'vk.com']),
-    bundle('ublockfixes', 'json-prune', ['youtube.com']),
+    bundle('ublock', 'MAIN', 'all', ['*']),
+    bundle('ublock', 'MAIN', 'set-constant', ['www.youtube.com', 'youtube-nocookie.com', 'vk.com']),
+    bundle('ublockfixes', 'MAIN', 'json-prune', ['youtube.com']),
     // Правила AdGuard для YouTube на YouTube не выполняются: только списки uBO.
-    bundle('adguardbase', 'json-prune', ['youtube.com', 'vk.com']),
+    bundle('adguardbase', 'MAIN', 'json-prune', ['youtube.com', 'vk.com']),
   ],
-  dynamic: [
-    {
-      id: 'rvv-sl-ublock-main-dyn-set-constant',
-      list: 'ublock',
-      world: 'MAIN',
-      file: 'scriptlets/ublock/main-dyn-set-constant.js',
-      keys: ['youtube.*'],
-      scriptlet: 'set-constant',
-    },
-  ],
+  dynamic: [dynamicBundle('ublock', 'MAIN', 'set-constant', ['youtube.*'])],
   excludedHosts: ['nodoc.com'],
 };
 

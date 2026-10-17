@@ -15,41 +15,15 @@ import { runNow } from './helpers/queue.ts';
 import { installChromeMock, servePackageFiles, type ChromeMock } from './helpers/chrome-mock.ts';
 import { TEST_PSL } from './helpers/psl.ts';
 import { defaultsWith as settings } from './helpers/settings.ts';
+import { bundle, dynamicBundle } from './helpers/scriptlets.ts';
 
 const META: ScriptletsMeta = {
   bundles: [
-    {
-      id: 'rvv-sl-ublock-main-set-constant',
-      list: 'ublock',
-      world: 'MAIN',
-      file: 'scriptlets/ublock/main-set-constant.js',
-      hosts: ['vk.com', 'yandex.ru', 'player.io'],
-    },
-    {
-      id: 'rvv-sl-ublock-main-all',
-      list: 'ublock',
-      world: 'MAIN',
-      file: 'scriptlets/ublock/main-all.js',
-      hosts: ['*'],
-    },
-    {
-      id: 'rvv-sl-easyprivacy-isolated-remove-class',
-      list: 'easyprivacy',
-      world: 'ISOLATED',
-      file: 'scriptlets/easyprivacy/isolated-remove-class.js',
-      hosts: ['ok.ru'],
-    },
+    bundle('ublock', 'MAIN', 'set-constant', ['vk.com', 'yandex.ru', 'player.io']),
+    bundle('ublock', 'MAIN', 'all', ['*']),
+    bundle('easyprivacy', 'ISOLATED', 'remove-class', ['ok.ru']),
   ],
-  dynamic: [
-    {
-      id: 'rvv-sl-ublock-main-dyn-set-constant',
-      list: 'ublock',
-      world: 'MAIN',
-      file: 'scriptlets/ublock/main-dyn-set-constant.js',
-      keys: ['fmovies.*'],
-      scriptlet: 'set-constant',
-    },
-  ],
+  dynamic: [dynamicBundle('ublock', 'MAIN', 'set-constant', ['fmovies.*'])],
   excludedHosts: [],
 };
 
