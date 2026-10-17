@@ -29,7 +29,7 @@ export const SKIP_REASONS = {
   // Скриптлеты
   scriptlet: 'скриптлет: сборка без таблицы скриптлетов uBO (vendor/ubo)',
   'js-injection':
-    'произвольный JavaScript из списка не выполняется: #%# без //scriptlet, trusted-create-element со <script> или обработчиком события',
+    'произвольный JavaScript из списка не выполняется: #%# без //scriptlet, trusted-create-element и trusted-create-html со <script> или обработчиком события',
   'scriptlet-unknown': 'такого скриптлета нет ни в uBlock Origin, ни в AdGuard Scriptlets',
   'scriptlet-untrusted': 'trusted-скриптлет разрешён только в списках uBO и AdGuard',
   'invalid-scriptlet': 'некорректная запись скриптлета',

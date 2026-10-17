@@ -51,17 +51,21 @@ const ADG_RE = /^([^\s]*?)#(@?)%#\/\/scriptlet\((.*)\)$/;
 /** AdGuard: «#%#» без «//scriptlet» — произвольный JavaScript. */
 const ADG_JS_RE = /^[^\s]*?#@?%#/;
 
+/** Код в разметке или атрибутах: <script>, обработчик события (on…=), srcdoc, адрес javascript:. */
+const CODE_IN_MARKUP_RE = /<script\b|(?:^|[\s"'/])on\w+\s*=|\bsrcdoc\s*=|javascript:/i;
+
 /**
- * Вызов вставил бы на страницу код из списка: trusted-create-element с тегом <script>, обработчиком
- * события (on…=), srcdoc или адресом javascript:. Произвольный JS из списков не выполняется.
+ * Вызов вставил бы на страницу код из списка — элемент, созданный скриптлетом AdGuard
+ * trusted-create-element или uBO trusted-create-html. Произвольный JS из списков не выполняется
+ * (решения владельца от 11.10 и 18.10.2026).
  */
 function injectsCode(name: string, args: readonly string[]): boolean {
-  if (name !== 'trusted-create-element') return false;
-  const [, tag = '', attributes = ''] = args;
-  return (
-    tag.trim().toLowerCase() === 'script' ||
-    /(?:^|\s)on\w+\s*=|srcdoc\s*=|javascript:/i.test(attributes)
-  );
+  if (name === 'trusted-create-element') {
+    const [, tag = '', attributes = ''] = args;
+    return tag.trim().toLowerCase() === 'script' || CODE_IN_MARKUP_RE.test(attributes);
+  }
+  if (name === 'trusted-create-html.js') return CODE_IN_MARKUP_RE.test(args[1] ?? '');
+  return false;
 }
 
 /**

@@ -172,6 +172,23 @@ describe('разбор скриптлетов', () => {
     ).toBe(true);
   });
 
+  it('trusted-create-html (uBO): разметка с кодом из списка не вставляется', () => {
+    expect(
+      parse('a.com##+js(trusted-create-html, head, <div id="ad-test"></div>)').scriptlet?.name,
+    ).toBe('trusted-create-html.js');
+    for (const html of [
+      "<img src='x' onerror='go()'>",
+      '<img src="x" ONLOAD="go()">',
+      '<script>go()</script>',
+      '<iframe srcdoc="<b>x</b>"></iframe>',
+      '<a href="javascript:go()">x</a>',
+    ]) {
+      expect(skipOf(`a.com##+js(trusted-create-html, head, ${html})`), html).toEqual({
+        skip: 'js-injection',
+      });
+    }
+  });
+
   it('неизвестные и JS-вставки AdGuard пропускаются', () => {
     expect(skipOf('a.com##+js(nope-scriptlet)')).toEqual({
       skip: 'scriptlet-unknown',
