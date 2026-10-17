@@ -4,7 +4,7 @@
 // Скриптлеты (##+js, #%#) разбирает src/converter/scriptlet.ts; здесь они только пропускаются.
 import type { ProceduralFilter } from '../shared/procedural.ts';
 import { domainKey, parseFilterScope } from './filter-scope.ts';
-import { compileExpression } from './procedural.ts';
+import { compileExpression, looksProcedural } from './procedural.ts';
 import { skip, type Skip } from './reasons.ts';
 import { checkSelector } from './selector.ts';
 
@@ -36,13 +36,6 @@ export interface CosmeticFilter {
 const COSMETIC_RE = /^([^\s/|^$@"!]*?)(#@?(?:\$\?|\?|\$|%)?#|\$@?\$)(.*)$/;
 /** Разделитель косметики где угодно в строке: в сетевых фильтрах его не бывает. */
 const COSMETIC_SEPARATOR_RE = /#@?(?:\$\?|\?|\$|%)?#/;
-
-/**
- * Выражение, похожее на процедурное: его стоит отдать компилятору, даже если css-tree не
- * разобрал его как селектор (regex в аргументе, вложенный :has и т. п.).
- */
-const PROCEDURAL_HINT_RE =
-  /:(?:-abp-[a-z]+|has-text|contains|upward|nth-ancestor|xpath|matches-[a-z-]+|min-text-length|others|watch-attrs?|if|if-not|remove(?:-attr|-class)?|style|has)\(/i;
 
 /**
  * Делит строку на левую часть, разделитель и выражение. COSMETIC_RE допускает слева только простой
@@ -132,15 +125,16 @@ export function parseCosmeticFilter(line: string): CosmeticFilter | Skip | null 
   };
 
   // Простой селектор скрытия — самый частый случай, без компилятора.
-  const simple = !extended && !braces ? checkSelector(expression) : skip('procedural');
-  if (simple === null) {
-    return path
-      ? procedural({ selector: expression, tasks: [], action: ['hide'] })
-      : { ...base, selector: expression, kind: 'hide' };
-  }
-  const styled = simple.skip === 'css-injection';
-  if (simple.skip !== 'procedural' && !styled && !PROCEDURAL_HINT_RE.test(expression)) {
-    return simple;
+  let styled = false;
+  if (!extended && !braces) {
+    const problem = checkSelector(expression);
+    if (problem === null) {
+      return path
+        ? procedural({ selector: expression, tasks: [], action: ['hide'] })
+        : { ...base, selector: expression, kind: 'hide' };
+    }
+    styled = problem.skip === 'css-injection';
+    if (!styled && !looksProcedural(expression)) return problem;
   }
 
   // «##sel { … }» (EasyList) — тот же стиль, что «#$#» у AdGuard.

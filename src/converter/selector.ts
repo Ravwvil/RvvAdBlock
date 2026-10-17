@@ -75,36 +75,6 @@ const ALLOWED_PSEUDO_ELEMENTS = new Set([
   'selection',
 ]);
 
-/** Расширенные (процедурные) псевдоклассы ABP/uBO/AdGuard: их разбирает компилятор (procedural.ts), а не проверка селектора. */
-const PROCEDURAL_PSEUDO_CLASSES = new Set([
-  '-abp-contains',
-  '-abp-has',
-  '-abp-properties',
-  'contains',
-  'has-text',
-  'if',
-  'if-not',
-  'matches-attr',
-  'matches-css',
-  'matches-css-after',
-  'matches-css-before',
-  'matches-media',
-  'matches-path',
-  'matches-property',
-  'min-text-length',
-  'nth-ancestor',
-  'others',
-  'remove',
-  'remove-attr',
-  'remove-class',
-  'shadow',
-  'style',
-  'upward',
-  'watch-attr',
-  'watch-attrs',
-  'xpath',
-]);
-
 const MAX_SELECTOR_LENGTH = 2048;
 
 /** null — селектор годится; иначе причина пропуска. */
@@ -154,8 +124,9 @@ export function checkSelector(selector: string): Skip | null {
       if (problem) return;
       if (node.type === 'PseudoClassSelector') {
         const name = node.name.toLowerCase();
-        if (PROCEDURAL_PSEUDO_CLASSES.has(name)) problem = skip('procedural', name);
-        else if (!ALLOWED_PSEUDO_CLASSES.has(name)) problem = skip('unsupported-pseudo', name);
+        // Процедурные псевдоклассы (:has-text и т. п.) здесь тоже «нестандартные»: их разбирает
+        // компилятор (procedural.ts), а не эта проверка.
+        if (!ALLOWED_PSEUDO_CLASSES.has(name)) problem = skip('unsupported-pseudo', name);
         else if (name === 'has') {
           if (hasDepth > 0) problem = skip('unsupported-pseudo', 'nested-has');
           hasDepth++;

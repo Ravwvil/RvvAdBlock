@@ -46,6 +46,22 @@ const UNSUPPORTED_OPERATORS = new Set([
   'spath',
 ]);
 
+/**
+ * Выражение похоже на процедурное — в нём есть оператор, который знает компилятор (в том числе
+ * неподдерживаемый: тогда в отчёте будет точная причина), или :has(): внутри может быть
+ * процедурное подвыражение. Такое выражение отдаётся компилятору, даже если проверка селектора
+ * его не приняла.
+ */
+const PROCEDURAL_HINT_RE = new RegExp(
+  // Имена — только латиница и «-»: экранировать нечего.
+  `:(?:${[...TASK_OPERATORS, ...ACTION_OPERATORS, ...UNSUPPORTED_OPERATORS, '-abp-has', 'has'].join('|')})\\(`,
+  'i',
+);
+
+export function looksProcedural(expression: string): boolean {
+  return PROCEDURAL_HINT_RE.test(expression);
+}
+
 const MAX_UPWARD = 256;
 
 /** Индекс закрывающей скобки для «(» на позиции open (кавычки и «\» учитываются). */
