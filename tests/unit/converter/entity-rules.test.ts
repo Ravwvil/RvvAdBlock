@@ -4,20 +4,9 @@ import {
   convertNetworkFilter,
   ENTITY_PLACEHOLDER,
   type ConvertedRule,
-  type NetworkConversion,
-  type RedirectResolver,
 } from '../../../src/converter/network.ts';
-import { isSkip } from '../../../src/converter/reasons.ts';
 import { blockedHosts, buildRuleset } from '../../../src/converter/ruleset.ts';
-
-const resolveRedirect: RedirectResolver = (name) =>
-  name === 'noopjs' ? { path: '/war/noop.js', types: ['script'] } : null;
-
-function convert(line: string): NetworkConversion {
-  const result = convertNetworkFilter(line, { resolveRedirect });
-  if (isSkip(result)) throw new Error(`Ожидалась конвертация «${line}», пропуск ${result.skip}`);
-  return result;
-}
+import { converted as convert, resolveRedirect } from '../helpers/convert.ts';
 
 const rules = (...lines: string[]): ConvertedRule[] => lines.flatMap((l) => [...convert(l).rules]);
 

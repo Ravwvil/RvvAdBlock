@@ -1,41 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  convertNetworkFilter,
-  type NetworkConversion,
-  type RedirectResolver,
-  type RedirectTarget,
-} from '../../../src/converter/network.ts';
-import { isSkip, type Skip } from '../../../src/converter/reasons.ts';
-
-const SCRIPT_LIKE: RedirectTarget['types'] = ['object', 'other', 'script', 'xmlhttprequest'];
-const TARGETS: Record<string, RedirectTarget> = {
-  'noop.js': { path: '/war/noop.js', types: SCRIPT_LIKE },
-  'noop-1s.mp4': {
-    path: '/war/noop-1s.mp4',
-    types: ['media', 'object', 'other', 'xmlhttprequest'],
-  },
-  'noop-vast3.xml': { path: '/war/noop-vast3.xml', types: ['object', 'other', 'xmlhttprequest'] },
-  empty: { path: '/war/empty', types: ['image', 'media', 'script', 'xmlhttprequest'] },
-};
-const ALIASES: Record<string, string> = {
-  noopjs: 'noop.js',
-  'abp-resource:blank-js': 'noop.js',
-  'noopmp4-1s': 'noop-1s.mp4',
-  'noopvast-3.0': 'noop-vast3.xml',
-};
-const resolveRedirect: RedirectResolver = (name) => TARGETS[ALIASES[name] ?? name] ?? null;
-
-function convert(line: string): NetworkConversion {
-  const result = convertNetworkFilter(line, { resolveRedirect });
-  if (isSkip(result)) throw new Error(`Ожидалась конвертация «${line}», получен ${result.skip}`);
-  return result;
-}
-
-function skipped(line: string): Skip {
-  const result = convertNetworkFilter(line, { resolveRedirect });
-  if (!isSkip(result)) throw new Error(`Ожидался пропуск «${line}»`);
-  return result;
-}
+import { converted as convert, SCRIPT_LIKE, skipped } from '../helpers/convert.ts';
 
 const rules = (line: string) => convert(line).rules.map((r) => r.rule);
 

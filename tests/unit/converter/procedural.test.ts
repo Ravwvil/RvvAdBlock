@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseCosmeticFilter, type CosmeticFilter } from '../../../src/converter/cosmetic.ts';
 import {
   compileExpression,
   normalizeDeclarations,
   type CompiledExpression,
 } from '../../../src/converter/procedural.ts';
-import { isSkip } from '../../../src/converter/reasons.ts';
+import { cosmeticFilter } from '../helpers/convert.ts';
 
 function compiled(text: string, braces = false): CompiledExpression {
   const result = compileExpression(text, braces);
@@ -13,11 +12,7 @@ function compiled(text: string, braces = false): CompiledExpression {
   return result;
 }
 
-function parsed(line: string): CosmeticFilter {
-  const result = parseCosmeticFilter(line);
-  if (result === null || isSkip(result)) throw new Error(`«${line}»: ${JSON.stringify(result)}`);
-  return result;
-}
+const parsed = cosmeticFilter;
 
 describe('обычный CSS вместо процедурного', () => {
   it(':-abp-has и :has с простым аргументом → родной :has', () => {

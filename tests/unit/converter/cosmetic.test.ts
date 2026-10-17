@@ -1,15 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseCosmeticFilter, type CosmeticFilter } from '../../../src/converter/cosmetic.ts';
+import { parseCosmeticFilter } from '../../../src/converter/cosmetic.ts';
 import { adguardPathPattern } from '../../../src/converter/filter-scope.ts';
 import { isSkip } from '../../../src/converter/reasons.ts';
+import { cosmeticFilter } from '../helpers/convert.ts';
 
-function parsed(line: string): CosmeticFilter {
-  const result = parseCosmeticFilter(line);
-  if (result === null || isSkip(result)) {
-    throw new Error(`Ожидался косметический фильтр «${line}», получено ${JSON.stringify(result)}`);
-  }
-  return result;
-}
+const parsed = cosmeticFilter;
 
 function reason(line: string): string {
   const result = parseCosmeticFilter(line);

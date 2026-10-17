@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compileList } from '../../../src/converter/compile.ts';
 import { blockedHosts, buildRuleset } from '../../../src/converter/ruleset.ts';
 import { stableStringify } from '../../../src/shared/stable-json.ts';
+import { resolveRedirect } from '../helpers/convert.ts';
 
 const build = (text: string) => buildRuleset(compileList(text).network);
 
@@ -71,8 +72,6 @@ describe('buildRuleset', () => {
 });
 
 describe('buildRuleset: модификаторы', () => {
-  const resolveRedirect = (name: string) =>
-    name === 'noopjs' ? { path: '/war/noop.js', types: ['script' as const] } : null;
   const buildWith = (text: string) => {
     const compiled = compileList(text, { resolveRedirect });
     return buildRuleset(compiled.network, { modifierExceptions: compiled.modifierExceptions });

@@ -1,14 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FILTER_LISTS, type FilterListId } from '../../../src/shared/filter-lists.ts';
 import type { UiResponse } from '../../../src/shared/messages.ts';
 import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
 import { YOUTUBE_SCRIPT_ID } from '../../../src/shared/youtube.ts';
 import { installChromeMock, type ChromeMock } from '../helpers/chrome-mock.ts';
-
-/** Списки, включённые по умолчанию (два списка AdGuard по умолчанию выключены). */
-const DEFAULT_IDS = FILTER_LISTS.filter((list) => list.enabledByDefault).map((list) => list.id);
-const allExcept = (...off: FilterListId[]): string[] =>
-  DEFAULT_IDS.filter((id) => !off.includes(id)).sort();
+import {
+  DEFAULT_LIST_IDS as DEFAULT_IDS,
+  defaultListsExcept as allExcept,
+} from '../helpers/settings.ts';
 
 let mock: ChromeMock;
 let handle: (message: unknown, sender?: chrome.runtime.MessageSender) => Promise<UiResponse>;

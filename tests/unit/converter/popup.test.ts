@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { convertNetworkFilter, type NetworkConversion } from '../../../src/converter/network.ts';
 import { buildPopupList, urlFilterToRegex } from '../../../src/converter/popup.ts';
-import { isSkip } from '../../../src/converter/reasons.ts';
+import { converted } from '../helpers/convert.ts';
 import { TEST_PSL } from '../helpers/psl.ts';
 import {
   matchPopup,
@@ -11,11 +10,7 @@ import {
   type PopupRule,
 } from '../../../src/shared/popups.ts';
 
-function convert(line: string): NetworkConversion {
-  const result = convertNetworkFilter(line, { verifyRegex: () => null });
-  if (isSkip(result)) throw new Error(`Ожидалась конвертация «${line}», пропуск ${result.skip}`);
-  return result;
-}
+const convert = (line: string) => converted(line, { verifyRegex: () => null });
 
 const rule = (line: string): PopupRule => {
   const { popups } = convert(line);

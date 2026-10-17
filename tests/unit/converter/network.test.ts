@@ -1,28 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import {
-  convertNetworkFilter,
-  type NetworkConversion,
-  type RegexVerifier,
-} from '../../../src/converter/network.ts';
-import { isSkip, skip, type Skip } from '../../../src/converter/reasons.ts';
-
-function convert(line: string, verifyRegex?: RegexVerifier): NetworkConversion {
-  const result = convertNetworkFilter(line, verifyRegex ? { verifyRegex } : {});
-  if (isSkip(result))
-    throw new Error(`Ожидалась конвертация «${line}», получен пропуск ${result.skip}`);
-  return result;
-}
+import { convertNetworkFilter, type RegexVerifier } from '../../../src/converter/network.ts';
+import { skip } from '../../../src/converter/reasons.ts';
+import { converted as convert, skipped } from '../helpers/convert.ts';
 
 function single(line: string) {
   const result = convert(line);
   expect(result.rules).toHaveLength(1);
   return result.rules[0]!;
-}
-
-function skipped(line: string, verifyRegex?: RegexVerifier): Skip {
-  const result = convertNetworkFilter(line, verifyRegex ? { verifyRegex } : {});
-  if (!isSkip(result)) throw new Error(`Ожидался пропуск «${line}»`);
-  return result;
 }
 
 describe('шаблоны URL', () => {
@@ -360,23 +344,23 @@ describe('регулярные выражения', () => {
   const allowAll: RegexVerifier = () => null;
 
   it('/regex/ → regexFilter', () => {
-    const { rule } = convert('/banner\\d+\\.gif/$image', allowAll).rules[0]!;
+    const { rule } = convert('/banner\\d+\\.gif/$image', { verifyRegex: allowAll }).rules[0]!;
     expect(rule.condition).toEqual({ regexFilter: 'banner\\d+\\.gif', resourceTypes: ['image'] });
   });
 
   it.each(['/ad(?=x)/', '/ad(?!x)/', '/(?<=a)d/', '/(a)\\1/', '/a++/'])(
     'конструкции, несовместимые с RE2, пропускаются: %s',
     (line) => {
-      expect(skipped(line, allowAll).skip).toBe('regex-unsupported');
+      expect(skipped(line, { verifyRegex: allowAll }).skip).toBe('regex-unsupported');
     },
   );
 
   it('слишком длинный regex пропускается', () => {
-    expect(skipped(`/${'a'.repeat(300)}/`, allowAll).skip).toBe('regex-too-long');
+    expect(skipped(`/${'a'.repeat(300)}/`, { verifyRegex: allowAll }).skip).toBe('regex-too-long');
   });
 
   it('некорректный regex пропускается', () => {
-    expect(skipped('/ad[/', allowAll).skip).toBe('regex-invalid');
+    expect(skipped('/ad[/', { verifyRegex: allowAll }).skip).toBe('regex-invalid');
   });
 
   it('решение внешней проверки (isRegexSupported) учитывается, включая регистр', () => {
@@ -385,7 +369,7 @@ describe('регулярные выражения', () => {
       calls.push([regex, caseSensitive]);
       return skip('regex-unsupported', 'memoryLimitExceeded');
     };
-    expect(skipped('/a.{100,}/$match-case', verifier)).toEqual({
+    expect(skipped('/a.{100,}/$match-case', { verifyRegex: verifier })).toEqual({
       skip: 'regex-unsupported',
       detail: 'memoryLimitExceeded',
     });

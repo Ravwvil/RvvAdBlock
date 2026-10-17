@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  FILTER_LIST_IDS,
-  FILTER_LISTS,
-  type FilterListId,
-} from '../../../src/shared/filter-lists.ts';
+import { FILTER_LIST_IDS, type FilterListId } from '../../../src/shared/filter-lists.ts';
 import { NO_ROOM_KEY } from '../../../src/shared/rulesets-status.ts';
 import type { Settings } from '../../../src/shared/settings.ts';
 import { YOUTUBE_SCRIPT_ID } from '../../../src/shared/youtube.ts';
 import { installChromeMock, servePackageFiles, type ChromeMock } from '../helpers/chrome-mock.ts';
-import { allModeWith as settings } from '../helpers/settings.ts';
+import {
+  allModeWith as settings,
+  DEFAULT_LIST_IDS as DEFAULT_IDS,
+  defaultListsExcept as allExcept,
+} from '../helpers/settings.ts';
 
 let mock: ChromeMock;
 let reconcile: (settings: Settings) => Promise<void>;
@@ -19,15 +19,12 @@ async function setup(enabledRulesets: string[]): Promise<void> {
 }
 
 /** Списки, включённые по умолчанию (два списка AdGuard по умолчанию выключены). */
-const DEFAULT_IDS = FILTER_LISTS.filter((list) => list.enabledByDefault).map((list) => list.id);
 
 /** Списки по умолчанию, кроме перечисленных. */
 const rulesetsWithout = (...off: FilterListId[]): Settings['rulesets'] =>
   Object.fromEntries(
     FILTER_LIST_IDS.map((id) => [id, DEFAULT_IDS.includes(id) && !off.includes(id)]),
   ) as Record<FilterListId, boolean>;
-const allExcept = (...off: FilterListId[]): string[] =>
-  DEFAULT_IDS.filter((id) => !off.includes(id)).sort();
 
 describe('reconcile: шаги независимы', () => {
   it('сбой одного шага не оставляет без сверки остальные; ошибка выходит наружу', async () => {

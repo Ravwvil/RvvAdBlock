@@ -1,25 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { DnrCondition } from '../../../src/converter/dnr-types.ts';
 import { applyModifierExceptions } from '../../../src/converter/modifier-exceptions.ts';
-import {
-  convertNetworkFilter,
-  type ConvertedRule,
-  type ModifierException,
-  type RedirectResolver,
-} from '../../../src/converter/network.ts';
-import { isSkip } from '../../../src/converter/reasons.ts';
-
-const resolveRedirect: RedirectResolver = (name) =>
-  name === 'noopjs' || name === 'noop.js'
-    ? { path: '/war/noop.js', types: ['object', 'other', 'script', 'xmlhttprequest'] }
-    : null;
+import type { ConvertedRule, ModifierException } from '../../../src/converter/network.ts';
+import { converted } from '../helpers/convert.ts';
 
 function convert(lines: string[]): { rules: ConvertedRule[]; exceptions: ModifierException[] } {
   const rules: ConvertedRule[] = [];
   const exceptions: ModifierException[] = [];
   for (const line of lines) {
-    const result = convertNetworkFilter(line, { resolveRedirect });
-    if (isSkip(result)) throw new Error(`${line}: ${result.skip}`);
+    const result = converted(line);
     rules.push(...result.rules);
     exceptions.push(...result.modifierExceptions);
   }
