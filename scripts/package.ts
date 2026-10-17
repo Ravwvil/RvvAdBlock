@@ -20,6 +20,9 @@ const files: Zippable = {};
 let totalBytes = 0;
 for (const file of listFiles(DIST).sort()) {
   const name = relative(DIST, file).split(sep).join('/');
+  // _metadata/ пишет сам Chrome, когда загружает dist/ как распакованное расширение (индексы
+  // правил DNR, хеши файлов): в пакет это не входит, имена на «_» зарезервированы за браузером.
+  if (name.startsWith('_metadata/')) continue;
   const data = readFileSync(file);
   totalBytes += statSync(file).size;
   // PNG уже сжаты — хранить без повторного сжатия.
