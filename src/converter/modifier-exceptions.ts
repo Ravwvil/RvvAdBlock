@@ -1,10 +1,13 @@
 // Применение исключений модификаторов (@@…$redirect, @@…$removeparam, @@…$csp, @@…$cookie)
 // к правилам. В DNR их нельзя записать allow-правилом — оно разрешило бы и сам запрос, —
 // поэтому правило-модификатор сужается (excluded*Domains) или удаляется при сборке.
-// Неточность всегда в сторону «модифицировать меньше»: исключение с путём снимает модификатор
-// со всего хоста, исключение для xhr — со всего правила, если в нём есть xhr.
+// Неточность почти всегда в сторону «модифицировать меньше»: исключение с путём снимает
+// модификатор со всего хоста, исключение для xhr — со всего правила, если в нём есть xhr.
+// Обратный случай один: исключение с $domain= у правила, где main_frame смешан с другими типами,
+// сужает правило по странице-источнику, поэтому при переходе на сам сайт модификатор остаётся.
 import type { DnrCondition } from './dnr-types.ts';
-import type { ConvertedRule, ModifierException } from './network.ts';
+import { isSameOrSubdomain } from '../shared/domain.ts';
+import { patternHost, type ConvertedRule, type ModifierException } from './network.ts';
 
 export interface ModifierExceptionStats {
   /** Правила, удалённые исключениями целиком. */
@@ -15,15 +18,6 @@ export interface ModifierExceptionStats {
 
 const union = (list: readonly string[] | undefined, add: readonly string[]): string[] =>
   [...new Set([...(list ?? []), ...add])].sort();
-
-/** a — тот же домен, что b, или его поддомен. */
-const within = (a: string, b: string): boolean => a === b || a.endsWith('.' + b);
-
-/** Хост из начала urlFilter «||host…». */
-function urlFilterHost(urlFilter: string | undefined): string | null {
-  const m = urlFilter ? /^\|\|([a-z0-9.-]+)(?:[\^/:?]|$)/.exec(urlFilter) : null;
-  return m?.[1] ?? null;
-}
 
 /** Правило относится к самому документу верхнего уровня: домен страницы — requestDomains. */
 const isTopDocumentRule = (condition: DnrCondition): boolean =>
@@ -81,11 +75,15 @@ function applyOne(
     return contexts.length > 0 ? narrowByContext(condition, contexts) : null;
   }
 
-  const ruleHost = rule.mergeHost ?? urlFilterHost(condition.urlFilter);
+  const ruleHost = rule.mergeHost ?? patternHost(condition.urlFilter ?? null);
   // Правило для другого хоста исключение не затрагивает.
-  if (ruleHost !== null && !within(host, ruleHost) && !within(ruleHost, host)) return undefined;
+  if (ruleHost !== null && !isSameOrSubdomain(host, ruleHost) && !isSameOrSubdomain(ruleHost, host))
+    return undefined;
   const requestDomains = condition.requestDomains;
-  if (requestDomains && !requestDomains.some((d) => within(host, d) || within(d, host))) {
+  if (
+    requestDomains &&
+    !requestDomains.some((d) => isSameOrSubdomain(host, d) || isSameOrSubdomain(d, host))
+  ) {
     return undefined;
   }
   if (contexts.length > 0) {
@@ -93,7 +91,7 @@ function applyOne(
     // если правило и так лишь для host. Иначе не трогаем (сузить можно только грубо).
     return ruleHost !== null ? narrowByContext(condition, contexts) : undefined;
   }
-  if (ruleHost !== null && within(ruleHost, host)) return null;
+  if (ruleHost !== null && isSameOrSubdomain(ruleHost, host)) return null;
   return withoutDomains(condition, 'requestDomains', 'excludedRequestDomains', [host]);
 }
 

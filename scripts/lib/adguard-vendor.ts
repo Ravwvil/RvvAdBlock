@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ScriptletInfo } from '../../src/converter/scriptlet.ts';
 import { ROOT } from './paths.ts';
+import { DYNAMIC_CODE_RE } from './scriptlet-bundles.ts';
 import type { ScriptletLibrary } from './ubo-vendor.ts';
 import {
   readVendorMeta,
@@ -16,7 +17,7 @@ import {
   type VendorSource,
 } from './vendor.ts';
 
-export const ADGUARD_DIR = join(ROOT, 'vendor', 'adguard');
+const ADGUARD_DIR = join(ROOT, 'vendor', 'adguard');
 const SCRIPTLETS_DIR = 'src/scriptlets';
 
 const SOURCE: VendorSource = {
@@ -42,8 +43,7 @@ export interface AdguardScriptlet {
   readonly module: string;
 }
 
-/** Код, выполняющий строки (eval, new Function): такие скриптлеты в расширение не попадают. */
-const DYNAMIC_CODE_RE = /\beval\s*\(|\bnew\s+Function\b|(?<![.\w$])Function\s*\(/;
+/** Комментарии не код: слово eval в описании скриптлета ничего не значит. */
 const withoutComments = (text: string): string =>
   text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 

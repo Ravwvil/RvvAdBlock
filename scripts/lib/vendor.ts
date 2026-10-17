@@ -2,9 +2,9 @@
 // Скачивает их только `npm run filters:update`; сборка сверяет суммы и в сеть не ходит. Файлы не
 // правятся: обновление — это новый релиз целиком.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
-import { ROOT } from './paths.ts';
+import { listFiles, ROOT } from './paths.ts';
 
 const META_FILE = 'meta.json';
 
@@ -44,14 +44,6 @@ export const sha256 = (bytes: Buffer): string => createHash('sha256').update(byt
 
 /** «vendor/ubo» — для сообщений. */
 const label = (dir: string): string => relative(ROOT, dir).split(sep).join('/');
-
-function listFiles(dir: string): string[] {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    return entry.isDirectory() ? listFiles(path) : [path];
-  });
-}
 
 export function readVendorMeta(dir: string): VendorMeta {
   const path = join(dir, META_FILE);

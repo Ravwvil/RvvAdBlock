@@ -5,11 +5,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ResourceType } from '../../src/converter/dnr-types.ts';
 import type { RedirectResolver, RedirectTarget } from '../../src/converter/network.ts';
-import type {
-  ScriptletCatalog,
-  ScriptletInfo,
-  ScriptletWorld,
-} from '../../src/converter/scriptlet.ts';
+import type { ScriptletCatalog, ScriptletInfo } from '../../src/converter/scriptlet.ts';
+import type { ScriptletWorld } from '../../src/shared/scriptlets.ts';
 import { ROOT } from './paths.ts';
 import {
   readVendorMeta,

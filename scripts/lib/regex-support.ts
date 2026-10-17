@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BrowserType } from '@playwright/test';
 
-export const REGEX_SUPPORT_FILE = 'regex-support.json';
+const REGEX_SUPPORT_FILE = 'regex-support.json';
 
 export interface RegexCheck {
   readonly regex: string;

@@ -6,7 +6,7 @@
  * Какие токены истинны для RvvAdBlock: Chromium, Manifest V3, декларативная фильтрация
  * как у uBO Lite (ext_ubol), пользовательские таблицы стилей. Остальные токены — ложь.
  */
-export const RVV_ENV: ReadonlySet<string> = new Set([
+const RVV_ENV: ReadonlySet<string> = new Set([
   'env_chromium',
   'env_mv3',
   'ext_ubol',
@@ -32,7 +32,7 @@ function tokenize(expr: string): Token[] | null {
 }
 
 /** Вычисляет условие директивы !#if. Некорректное выражение — ложь (блок пропускается). */
-export function evaluateCondition(expr: string, env: ReadonlySet<string> = RVV_ENV): boolean {
+export function evaluateCondition(expr: string): boolean {
   const tokens = tokenize(expr);
   if (!tokens || tokens.length === 0) return false;
   let pos = 0;
@@ -63,7 +63,7 @@ export function evaluateCondition(expr: string, env: ReadonlySet<string> = RVV_E
       if (tokens[pos++] !== ')') failed = true;
       return value;
     }
-    if (token && typeof token === 'object') return env.has(token.name);
+    if (token && typeof token === 'object') return RVV_ENV.has(token.name);
     failed = true;
     return false;
   };
@@ -82,17 +82,14 @@ export interface PreprocessResult {
 /** Строка — директива !#if/!#else/!#endif, строка активной ветви или строка ложной ветви. */
 export type LineKind = 'directive' | 'active' | 'excluded';
 
-/** Размечает каждую строку списка по условиям !#if для env. */
-export function classifyLines(
-  lines: readonly string[],
-  env: ReadonlySet<string> = RVV_ENV,
-): LineKind[] {
+/** Размечает каждую строку списка по условиям !#if. */
+export function classifyLines(lines: readonly string[]): LineKind[] {
   // Стек уровней вложенности: активна ли текущая ветвь на каждом уровне.
   const stack: boolean[] = [];
   return lines.map((raw): LineKind => {
     const line = raw.trim();
     if (line.startsWith('!#if')) {
-      stack.push(evaluateCondition(line.slice(4), env));
+      stack.push(evaluateCondition(line.slice(4)));
       return 'directive';
     }
     if (line.startsWith('!#else')) {
@@ -107,12 +104,9 @@ export function classifyLines(
   });
 }
 
-/** Оставляет только строки из ветвей, условия которых истинны для env. */
-export function preprocessLines(
-  lines: readonly string[],
-  env: ReadonlySet<string> = RVV_ENV,
-): PreprocessResult {
-  const kinds = classifyLines(lines, env);
+/** Оставляет только строки из ветвей, условия которых истинны для RVV_ENV. */
+export function preprocessLines(lines: readonly string[]): PreprocessResult {
+  const kinds = classifyLines(lines);
   return {
     lines: lines.filter((_, index) => kinds[index] === 'active'),
     excluded: kinds.filter((kind) => kind === 'excluded').length,

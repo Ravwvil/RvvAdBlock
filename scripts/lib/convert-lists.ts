@@ -63,7 +63,7 @@ export interface ConversionResult {
 }
 
 /** Исходники списков: реальные (filters/raw) или фикстуры для e2e-тестов. */
-export function rawListsDir(profile: BuildProfile): string {
+function rawListsDir(profile: BuildProfile): string {
   return profile === 'e2e'
     ? join(ROOT, 'tests', 'e2e', 'fixtures', 'filters')
     : join(ROOT, 'filters', 'raw');
@@ -109,12 +109,6 @@ function usedRedirectFiles(rulesets: readonly (readonly Pick<DnrRule, 'action'>[
   }
   return [...files].sort();
 }
-
-/**
- * Хост тестовой страницы, который сборка e2e добавляет к доменам YouTube (см.
- * RVV_E2E_YOUTUBE_DOMAINS в scripts/build.ts).
- */
-export const E2E_YOUTUBE_DOMAINS: readonly string[] = ['youtube.localhost'];
 
 export async function runConversion(options: ConversionOptions): Promise<ConversionResult> {
   const rawDir = rawListsDir(options.profile);

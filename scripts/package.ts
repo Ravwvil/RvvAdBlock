@@ -1,20 +1,13 @@
 // Упаковка dist/ в zip для Chrome Web Store: artifacts/rvvadblock-<версия>.zip.
 // manifest.json лежит в корне архива. Даты файлов фиксированы — архив воспроизводим.
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { zipSync, type Zippable } from 'fflate';
-import { ROOT } from './lib/paths.ts';
+import { listFiles, ROOT } from './lib/paths.ts';
 
 const DIST = join(ROOT, 'dist');
 const OUT_DIR = join(ROOT, 'artifacts');
 const FIXED_MTIME = new Date('2026-01-01T00:00:00Z');
-
-function walk(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    return entry.isDirectory() ? walk(path) : [path];
-  });
-}
 
 if (!existsSync(join(DIST, 'manifest.json'))) {
   throw new Error('Нет dist/manifest.json — сначала выполните `npm run build`.');
@@ -25,7 +18,7 @@ const manifest = JSON.parse(readFileSync(join(DIST, 'manifest.json'), 'utf8')) a
 
 const files: Zippable = {};
 let totalBytes = 0;
-for (const file of walk(DIST).sort()) {
+for (const file of listFiles(DIST).sort()) {
   const name = relative(DIST, file).split(sep).join('/');
   const data = readFileSync(file);
   totalBytes += statSync(file).size;

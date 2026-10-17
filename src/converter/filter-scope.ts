@@ -135,7 +135,7 @@ export function parseFilterScope(left: string): FilterScope | Skip {
 /**
  * Домен из правила → ключ, по которому правило ищется для хоста: хост в punycode, entity «site.*»
  * или выражение «/…/» как в списке (с ним сверяется хост документа, см. matchesPattern в
- * src/shared/scriptlet-keys.ts). Путь вместо домена («site.de/page/») не поддерживается.
+ * src/shared/domain.ts). Путь вместо домена («site.de/page/») не поддерживается.
  */
 export function domainKey(name: string): string | Skip {
   if (name.startsWith('/')) {

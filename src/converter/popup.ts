@@ -36,7 +36,7 @@ export interface PopupFilterInput {
  * Регулярные выражения здесь выполняет JavaScript в service worker, а не RE2: ограничений DNR
  * нет (lookahead допустим), остаётся только разумный предел длины.
  */
-export const MAX_POPUP_REGEX_LENGTH = 1000;
+const MAX_POPUP_REGEX_LENGTH = 1000;
 
 const PLAIN_HOST_RE = /^\|\|([a-z0-9._-]+)\^$/i;
 /** «|javascript:…», «|data:…», «about:blank»: такие адреса во вкладке расширению не видны. */

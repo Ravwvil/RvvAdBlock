@@ -1,38 +1,29 @@
 // Сборка расширения в dist/ (или dist-e2e/ для профиля e2e).
-//   node scripts/build.ts [--profile=prod|e2e] [--out=<каталог>]
+//   node scripts/build.ts [--profile=prod|e2e]
 import { build } from 'esbuild';
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
-import { E2E_YOUTUBE_DOMAINS, runConversion } from './lib/convert-lists.ts';
+import { runConversion } from './lib/convert-lists.ts';
 import {
   buildManifest,
   referencedFiles,
   type Manifest,
   type RulesetResource,
 } from './lib/manifest.ts';
-import { ESBUILD_TARGET, ROOT, SRC_DIR } from './lib/paths.ts';
+import { ESBUILD_TARGET, listFiles, ROOT, SRC_DIR } from './lib/paths.ts';
 import { YOUTUBE_SCRIPT_FILE } from '../src/shared/youtube.ts';
 
 const { values } = parseArgs({
   options: {
     profile: { type: 'string', default: 'prod' },
-    out: { type: 'string' },
   },
 });
 const profile = values.profile;
 if (profile !== 'prod' && profile !== 'e2e') {
   throw new Error(`Неизвестный профиль сборки: ${profile}`);
 }
-const outDir = join(ROOT, values.out ?? (profile === 'e2e' ? 'dist-e2e' : 'dist'));
+const outDir = join(ROOT, profile === 'e2e' ? 'dist-e2e' : 'dist');
 
 /** Точки входа TypeScript → файлы в dist. */
 const ENTRIES: readonly { src: string; out: string; format: 'esm' | 'iife' }[] = [
@@ -46,21 +37,15 @@ const ENTRIES: readonly { src: string; out: string; format: 'esm' | 'iife' }[] =
 
 /**
  * Константы, известные на этапе сборки. Профиль e2e добавляет хост локальной тестовой страницы
- * к доменам YouTube, чтобы проверять скрипт без реального сайта.
+ * к доменам YouTube (RVV_E2E_YOUTUBE_DOMAINS в src/shared/youtube.ts), чтобы проверять скрипт без
+ * реального сайта.
  */
 const DEFINE: Record<string, string> = {
-  RVV_E2E_YOUTUBE_DOMAINS: profile === 'e2e' ? JSON.stringify(E2E_YOUTUBE_DOMAINS) : 'undefined',
+  RVV_E2E_YOUTUBE_DOMAINS: profile === 'e2e' ? JSON.stringify(['youtube.localhost']) : 'undefined',
 };
 
 /** Расширения статических файлов из src/, которые копируются как есть. */
 const STATIC_EXT = new Set(['.html', '.css', '.png']);
-
-function walk(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    return entry.isDirectory() ? walk(path) : [path];
-  });
-}
 
 async function bundle(): Promise<void> {
   for (const entry of ENTRIES) {
@@ -82,7 +67,7 @@ async function bundle(): Promise<void> {
 }
 
 function copyStatic(): void {
-  for (const file of walk(SRC_DIR)) {
+  for (const file of listFiles(SRC_DIR)) {
     if (!STATIC_EXT.has(extname(file))) continue;
     const target = join(outDir, relative(SRC_DIR, file));
     mkdirSync(dirname(target), { recursive: true });

@@ -1,12 +1,19 @@
 // $badfilter: фильтр с этим модификатором отменяет такой же фильтр без него — в любом из
 // встроенных списков (как в uBO). Если в $badfilter есть $domain= и его домены — часть доменов
 // фильтра, отменяется только эта часть: фильтр остаётся с оставшимися доменами.
-import { splitNetworkFilter } from './network.ts';
+import { canonicalOptionName, splitNetworkFilter } from './network-options.ts';
 
 const DOMAIN_OPTION_RE = /^(domain|from)=/i;
+/** Регулярное выражение: его регистр значим (\\d и \\D — разное). */
+const REGEX_PATTERN_RE = /^\/.+\/$/;
 
 interface NormalizedFilter {
-  /** Фильтр без $domain= и $badfilter, модификаторы в нижнем регистре и отсортированы. */
+  /**
+   * Фильтр без $domain= и $badfilter в каноническом виде: модификаторы без псевдонимов («3p» —
+   * это «third-party»), в нижнем регистре и отсортированы; шаблон адреса — в нижнем регистре, если
+   * фильтр не требует точного (нет $match-case, шаблон не выражение). Так «||a.com^$3p,badfilter»
+   * отменяет «||a.com^$third-party», как в uBO.
+   */
   readonly key: string;
   /** Элементы $domain= (с «~», если есть), отсортированы; пусто — модификатора нет. */
   readonly domains: readonly string[];
@@ -32,10 +39,15 @@ function normalize(line: string): NormalizedFilter {
     } else {
       // Значение модификатора (например, CSP) сохраняет регистр, имя — нет.
       const eq = option.indexOf('=');
-      rest.push(eq < 0 ? lower : lower.slice(0, eq) + option.slice(eq));
+      rest.push(
+        eq < 0
+          ? canonicalOptionName(option)
+          : canonicalOptionName(option.slice(0, eq)) + option.slice(eq),
+      );
     }
   }
-  const key = `${exception ? '@@' : ''}${pattern}$${rest.sort().join(',')}`;
+  const exact = REGEX_PATTERN_RE.test(pattern) || rest.includes('match-case');
+  const key = `${exception ? '@@' : ''}${exact ? pattern : pattern.toLowerCase()}$${rest.sort().join(',')}`;
   return { key, domains: [...new Set(domains)].sort(), badfilter };
 }
 
@@ -46,19 +58,14 @@ export class BadfilterIndex {
   /** key → наборы доменов из $badfilter (пустой набор — фильтр без $domain=). */
   private readonly entries = new Map<string, (readonly string[])[]>();
 
-  /** Запоминает строку, если это $badfilter. Возвращает true для $badfilter. */
-  add(line: string): boolean {
-    if (!/badfilter/i.test(line)) return false;
+  /** Запоминает строку, если это $badfilter. */
+  add(line: string): void {
+    if (!/badfilter/i.test(line)) return;
     const filter = normalize(line);
-    if (!filter.badfilter) return false;
+    if (!filter.badfilter) return;
     const list = this.entries.get(filter.key) ?? [];
     list.push(filter.domains);
     this.entries.set(filter.key, list);
-    return true;
-  }
-
-  get size(): number {
-    return [...this.entries.values()].reduce((sum, list) => sum + list.length, 0);
   }
 
   resolve(line: string): BadfilterVerdict {

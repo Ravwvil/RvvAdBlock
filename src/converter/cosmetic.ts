@@ -1,9 +1,9 @@
 // Разбор косметических фильтров: `##selector`, `domain##selector`, исключения `#@#`,
 // процедурные и стили: uBO «##…:has-text()…:style()», ABP/AdGuard «#?#», AdGuard «#$#» и «#$?#».
-// Левую часть (домены, выражения, модификаторы AdGuard) разбирает filter-domains.ts.
+// Левую часть (домены, выражения, модификаторы AdGuard) разбирает filter-scope.ts.
 // Скриптлеты (##+js, #%#) разбирает src/converter/scriptlet.ts; здесь они только пропускаются.
 import type { ProceduralFilter } from '../shared/procedural.ts';
-import { domainKey, parseFilterScope } from './filter-domains.ts';
+import { domainKey, parseFilterScope } from './filter-scope.ts';
 import { compileExpression } from './procedural.ts';
 import { skip, type Skip } from './reasons.ts';
 import { checkSelector } from './selector.ts';
@@ -43,9 +43,6 @@ const COSMETIC_SEPARATOR_RE = /#@?(?:\$\?|\?|\$|%)?#/;
  */
 const PROCEDURAL_HINT_RE =
   /:(?:-abp-[a-z]+|has-text|contains|upward|nth-ancestor|xpath|matches-[a-z-]+|min-text-length|others|watch-attrs?|if|if-not|remove(?:-attr|-class)?|style|has)\(/i;
-
-/** Нормализованный ключ выражения: без лишних пробелов по краям. */
-const expressionKey = (text: string): string => text.trim();
 
 /**
  * Делит строку на левую часть, разделитель и выражение. COSMETIC_RE допускает слева только простой
@@ -120,7 +117,7 @@ export function parseCosmeticFilter(line: string): CosmeticFilter | Skip | null 
   // Исключение для отдельных страниц сайта ключами фильтров не выразить.
   if (path && base.exception) return skip('adguard-modifier', 'path');
 
-  const key = (path?.key ?? '') + expressionKey(expression);
+  const key = (path?.key ?? '') + expression;
   /**
    * Процедурный фильтр. С $path процедурным становится и обычное скрытие, и стиль: путь страницы
    * проверяет content script (задача matches-path), на одностраничных сайтах — при каждом пересчёте.

@@ -11,7 +11,8 @@ import type { FilterListId } from '../shared/filter-lists.ts';
 import { isBlockingRule, type DnrCondition, type DnrRuleDraft } from './dnr-types.ts';
 import { applyModifierExceptions } from './modifier-exceptions.ts';
 import { ENTITY_PLACEHOLDER, type ConvertedRule, type ModifierException } from './network.ts';
-import { resolveRedirectRules, stableStringify, type BlockedHosts } from './ruleset.ts';
+import { stableStringify } from '../shared/stable-json.ts';
+import { resolveRedirectRules, type BlockedHosts } from './ruleset.ts';
 
 export interface EntityRulesInput {
   readonly id: FilterListId;

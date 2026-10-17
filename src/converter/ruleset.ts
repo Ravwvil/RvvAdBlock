@@ -109,9 +109,6 @@ export function resolveRedirectRules(
   return { rules: out, dropped };
 }
 
-// JSON с отсортированными ключами — ключ для группировки и дедупликации.
-export { stableStringify };
-
 /** Убирает домены, у которых в наборе уже есть родительский домен. */
 function dropRedundantDomains(hosts: Set<string>): string[] {
   const result: string[] = [];

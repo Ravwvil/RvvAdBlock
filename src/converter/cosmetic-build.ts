@@ -98,10 +98,7 @@ export function genericCssText(selectors: readonly string[]): string {
   return chunks.join('');
 }
 
-export function buildCosmetic(
-  inputs: readonly CosmeticInput[],
-  shardCount = COSMETIC_SHARD_COUNT,
-): CosmeticOutput {
+export function buildCosmetic(inputs: readonly CosmeticInput[]): CosmeticOutput {
   // 1. Исключения всех списков.
   const globalExceptions = new Set<string>(); // #@#sel без доменов
   const exceptionsByDomain = new Map<string, Set<string>>(); // domain#@#sel
@@ -183,7 +180,10 @@ export function buildCosmetic(
       }
     }
 
-    const listShards: Record<string, ShardEntry>[] = Array.from({ length: shardCount }, () => ({}));
+    const listShards: Record<string, ShardEntry>[] = Array.from(
+      { length: COSMETIC_SHARD_COUNT },
+      () => ({}),
+    );
     const domains = [
       ...new Set([...hide.keys(), ...except.keys(), ...styles.keys(), ...procs.keys()]),
     ].sort();
@@ -213,7 +213,7 @@ export function buildCosmetic(
       exceptionEntries += entry.x?.length ?? 0;
       styleEntries += s.length;
       proceduralEntries += p.length;
-      const shard = listShards[shardIndex(domain, shardCount)];
+      const shard = listShards[shardIndex(domain)];
       if (shard) shard[domain] = entry;
     }
 
@@ -287,7 +287,7 @@ export function buildCosmetic(
         .map(([mask, selectors]) => [mask, selectors.sort()] as const),
     },
     meta: {
-      shardCount,
+      shardCount: COSMETIC_SHARD_COUNT,
       elemhide: [...elemhide].sort(),
       generichide: [...generichide].sort(),
       patterns: [...patterns].sort(),

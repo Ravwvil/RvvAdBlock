@@ -326,35 +326,41 @@ npm test                          # убедиться, что всё работ
 git add filters/raw vendor && git commit -m "Обновление списков фильтров"
 ```
 
-Что делает `npm run filters:update`:
+Что делает `npm run filters:update` (по порядку):
 
-1. Скачивает списки в `filters/raw/<id>.txt`. Рядом, в `filters/raw/<id>.meta.json`, сохраняет
+1. Скачивает список публичных суффиксов (<https://publicsuffix.org/>) в
+   `vendor/psl/public_suffix_list.dat`, как есть; версия и sha256 — в `vendor/psl/meta.json`,
+   сборка их сверяет.
+2. Скачивает списки в `filters/raw/<id>.txt`. Рядом, в `filters/raw/<id>.meta.json`, сохраняет
    источник, дату скачивания, версию и дату из заголовка списка и sha256. Ответ, не похожий на список
    фильтров (HTML-страница, нет строки `! Title:` в заголовке, меньше 100 строк), не сохраняется.
    Директивы `!#include` (есть в uBlock filters) разворачиваются сразу: включаемый файл скачивается и
    вставляется на место директивы между комментариями `! >>>` и `! <<<`. Как и в uBlock Origin,
    допускаются только файлы из каталога самого списка. Включения из ветвей `!#if`, ложных для
    RvvAdBlock (например, `env_mobile`), не скачиваются.
-2. Проверяет каждое regex-правило в Chromium из Playwright через
+3. Проверяет каждое regex-правило в Chromium из Playwright через
    `chrome.declarativeNetRequest.isRegexSupported` и записывает результат в
    `filters/raw/regex-support.json`. Лимит памяти RE2 (правило должно занимать меньше 2 КБ после
    компиляции) статически не предсказать. А правило, которое Chrome не примет, дало бы предупреждение
    при загрузке расширения. Если Chromium не установлен, новые regex в сборку не попадут.
-3. Скачивает последний релиз uBlock Origin с GitHub в `vendor/ubo/`: заглушки для `$redirect`
+4. Скачивает последний релиз uBlock Origin с GitHub в `vendor/ubo/`: заглушки для `$redirect`
    (`web_accessible_resources/`), таблицу их имён и псевдонимов AdGuard (`redirect-resources.js`) и
    модули скриптлетов (`js/resources/`). Файлы берутся как есть, sha256 каждого записывается в
    `vendor/ubo/meta.json`. Сборка сверяет суммы: ручная правка или лишний файл роняют её.
-4. Скачивает последний релиз AdGuard Scriptlets в `vendor/adguard/`: исходники скриптлетов и их
+5. Скачивает последний релиз AdGuard Scriptlets в `vendor/adguard/`: исходники скриптлетов и их
    вспомогательных функций (`src/scriptlets/`, `src/helpers/`) и лицензию — тоже как есть, с sha256
-   в `vendor/adguard/meta.json`. Обновить только его: `npm run filters:update -- --only=adguard`.
-5. Скачивает список публичных суффиксов (<https://publicsuffix.org/>) в
-   `vendor/psl/public_suffix_list.dat`, как есть; версия и sha256 — в `vendor/psl/meta.json`,
-   сборка их сверяет. Обновить только его: `npm run filters:update -- --only=psl`.
-6. Конвертирует списки и печатает отчёт. Заново проверить regex уже скачанных списков, ничего не
-   скачивая: `npm run filters:update -- --only=regex` (нужно, когда конвертер начал понимать новые
-   фильтры с regex-адресом).
+   в `vendor/adguard/meta.json`.
+6. Конвертирует списки и печатает отчёт.
 7. Сохраняет YouTube-правила uBO, которым нужен JavaScript, в `filters/raw/youtube-rules.txt` и
    предупреждает, если они изменились (см. [Реклама в видео YouTube](#реклама-в-видео-youtube)).
+
+Части по отдельности — `npm run filters:update -- --only=<что>`:
+
+- `psl`, `ubo`, `adguard` — обновить только этот каталог `vendor/`;
+- `<id списка>` (например, `easylist`) — скачать только этот список, затем шаги 3, 6 и 7; `vendor/`
+  не трогается;
+- `regex` — ничего не скачивая, заново проверить regex уже скачанных списков и сконвертировать
+  (нужно, когда конвертер начал понимать новые фильтры с regex-адресом).
 
 Файлы в `filters/raw/` и `vendor/` коммитятся в репозиторий. Поэтому `npm run build` работает
 без сети и даёт воспроизводимый результат. Расширение **никогда** не скачивает списки во время работы: новые списки
@@ -380,7 +386,10 @@ git add filters/raw vendor && git commit -m "Обновление списков
 - типы `script`, `image`, `stylesheet`, `xmlhttprequest`, `subdocument`, `media`, `font`, `ping`,
   `websocket`, `object`, `other`, в том числе с отрицанием `~`;
 - `$important` и `$match-case`;
-- `$document`: блокировка перехода на страницу, а в исключении — `allowAllRequests`;
+- `$document`: блокировка перехода на страницу, а в исключении — `allowAllRequests`. Как в uBO,
+  `$domain=` для самой страницы сверяется с её адресом (`requestDomains`), а для запросов внутри
+  неё — с адресом страницы-источника (`initiatorDomains`): `/*.php$doc,domain=site.com` блокирует
+  переход на `*.php` сайта site.com, а не любой переход со страницы site.com;
 - `$elemhide` и `$generichide` — отключают косметику на домене, в том числе на entity
   (`@@||site.*^$ghide`);
 - `$redirect=<заглушка>` (а также старые `$empty`, `$mp4`, ABP `$rewrite=abp-resource:…`) —
@@ -409,7 +418,8 @@ git add filters/raw vendor && git commit -m "Обновление списков
   [Всплывающие окна](#всплывающие-окна)). Если в фильтре названы и типы запросов
   (`$document,popup`, `$popup,subdocument`, `$all`), для них получается ещё и обычное правило DNR;
 - `$badfilter` — отменяет такой же фильтр в любом из встроенных списков. Если в нём есть `$domain=`,
-  то только для этих доменов, как в uBO;
+  то только для этих доменов, как в uBO. «Такой же» — с точностью до псевдонимов модификаторов
+  (`3p` и `third-party`, `xhr` и `xmlhttprequest` …), их порядка и регистра шаблона;
 - исключения модификаторов `@@…$redirect`, `$redirect=none`, `@@…$removeparam`, `@@…$csp`,
   `@@…$cookie`. В DNR их нельзя записать allow-правилом, потому что оно разрешило бы и сам запрос.
   Поэтому при сборке правило-модификатор сужается или удаляется. `@@…$redirect` отменяет подмену,
@@ -479,9 +489,10 @@ git add filters/raw vendor && git commit -m "Обновление списков
 
 **Сборка падает с понятной ошибкой**, если нарушен любой лимит DNR:
 
-- все rulesets вместе содержат больше 30 000 правил (`GUARANTEED_MINIMUM_STATIC_RULES`);
-- regex-правил больше 1000;
-- rulesets больше 100;
+- списки, включённые в манифесте, содержат больше 30 000 правил (`GUARANTEED_MINIMUM_STATIC_RULES`;
+  остальные списки включаются из общего лимита Chrome, см. «Бюджет правил»);
+- regex-правил во всех списках больше 1000;
+- rulesets больше 100 или больше 50 — тех, что можно включить одновременно;
 - у правила некорректная структура.
 
 Константы лимитов вместе с датой сверки с документацией Chrome лежат в `src/shared/dnr-limits.ts`.

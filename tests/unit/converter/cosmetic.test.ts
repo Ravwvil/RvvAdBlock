@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseCosmeticFilter, type CosmeticFilter } from '../../../src/converter/cosmetic.ts';
-import { adguardPathPattern } from '../../../src/converter/filter-domains.ts';
+import { adguardPathPattern } from '../../../src/converter/filter-scope.ts';
 import { isSkip } from '../../../src/converter/reasons.ts';
 
 function parsed(line: string): CosmeticFilter {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compileList } from '../../../src/converter/compile.ts';
-import { blockedHosts, buildRuleset, stableStringify } from '../../../src/converter/ruleset.ts';
+import { blockedHosts, buildRuleset } from '../../../src/converter/ruleset.ts';
+import { stableStringify } from '../../../src/shared/stable-json.ts';
 
 const build = (text: string) => buildRuleset(compileList(text).network);
 

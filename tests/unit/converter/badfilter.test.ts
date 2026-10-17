@@ -16,6 +16,28 @@ describe('$badfilter', () => {
     expect(bad.resolve('||b.com^$third-party,script')).toBeNull();
   });
 
+  it('псевдонимы модификаторов и регистр шаблона не мешают найти отменяемый фильтр', () => {
+    // Настоящий случай: «||velaro.com^$3p,badfilter» из uBlock Unbreak и фильтр EasyPrivacy.
+    const bad = index('||velaro.com^$3p,badfilter', '||B.com/Ads$xhr,frame,badfilter');
+    expect(bad.resolve('||velaro.com^$third-party')).toEqual({ cancel: true });
+    expect(bad.resolve('||b.com/ads$subdocument,xmlhttprequest')).toEqual({ cancel: true });
+    expect(bad.resolve('||velaro.com^$first-party')).toBeNull();
+    // «~3p» — это «~third-party», а не «third-party».
+    expect(index('||a.com^$~3p,badfilter').resolve('||a.com^$~third-party')).toEqual({
+      cancel: true,
+    });
+    expect(index('||a.com^$~3p,badfilter').resolve('||a.com^$third-party')).toBeNull();
+  });
+
+  it('регистр значим у выражений и у фильтров с $match-case', () => {
+    expect(index('/ad\\D+/$badfilter').resolve('/ad\\d+/')).toBeNull();
+    expect(index('/ad\\d+/$badfilter').resolve('/ad\\d+/')).toEqual({ cancel: true });
+    expect(index('/Ads/x$match-case,badfilter').resolve('/ads/x$match-case')).toBeNull();
+    expect(index('/Ads/x$match-case,badfilter').resolve('/Ads/x$match-case')).toEqual({
+      cancel: true,
+    });
+  });
+
   it('частичная отмена: из $domain= убираются домены из $badfilter', () => {
     const bad = index('/ad.js$script,domain=b.com,badfilter');
     expect(bad.resolve('/ad.js$script,domain=a.com|b.com|c.com')).toEqual({
@@ -31,8 +53,8 @@ describe('$badfilter', () => {
   it('сам $badfilter не отменяет ни себя, ни фильтр без общего ключа', () => {
     const bad = index('||a.com^$badfilter');
     expect(bad.resolve('||a.com^$badfilter')).toBeNull();
-    expect(bad.size).toBe(1);
-    expect(index('||a.com^').size).toBe(0);
+    // Обычный фильтр в индекс не попадает и ничего не отменяет.
+    expect(index('||a.com^').resolve('||a.com^')).toBeNull();
   });
 
   it('действует между списками при сборке', () => {

@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-10-11T17:59:07.791Z",
+  "checkedAt": "2026-10-11T19:18:31.658Z",
   "browser": "Chromium 153.0.0.0",
   "results": {
     "ci:(?:com|net)\\/[0-9a-f]{12}\\.js$": {

@@ -1,16 +1,16 @@
 // Список публичных суффиксов (publicsuffix.org) в vendor/psl/: файл как есть и meta.json с sha256.
 // Сборка сверяет sha256 и превращает список в psl.json (формат — src/shared/psl.ts). Обновляет его
 // только `npm run filters:update`: расширение ничего не скачивает в рантайме.
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { toAsciiHostname } from '../../src/shared/domain.ts';
 import { parseSuffixList, type SuffixListFile } from '../../src/shared/psl.ts';
 import { ROOT } from './paths.ts';
+import { sha256 } from './vendor.ts';
 
-export const PSL_URL = 'https://publicsuffix.org/list/public_suffix_list.dat';
-export const PSL_DIR = join(ROOT, 'vendor', 'psl');
-export const PSL_FILE = 'public_suffix_list.dat';
+const PSL_URL = 'https://publicsuffix.org/list/public_suffix_list.dat';
+const PSL_DIR = join(ROOT, 'vendor', 'psl');
+const PSL_FILE = 'public_suffix_list.dat';
 const META_FILE = 'meta.json';
 /** Список для сборки e2e: только локальные суффиксы *.localhost. */
 const E2E_PSL = join(ROOT, 'tests', 'e2e', 'fixtures', 'psl', PSL_FILE);
@@ -27,9 +27,7 @@ export interface PslMeta {
   readonly bytes: number;
 }
 
-const sha256 = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');
-
-export function readPslMeta(): PslMeta {
+function readPslMeta(): PslMeta {
   const path = join(PSL_DIR, META_FILE);
   if (!existsSync(path)) {
     throw new Error('Нет vendor/psl/meta.json: выполните npm run filters:update -- --only=psl');

@@ -8,10 +8,14 @@ import type { RulesetStats } from './ruleset.ts';
 
 /** Итог сборки бандлов скриптлетов списка (scripts/lib/scriptlet-bundles.ts). */
 export interface ScriptletReport {
-  readonly calls: number;
-  readonly hosts: number;
-  readonly bundles: { readonly all: number; readonly hosts: number; readonly dynamic: number };
-  readonly bytes: number;
+  /** Разных вызовов (скриптлет + аргументы). */
+  calls: number;
+  /** Ключей-хостов в таблицах. */
+  hosts: number;
+  /** Бандлов по видам: общих, по скриптлетам, для entity и «host>>». */
+  bundles: { all: number; hosts: number; dynamic: number };
+  /** Размер бандлов, байт. */
+  bytes: number;
 }
 
 export interface ListReport {

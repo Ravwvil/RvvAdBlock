@@ -1,7 +1,8 @@
 // Чтение и запись исходников списков фильтров (filters/raw/<id>.txt + <id>.meta.json).
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { FilterListId } from '../../src/shared/filter-lists.ts';
+import type { FilterListDefinition, FilterListId } from '../../src/shared/filter-lists.ts';
+import { sha256 } from './vendor.ts';
 
 /** Метаданные скачанного списка, сохраняются рядом с исходником. */
 export interface RawListMeta {
@@ -23,7 +24,7 @@ export interface RawListMeta {
 }
 
 /** Меньше строк не бывает даже у самого короткого встроенного списка (uBlock Quick fixes). */
-export const MIN_LIST_LINES = 100;
+const MIN_LIST_LINES = 100;
 
 /**
  * Защита от сохранения HTML-страницы ошибки или обрезанного файла вместо списка:
@@ -71,4 +72,38 @@ export function readRawList(dir: string, id: FilterListId): RawList {
     meta: JSON.parse(readFileSync(metaPath, 'utf8')) as RawListMeta,
     text: readFileSync(textPath, 'utf8'),
   };
+}
+
+/**
+ * Сохраняет скачанный список и его метаданные. text — текст после разворачивания !#include,
+ * headerOf — текст самого списка: заголовок берётся из него, а не из включаемых файлов.
+ */
+export function writeRawList(
+  dir: string,
+  list: FilterListDefinition,
+  text: string,
+  source: {
+    readonly finalUrl: string;
+    readonly headerOf: string;
+    readonly includes: readonly string[];
+  },
+): RawListMeta {
+  const bytes = Buffer.from(text, 'utf8');
+  const header = parseListHeader(source.headerOf);
+  const meta: RawListMeta = {
+    id: list.id,
+    title: list.title,
+    sourceUrl: source.finalUrl,
+    downloadedAt: new Date().toISOString(),
+    version: header.get('version') ?? null,
+    lastModified: header.get('last modified') ?? header.get('timeupdated') ?? null,
+    sha256: sha256(bytes),
+    bytes: bytes.length,
+    license: list.license,
+    ...(source.includes.length > 0 ? { includes: source.includes } : {}),
+  };
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${list.id}.txt`), bytes);
+  writeFileSync(join(dir, `${list.id}.meta.json`), JSON.stringify(meta, null, 2) + '\n');
+  return meta;
 }

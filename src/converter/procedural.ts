@@ -6,12 +6,7 @@
 // Устроено как компилятор процедурных фильтров uBO: CSS до первого оператора — префикс,
 // операторы — задачи по порядку, CSS между ними — «spath», последние :remove()/:style() — действие.
 import { generate, parse, walk, type CssNode } from 'css-tree';
-import type {
-  ProceduralAction,
-  ProceduralFilter,
-  ProceduralSelector,
-  ProceduralTask,
-} from '../shared/procedural.ts';
+import type { ProceduralAction, ProceduralFilter, ProceduralTask } from '../shared/procedural.ts';
 import { skip, type Skip } from './reasons.ts';
 import { checkSelector } from './selector.ts';
 
@@ -473,5 +468,3 @@ export function compileExpression(text: string, braces: boolean): CompiledExpres
   const filter: ProceduralFilter = { selector, tasks, action };
   return { kind: 'procedural', filter };
 }
-
-export type { ProceduralSelector };

@@ -64,14 +64,14 @@ function countSkip(category: CategoryStats, s: Skip): void {
 }
 
 /** Строки списка, которые нужно разобрать: активные ветви !#if, без комментариев и заголовка. */
-export function filterLines(text: string): { lines: string[]; total: number; excluded: number } {
+function filterLines(text: string): { lines: string[]; total: number; excluded: number } {
   const allLines = text.split(/\r?\n/);
   const { lines, excluded } = preprocessLines(allLines);
   return { lines, total: allLines.length, excluded };
 }
 
 /** Комментарий «!» или заголовок «[Adblock Plus 2.0]». Строки «[$…]» — модификаторы AdGuard. */
-export function isCommentLine(line: string): boolean {
+function isCommentLine(line: string): boolean {
   return line === '' || line.startsWith('!') || (line.startsWith('[') && !line.startsWith('[$'));
 }
 
@@ -154,6 +154,6 @@ export function compileList(text: string, options: CompileOptions = {}): Compile
 export function collectBadfilters(text: string, index: BadfilterIndex): void {
   for (const rawLine of filterLines(text).lines) {
     const line = rawLine.trim();
-    if (!isCommentLine(line) && /badfilter/i.test(line)) index.add(line);
+    if (!isCommentLine(line)) index.add(line);
   }
 }

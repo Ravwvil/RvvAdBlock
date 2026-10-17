@@ -6,7 +6,7 @@ import { classifyLines } from '../../src/converter/preprocess.ts';
 const INCLUDE_RE = /^!#include\s+(\S+)$/;
 
 /** Включаемый файл может сам содержать !#include, но не глубже этого. */
-export const MAX_INCLUDE_DEPTH = 2;
+const MAX_INCLUDE_DEPTH = 2;
 
 export type TextFetcher = (url: string) => Promise<{ text: string; finalUrl: string }>;
 

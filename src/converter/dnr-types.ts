@@ -108,8 +108,6 @@ export type DnrAction =
       responseHeaders?: DnrHeaderInfo[];
     };
 
-export type DnrActionType = DnrAction['type'];
-
 export interface DnrRule {
   id: number;
   priority: number;
@@ -140,9 +138,6 @@ export const PRIORITY = {
   redirectImportant: 4,
   allowImportant: 4,
 } as const;
-
-/** Максимальный приоритет правил из списков (белый список должен быть выше). */
-export const MAX_LIST_PRIORITY = Math.max(...Object.values(PRIORITY));
 
 /** Правило «блокирует» запрос: block или подмена на заглушку (их считает popup). */
 export function isBlockingRule(rule: Pick<DnrRuleDraft, 'action'>): boolean {

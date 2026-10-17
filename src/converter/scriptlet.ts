@@ -7,10 +7,8 @@
 // (ScriptletCatalog), потому что конвертер не зависит от vendor/.
 import { isPatternKey } from '../shared/domain.ts';
 import type { ScriptletWorld } from '../shared/scriptlets.ts';
-import { domainKey, parseFilterScope } from './filter-domains.ts';
+import { domainKey, parseFilterScope } from './filter-scope.ts';
 import { skip, type Skip } from './reasons.ts';
-
-export type { ScriptletWorld };
 
 export interface ScriptletInfo {
   /** Каноническое имя: uBO — «set-constant.js», AdGuard — «prevent-element-src-loading». */
@@ -52,11 +50,6 @@ const UBO_RE = /^([^\s]*?)#(@?)#\+js\((.*)\)$/;
 const ADG_RE = /^([^\s]*?)#(@?)%#\/\/scriptlet\((.*)\)$/;
 /** AdGuard: «#%#» без «//scriptlet» — произвольный JavaScript. */
 const ADG_JS_RE = /^[^\s]*?#@?%#/;
-
-/** Строка — правило со скриптлетом (или внедрением JS), даже если его не удастся разобрать. */
-export function isScriptletLine(line: string): boolean {
-  return UBO_RE.test(line) || ADG_JS_RE.test(line);
-}
 
 /**
  * Вызов вставил бы на страницу код из списка: trusted-create-element с тегом <script>, обработчиком

@@ -111,6 +111,28 @@ describe('исключения @@', () => {
     ]);
   });
 
+  it('@@…$document с $domain=: исключение действует и при прямом открытии страницы', () => {
+    const rules = convert('@@https://ads.example.$document,domain=example.com').rules;
+    expect(rules.map((r) => [r.rule.action.type, r.rule.condition])).toEqual([
+      [
+        'allowAllRequests',
+        {
+          urlFilter: 'https://ads.example.',
+          requestDomains: ['example.com'],
+          resourceTypes: ['main_frame'],
+        },
+      ],
+      [
+        'allowAllRequests',
+        {
+          urlFilter: 'https://ads.example.',
+          initiatorDomains: ['example.com'],
+          resourceTypes: ['sub_frame'],
+        },
+      ],
+    ]);
+  });
+
   it('@@…$document,script → allowAllRequests и отдельное allow для скриптов', () => {
     const result = convert('@@||example.com^$document,script');
     expect(result.rules.map((r) => r.rule.action.type)).toEqual(['allowAllRequests', 'allow']);
@@ -234,6 +256,40 @@ describe('модификаторы', () => {
     expect(mergeHost).toBeNull();
   });
 
+  it('$document с $domain=: домен — адрес самой страницы, а не страницы, с которой перешли', () => {
+    // Настоящий случай из uBlock filters. С initiatorDomains правило блокировало бы переход с
+    // maxstream.video на любой *.php любого сайта.
+    expect(single('/*.php$doc,domain=maxstream.video').rule.condition).toEqual({
+      urlFilter: '/*.php',
+      requestDomains: ['maxstream.video'],
+      resourceTypes: ['main_frame'],
+    });
+    expect(single('/x$document,domain=a.com|~sub.a.com').rule.condition).toEqual({
+      urlFilter: '/x',
+      requestDomains: ['a.com'],
+      excludedRequestDomains: ['sub.a.com'],
+      resourceTypes: ['main_frame'],
+    });
+    // Вместе с $to= — пересечение; без общих сайтов правило не может сработать.
+    expect(single('/x$doc,domain=a.com,to=sub.a.com|b.com').rule.condition.requestDomains).toEqual([
+      'sub.a.com',
+    ]);
+    expect(skipped('/x$doc,domain=a.com,to=b.com')).toEqual({
+      skip: 'invalid-option-value',
+      detail: 'domain',
+    });
+  });
+
+  it('$document,script с $domain=: страница и подзапросы — отдельными правилами', () => {
+    const conditions = convert('/x$document,script,domain=a.com').rules.map(
+      (r) => r.rule.condition,
+    );
+    expect(conditions).toEqual([
+      { urlFilter: '/x', requestDomains: ['a.com'], resourceTypes: ['main_frame'] },
+      { urlFilter: '/x', initiatorDomains: ['a.com'], resourceTypes: ['script'] },
+    ]);
+  });
+
   it('$document в блокирующем фильтре → блокировка main_frame', () => {
     const { rule, mergeHost } = single('/zcredirect?$document');
     expect(rule.condition.resourceTypes).toEqual(['main_frame']);
@@ -355,6 +411,11 @@ describe('пропуск неподдерживаемого', () => {
     ['/addyn|*|adtech;', 'invalid-pattern'],
     ['/ad banner.gif', 'invalid-pattern'],
     ['*', 'too-broad'],
+    // Одни якоря ограничений не задают: «||» совпал бы с любым адресом.
+    ['||', 'too-broad'],
+    ['|', 'too-broad'],
+    ['|*|', 'too-broad'],
+    ['||^', 'too-broad'],
     ['*$third-party', 'too-broad'],
   ])('%s → %s', (line, reason) => {
     expect(skipped(line).skip).toBe(reason);

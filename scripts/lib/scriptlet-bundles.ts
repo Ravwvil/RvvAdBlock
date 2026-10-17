@@ -14,6 +14,7 @@
 import { build } from 'esbuild';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import type { ScriptletReport } from '../../src/converter/report.ts';
 import type { ScriptletFilter } from '../../src/converter/scriptlet.ts';
 import type { ScriptletTable } from '../../src/scriptlets/runner.ts';
 import type { FilterListId } from '../../src/shared/filter-lists.ts';
@@ -38,7 +39,7 @@ const RUNNER_PATH = join(SRC_DIR, 'scriptlets', 'runner.ts').replaceAll('\\', '/
 const WORLDS: readonly ScriptletWorld[] = ['MAIN', 'ISOLATED'];
 
 /** Код, выполняющий строки, в бандле недопустим (проверка сборки). */
-const DYNAMIC_CODE_RE = /\beval\s*\(|\bnew\s+Function\b|(?<![.\w$])Function\s*\(/;
+export const DYNAMIC_CODE_RE = /\beval\s*\(|\bnew\s+Function\b|(?<![.\w$])Function\s*\(/;
 
 /**
  * Место таблицы в собранном коде. Проверка ищет eval только в коде: аргументы из списков — данные
@@ -51,20 +52,9 @@ export interface ScriptletListInput {
   readonly filters: readonly ScriptletFilter[];
 }
 
-export interface ScriptletBundleStats {
-  /** Разных вызовов (скриптлет + аргументы). */
-  calls: number;
-  /** Ключей-хостов в таблицах. */
-  hosts: number;
-  /** Бандлов по видам: общих, по скриптлетам, для entity и «host>>». */
-  bundles: { all: number; hosts: number; dynamic: number };
-  /** Размер бандлов, байт. */
-  bytes: number;
-}
-
 export interface ScriptletBuildOutput {
   readonly meta: ScriptletsMeta;
-  readonly stats: ReadonlyMap<FilterListId, ScriptletBundleStats>;
+  readonly stats: ReadonlyMap<FilterListId, ScriptletReport>;
 }
 
 interface Call {
@@ -319,10 +309,10 @@ export async function writeScriptletBundles(
 
   const bundles: ScriptletBundle[] = [];
   const dynamic: ScriptletDynamicBundle[] = [];
-  const stats = new Map<FilterListId, ScriptletBundleStats>();
+  const stats = new Map<FilterListId, ScriptletReport>();
 
   for (const list of lists) {
-    const listStats: ScriptletBundleStats = {
+    const listStats: ScriptletReport = {
       calls: 0,
       hosts: 0,
       bundles: { all: 0, hosts: 0, dynamic: 0 },

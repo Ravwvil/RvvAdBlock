@@ -105,7 +105,7 @@ const PROCEDURAL_PSEUDO_CLASSES = new Set([
   'xpath',
 ]);
 
-export const MAX_SELECTOR_LENGTH = 2048;
+const MAX_SELECTOR_LENGTH = 2048;
 
 /** null — селектор годится; иначе причина пропуска. */
 export function checkSelector(selector: string): Skip | null {
