@@ -43,11 +43,6 @@
   background: var(--off);
 }
 
-.status[data-state='unsupported'] .status__dot {
-  background: transparent;
-  border: 1px solid var(--off);
-}
-
 .counter {
   margin: 12px 0;
   padding: 10px 12px;

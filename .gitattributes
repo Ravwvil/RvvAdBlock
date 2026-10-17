@@ -1,7 +1,6 @@
 * text=auto eol=lf
 *.png binary
-*.zip binary
-# Исходники списков храним байт-в-байт, чтобы совпадала sha256 из .meta.json
+# Исходники списков храним байт-в-байт, как скачаны (sha256 в .meta.json — от этих байтов)
 filters/raw/*.txt -text
 # Чужой код храним байт-в-байт: сборка сверяет sha256 из meta.json каждого каталога vendor/
 vendor/** -text

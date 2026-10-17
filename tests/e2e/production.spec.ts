@@ -1,5 +1,5 @@
 // Проверки продакшен-сборки dist/ с настоящими списками фильтров.
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DnrRule } from '../../src/converter/dnr-types.ts';
 import type { CosmeticMeta, Shard } from '../../src/shared/cosmetic-format.ts';
@@ -110,13 +110,7 @@ test.describe('продакшен-сборка', () => {
     expect(manifestRules).toBeLessThanOrEqual(30_000);
     expect(inManifest.length).toBeLessThan(dnr.length);
     await expect
-      .poll(
-        async () =>
-          (
-            await extension().evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0)
-          ).sort(),
-        { timeout: 30_000 },
-      )
+      .poll(async () => (await extension().enabledRulesets()).sort(), { timeout: 30_000 })
       .toEqual(
         FILTER_LISTS.filter((l) => l.enabledByDefault)
           .map((l) => l.id)
@@ -239,7 +233,7 @@ test.describe('продакшен-сборка', () => {
     expect(targets.size).toBeGreaterThan(10);
     for (const target of targets) {
       expect(declared.has(target), `${target} в web_accessible_resources`).toBe(true);
-      expect(readFileSync(join(DIST_PROD, target)).length, target).toBeGreaterThanOrEqual(0);
+      expect(existsSync(join(DIST_PROD, target)), target).toBe(true);
     }
     // Лишнего в web_accessible_resources нет: только заглушки, на которые ссылаются правила.
     expect([...declared].sort()).toEqual([...targets].sort());

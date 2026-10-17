@@ -6,28 +6,29 @@ export function t(key: string, substitutions?: string | string[]): string {
   return chrome.i18n.getMessage(key, substitutions) || key;
 }
 
+/** Число с разделителями разрядов на языке интерфейса. */
+export function formatNumber(value: number): string {
+  return value.toLocaleString(t('langCode'));
+}
+
 /** «11 дней назад», «вчера», «сегодня» — на языке интерфейса (склонение делает Intl). */
 export function relativeDays(days: number): string {
   return new Intl.RelativeTimeFormat(t('langCode'), { numeric: 'auto' }).format(-days, 'day');
 }
 
-const ATTRIBUTE_BINDINGS: readonly [dataKey: string, attribute: string][] = [
-  ['i18nAriaLabel', 'aria-label'],
-  ['i18nTitle', 'title'],
-  ['i18nPlaceholder', 'placeholder'],
-];
+/** Атрибуты, которые локализуются через data-i18n-<атрибут>. */
+const LOCALIZED_ATTRIBUTES = ['aria-label', 'title', 'placeholder'] as const;
 
 /** Локализует элементы с data-i18n (текст) и data-i18n-aria-label / -title / -placeholder. */
-export function applyI18n(root: ParentNode = document): void {
+export function applyI18n(): void {
   document.documentElement.lang = t('langCode');
-  for (const el of root.querySelectorAll<HTMLElement>('[data-i18n]')) {
+  for (const el of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
     const key = el.dataset.i18n;
     if (key) el.textContent = t(key);
   }
-  for (const [dataKey, attribute] of ATTRIBUTE_BINDINGS) {
-    const selector = `[data-${dataKey.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}]`;
-    for (const el of root.querySelectorAll<HTMLElement>(selector)) {
-      const key = el.dataset[dataKey];
+  for (const attribute of LOCALIZED_ATTRIBUTES) {
+    for (const el of document.querySelectorAll<HTMLElement>(`[data-i18n-${attribute}]`)) {
+      const key = el.getAttribute(`data-i18n-${attribute}`);
       if (key) el.setAttribute(attribute, t(key));
     }
   }

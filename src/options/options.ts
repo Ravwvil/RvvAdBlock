@@ -5,6 +5,7 @@ import { parseAllowlistInput, type AllowlistInputError } from '../shared/allowli
 import type { FilterListId } from '../shared/filter-lists.ts';
 import { listsAge } from '../shared/filters-age.ts';
 import type { FilterListMeta, FiltersMeta } from '../shared/filters-meta.ts';
+import type { UiRequest } from '../shared/messages.ts';
 import { toUnicodeHostname } from '../shared/punycode.ts';
 import { NO_ROOM_KEY, normalizeNoRoom } from '../shared/rulesets-status.ts';
 import { parseSettingsFile, settingsFile, settingsFileName } from '../shared/settings-file.ts';
@@ -16,7 +17,7 @@ import {
 } from '../shared/settings.ts';
 import { findAllowlistEntry, type SiteMode } from '../shared/site-scope.ts';
 import { byId, h, isSwitchOn, setSwitch } from '../ui/dom.ts';
-import { applyI18n, relativeDays, t } from '../ui/i18n.ts';
+import { applyI18n, formatNumber, relativeDays, t } from '../ui/i18n.ts';
 import { call, errorCode, loadFiltersMeta } from '../ui/rpc.ts';
 
 const INPUT_ERRORS: Record<AllowlistInputError, string> = {
@@ -25,14 +26,15 @@ const INPUT_ERRORS: Record<AllowlistInputError, string> = {
   scheme: 'allowlistErrorScheme',
   port: 'allowlistErrorPort',
   path: 'allowlistErrorPath',
-  invalid: 'allowlistErrorInvalid',
+  invalid: 'errorInvalidHost',
 };
 
 /**
  * Список сайтов под переключателем режима — один редактор на два списка: в режиме «selected»
  * это сайты с защитой, в режиме «all» — белый список. Здесь ключи локализации для каждого.
  */
-const LIST_TEXT: Record<SiteMode, Record<string, string>> = {
+type ListTextName = 'title' | 'help' | 'empty' | 'removeLabel' | 'added' | 'removed' | 'duplicate';
+const LIST_TEXT: Record<SiteMode, Record<ListTextName, string>> = {
   selected: {
     title: 'sitesTitle',
     help: 'sitesHelp',
@@ -57,11 +59,19 @@ const LIST_TEXT: Record<SiteMode, Record<string, string>> = {
 const EXTENSION_LICENSE_FILES = ['GPL-3.0.txt', 'MPL-2.0.txt'];
 const ATTRIBUTION_FILE = 'ATTRIBUTION.md';
 
-const globalToggle = byId<HTMLButtonElement>('global-toggle');
-const youtubeToggle = byId<HTMLButtonElement>('youtube-toggle');
-const youtubeListsToggle = byId<HTMLButtonElement>('youtube-lists-toggle');
-const scriptletsToggle = byId<HTMLButtonElement>('scriptlets-toggle');
-const popupsToggle = byId<HTMLButtonElement>('popups-toggle');
+/** Переключатели раздела «Защита»: кнопка, запрос, который она отправляет, и поле настроек. */
+const TOGGLES = [
+  ['global-toggle', 'setEnabled', 'enabled'],
+  ['youtube-toggle', 'setYoutubeAds', 'youtubeAds'],
+  ['youtube-lists-toggle', 'setYoutubeFromLists', 'youtubeFromLists'],
+  ['scriptlets-toggle', 'setScriptlets', 'scriptlets'],
+  ['popups-toggle', 'setPopups', 'popups'],
+] as const;
+const toggles = TOGGLES.map(([id, type, field]) => ({
+  button: byId<HTMLButtonElement>(id),
+  type,
+  field,
+}));
 const modeInputs = [...document.querySelectorAll<HTMLInputElement>('input[name="mode"]')];
 const protectionStatus = byId('protection-status');
 const form = byId<HTMLFormElement>('allowlist-form');
@@ -105,8 +115,8 @@ function hostLabel(host: string): HTMLElement {
 /** Список сайтов текущего режима и его подписи. */
 const currentList = (): readonly string[] =>
   settings.mode === 'selected' ? settings.sites : settings.allowlist;
-const listText = (name: string, substitution?: string): string =>
-  t(LIST_TEXT[settings.mode][name] ?? name, substitution);
+const listText = (name: ListTextName, substitution?: string): string =>
+  t(LIST_TEXT[settings.mode][name], substitution);
 
 function renderAllowlist(): void {
   const list = currentList();
@@ -136,16 +146,12 @@ function renderAllowlist(): void {
 }
 
 function listMetaLine(list: FilterListMeta): HTMLElement {
-  const parts: (string | Node)[] = [];
-  if (list.version) parts.push(t('listsVersion', list.version));
+  const parts: string[] = [];
+  if (list.version) parts.push(t('aboutVersion', list.version));
   const modified = list.lastModified ?? new Date(list.downloadedAt).toLocaleString(t('langCode'));
   parts.push(t('listsModified', modified));
-  parts.push(t('listsRules', list.ruleCount.toLocaleString(t('langCode'))));
-  const line = h('p', { class: 'list-item__meta', id: `list-${list.id}-meta` });
-  parts.forEach((part, index) => {
-    if (index > 0) line.append(' · ');
-    line.append(part);
-  });
+  parts.push(t('listsRules', formatNumber(list.ruleCount)));
+  const line = h('p', { class: 'list-item__meta', id: `list-${list.id}-meta` }, parts.join(' · '));
   line.append(
     ' · ',
     h(
@@ -164,7 +170,8 @@ function renderLists(): void {
         type: 'checkbox',
         id: `list-${list.id}`,
         'data-list': list.id,
-        'aria-describedby': `list-${list.id}-meta`,
+        // Предупреждение «нет места» тоже описывает список (пока оно скрыто, его не читают).
+        'aria-describedby': `list-${list.id}-meta list-${list.id}-noroom`,
         checked: settings.rulesets[list.id],
       });
       return h(
@@ -202,12 +209,10 @@ function renderListsAge(): void {
 }
 
 function render(): void {
-  setSwitch(globalToggle, settings.enabled);
-  setSwitch(youtubeToggle, settings.youtubeAds);
-  // Способ выбирать незачем, пока реклама в плеере не убирается вовсе.
-  setSwitch(youtubeListsToggle, settings.youtubeFromLists, !settings.youtubeAds);
-  setSwitch(scriptletsToggle, settings.scriptlets);
-  setSwitch(popupsToggle, settings.popups);
+  for (const { button, field } of toggles) {
+    // Способ убирать рекламу в плеере выбирать незачем, пока она не убирается вовсе.
+    setSwitch(button, settings[field], field === 'youtubeFromLists' && !settings.youtubeAds);
+  }
   for (const radio of modeInputs) radio.checked = radio.value === settings.mode;
   renderAllowlist();
   // Чекбоксы списков обновляем на месте, чтобы не терять фокус.
@@ -267,7 +272,9 @@ function showStatus(status: HTMLElement, text: string, kind: 'ok' | 'error' = 'o
   status.textContent = text;
 }
 
-async function apply(request: Parameters<typeof call>[0], status: HTMLElement): Promise<boolean> {
+/** Отправляет запрос и показывает итог; прежнее сообщение в status при этом стирается. */
+async function apply(request: UiRequest, status: HTMLElement): Promise<boolean> {
+  status.textContent = '';
   try {
     settings = await call(request);
     render();
@@ -279,38 +286,15 @@ async function apply(request: Parameters<typeof call>[0], status: HTMLElement): 
   }
 }
 
-globalToggle.addEventListener('click', () => {
-  protectionStatus.textContent = '';
-  void apply({ type: 'setEnabled', enabled: !isSwitchOn(globalToggle) }, protectionStatus);
-});
-
-youtubeToggle.addEventListener('click', () => {
-  protectionStatus.textContent = '';
-  void apply({ type: 'setYoutubeAds', enabled: !isSwitchOn(youtubeToggle) }, protectionStatus);
-});
-
-youtubeListsToggle.addEventListener('click', () => {
-  protectionStatus.textContent = '';
-  void apply(
-    { type: 'setYoutubeFromLists', enabled: !isSwitchOn(youtubeListsToggle) },
-    protectionStatus,
-  );
-});
-
-scriptletsToggle.addEventListener('click', () => {
-  protectionStatus.textContent = '';
-  void apply({ type: 'setScriptlets', enabled: !isSwitchOn(scriptletsToggle) }, protectionStatus);
-});
-
-popupsToggle.addEventListener('click', () => {
-  protectionStatus.textContent = '';
-  void apply({ type: 'setPopups', enabled: !isSwitchOn(popupsToggle) }, protectionStatus);
-});
+for (const { button, type } of toggles) {
+  button.addEventListener('click', () => {
+    void apply({ type, enabled: !isSwitchOn(button) }, protectionStatus);
+  });
+}
 
 for (const radio of modeInputs) {
   radio.addEventListener('change', () => {
     if (!radio.checked) return;
-    protectionStatus.textContent = '';
     allowlistStatus.textContent = '';
     void apply(
       { type: 'setMode', mode: radio.value === 'all' ? 'all' : 'selected' },
@@ -364,7 +348,6 @@ listsItems.addEventListener('change', (event) => {
   const checkbox = event.target as HTMLInputElement;
   const id = filtersMeta.lists.find((l) => l.id === checkbox.dataset.list)?.id;
   if (!id) return;
-  listsStatus.textContent = '';
   void apply({ type: 'setRulesetEnabled', id, enabled: checkbox.checked }, listsStatus).then(
     (ok) => {
       if (ok) showStatus(listsStatus, t('listsSaved'));
@@ -412,14 +395,14 @@ backupFile.addEventListener('change', () => {
         return;
       }
       pendingImport = parsed.settings;
-      const number = (value: number): string => value.toLocaleString(t('langCode'));
       const summary = t('backupSummary', [
         t(parsed.settings.mode === 'all' ? 'optionsModeAll' : 'optionsModeSelected'),
-        number(parsed.settings.sites.length),
-        number(parsed.settings.allowlist.length),
-        number(enabledLists(parsed.settings).length),
+        formatNumber(parsed.settings.sites.length),
+        formatNumber(parsed.settings.allowlist.length),
+        formatNumber(enabledLists(parsed.settings).length),
       ]);
-      const skipped = parsed.skipped > 0 ? ` ${t('backupSkipped', number(parsed.skipped))}` : '';
+      const skipped =
+        parsed.skipped > 0 ? ` ${t('backupSkipped', formatNumber(parsed.skipped))}` : '';
       backupSummary.textContent = summary + skipped;
       backupConfirm.hidden = false;
       byId('backup-apply').focus();

@@ -2,9 +2,10 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ActionState } from '../../../src/background/action.ts';
-import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
+import { SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
 import type { SiteScope } from '../../../src/shared/site-scope.ts';
 import { installChromeMock, type ChromeMock } from '../helpers/chrome-mock.ts';
+import { defaultsWith as settings } from '../helpers/settings.ts';
 
 type Sender = chrome.runtime.MessageSender;
 
@@ -13,8 +14,6 @@ let actionState: (scope: SiteScope, host: string | null) => ActionState;
 let defaultActionState: (scope: Pick<SiteScope, 'enabled' | 'mode'>) => ActionState;
 let reconcileAction: (settings: Settings) => Promise<void>;
 let refreshTabAction: (sender: Sender) => Promise<void>;
-
-const settings = (patch: Partial<Settings> = {}): Settings => ({ ...defaultSettings(), ...patch });
 
 /** Настройки — через хранилище: так сбрасывается кэш настроек в service worker. */
 const store = (patch: Partial<Settings>): Promise<void> =>

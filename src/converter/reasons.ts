@@ -46,7 +46,7 @@ export const SKIP_REASONS = {
     'модификатор AdGuard [$…] не поддерживается (кроме $domain и, для скрытия, $path)',
   'invalid-selector': 'некорректный CSS-селектор',
   'unsupported-pseudo': 'нестандартный псевдокласс или псевдоэлемент',
-  'css-injection': 'внедрение стилей «selector { … }», а не скрытие (вне рамок проекта)',
+  'css-injection': 'стиль «selector { … }» вместо скрытия — его разбирает компилятор стилей',
   'unsafe-selector': 'селектор с символами, опасными для CSS ({, }, комментарии)',
 } as const;
 

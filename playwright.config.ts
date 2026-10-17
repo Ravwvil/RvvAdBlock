@@ -7,11 +7,8 @@ export default defineConfig({
   testMatch: '**/*.spec.ts',
   globalSetup: './tests/e2e/global-setup.ts',
   // Каждый тест запускает собственный браузер с чистым профилем.
-  fullyParallel: false,
   workers: 1,
   timeout: 60_000,
   expect: { timeout: 10_000 },
-  retries: 0,
   reporter: [['list']],
-  outputDir: 'test-results',
 });

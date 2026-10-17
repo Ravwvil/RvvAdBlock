@@ -4,31 +4,12 @@
 // в манифесте, проверяется через chrome.commands.getAll().
 import type { Page } from '@playwright/test';
 import {
-  DIST_E2E,
   displayOf,
   expect,
-  launchExtension,
   openTestPage,
-  removeProfileDir,
-  tempProfileDir,
-  test as base,
+  test,
   type ExtensionHandle,
 } from './helpers/extension.ts';
-
-/** Расширение как сразу после установки: режим «только на выбранных сайтах». */
-const test = base.extend<{ fresh: ExtensionHandle }>({
-  fresh: async ({ server }, use) => {
-    server.reset();
-    const profile = tempProfileDir();
-    try {
-      const extension = await launchExtension(DIST_E2E, profile, { mode: 'selected' });
-      await use(extension);
-      await extension.context.close();
-    } finally {
-      removeProfileDir(profile);
-    }
-  },
-});
 
 /** «Нажимает» сочетание во вкладке со страницей page (или во вкладке с заданным id). */
 async function pressToggle(extension: ExtensionHandle, target: Page | number): Promise<void> {

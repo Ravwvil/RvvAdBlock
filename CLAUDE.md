@@ -32,7 +32,7 @@
 - npm run build — сборка в dist/
 - npm run filters:update — скачать и сконвертировать списки фильтров, обновить `vendor/`
 - npm test — unit (Vitest) + e2e (Playwright)
-- npm run lint — ESLint + Prettier
+- npm run lint — проверка типов (tsc), ESLint + Prettier
 - npm run package — zip для Chrome Web Store
 
 ## Процесс

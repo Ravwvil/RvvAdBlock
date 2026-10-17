@@ -49,7 +49,6 @@
     "message": "This site is enabled by the entry “$ENTRY$”.",
     "placeholders": { "entry": { "content": "$1", "example": "example.com" } }
   },
-  "popupGlobalToggle": { "message": "Extension enabled" },
   "popupReloadHint": { "message": "Reload the page for the change to take effect." },
   "popupReload": { "message": "Reload" },
   "popupShortcut": {
@@ -91,7 +90,7 @@
   },
   "optionsYoutubeToggle": { "message": "Remove ads from YouTube videos" },
   "optionsYoutubeHelp": {
-    "message": "Removes ads from videos on youtube.com and in YouTube videos embedded on other sites, and gets around the player block for ad blocker users. It only works while protection is on; to turn it off on YouTube, add youtube.com to the allowlist."
+    "message": "Removes ads from videos on youtube.com and in YouTube videos embedded on other sites, and gets around the player block for ad blocker users. It works where protection is on: in “Only on selected sites” mode, when youtube.com is enabled."
   },
   "optionsYoutubeListsToggle": {
     "message": "YouTube: uBlock Origin rules instead of the built-in script"
@@ -102,7 +101,7 @@
 
   "optionsScriptletsToggle": { "message": "Anti-ad scripts from filter lists" },
   "optionsScriptletsHelp": {
-    "message": "Runs scriptlets from the built-in filter lists — uBlock Origin code bundled in the extension. They remove ads in video players and on sites where ads can't be blocked by address, popups and anti-adblock walls. Not applied on allowlisted sites, or on YouTube while the built-in script works there."
+    "message": "Runs scriptlets from the built-in filter lists — uBlock Origin and AdGuard Scriptlets code bundled in the extension. They remove ads in video players and on sites where ads can't be blocked by address, popups and anti-adblock walls. Not applied on allowlisted sites, or on YouTube while the built-in script works there."
   },
   "optionsPopupsToggle": { "message": "Close ad popups" },
   "optionsPopupsHelp": {
@@ -164,15 +163,10 @@
   "allowlistErrorPath": {
     "message": "Enter just the domain, or paste the full page address starting with https://."
   },
-  "allowlistErrorInvalid": { "message": "This doesn't look like a domain." },
 
   "listsTitle": { "message": "Filter lists" },
   "listsHelp": {
     "message": "The lists are built into the extension and only update together with it — the extension doesn't download anything."
-  },
-  "listsVersion": {
-    "message": "Version $VERSION$",
-    "placeholders": { "version": { "content": "$1", "example": "202609231907" } }
   },
   "listsModified": {
     "message": "modified $DATE$",
@@ -255,7 +249,7 @@
   "aboutAttribution": { "message": "Full attribution of the lists" },
 
   "errorInvalidHost": { "message": "This doesn't look like a domain." },
-  "errorAllowlistFull": { "message": "The allowlist is full (up to 5000 entries)." },
+  "errorAllowlistFull": { "message": "The site list is full (up to 5000 entries)." },
   "errorForbidden": { "message": "Request rejected." },
   "errorBadRequest": { "message": "Invalid request." },
   "errorUnknown": { "message": "Couldn't apply the change. Please try again." }

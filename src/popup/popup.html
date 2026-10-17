@@ -11,7 +11,7 @@
   <body>
     <main class="popup">
       <header class="popup__header">
-        <img class="popup__logo" src="../icons/icon-32.png" alt="" width="20" height="20" />
+        <img src="../icons/icon-32.png" alt="" width="20" height="20" />
         <h1 class="popup__title" data-i18n="extName">RvvAdBlock</h1>
         <button
           type="button"
@@ -29,9 +29,9 @@
         </button>
       </header>
 
-      <section class="site" aria-labelledby="site-host">
+      <section aria-labelledby="site-host">
         <p id="site-host" class="site__host"></p>
-        <p id="site-status" class="status" data-state="on">
+        <p id="site-status" class="status" hidden>
           <span class="status__dot" aria-hidden="true"></span>
           <span id="site-status-text"></span>
         </p>
@@ -54,7 +54,7 @@
 
       <section class="controls">
         <div class="control">
-          <span id="site-toggle-label" class="control__label" data-i18n="popupSiteToggle"></span>
+          <span id="site-toggle-label" data-i18n="popupSiteToggle"></span>
           <button
             type="button"
             id="site-toggle"
@@ -72,7 +72,7 @@
           <span
             id="global-toggle-label"
             class="control__label"
-            data-i18n="popupGlobalToggle"
+            data-i18n="optionsGlobalToggle"
           ></span>
           <button
             type="button"
@@ -96,9 +96,12 @@
 
       <div id="reload-banner" class="banner" role="status" hidden>
         <span data-i18n="popupReloadHint"></span>
-        <button type="button" id="reload" class="button button--primary" data-i18n="popupReload">
-          Reload
-        </button>
+        <button
+          type="button"
+          id="reload"
+          class="button button--primary"
+          data-i18n="popupReload"
+        ></button>
       </div>
       <p id="error" class="error" role="alert" hidden></p>
     </main>

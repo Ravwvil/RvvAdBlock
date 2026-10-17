@@ -1,31 +1,8 @@
 // Всплывающие окна: вкладка, открытая страницей, закрывается по фильтрам $popup встроенных списков
 // (фикстуры ublock.txt и easylist.txt, страница /popups.html локального сервера).
 import type { Page } from '@playwright/test';
-import {
-  DIST_E2E,
-  expect,
-  launchExtension,
-  removeProfileDir,
-  tempProfileDir,
-  test as base,
-  type ExtensionHandle,
-} from './helpers/extension.ts';
+import { expect, test, type ExtensionHandle } from './helpers/extension.ts';
 import type { TestServer } from './helpers/server.ts';
-
-/** Расширение как сразу после установки: режим «только на выбранных сайтах». */
-const test = base.extend<{ fresh: ExtensionHandle }>({
-  fresh: async ({ server }, use) => {
-    server.reset();
-    const profile = tempProfileDir();
-    try {
-      const extension = await launchExtension(DIST_E2E, profile, { mode: 'selected' });
-      await use(extension);
-      await extension.context.close();
-    } finally {
-      removeProfileDir(profile);
-    }
-  },
-});
 
 interface TabLog {
   readonly created: number[];
@@ -135,9 +112,7 @@ test.describe('всплывающие окна', () => {
     );
     const popupOf = async (tab: Page): Promise<Page> => {
       const popup = await extension.context.newPage();
-      await popup.goto(
-        `chrome-extension://${extension.extensionId}/popup/popup.html?tabId=${await extension.tabIdOf(tab)}`,
-      );
+      await popup.goto(extension.popupUrl(await extension.tabIdOf(tab)));
       return popup;
     };
     const popup = await popupOf(page);

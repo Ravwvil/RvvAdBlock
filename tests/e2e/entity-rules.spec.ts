@@ -100,7 +100,7 @@ test.describe('сетевые правила для entity-доменов', () =
 
     // Белый список добавляет своё правило и не трогает правила для entity.
     await extension.rpc({ type: 'allowSite', host: 'other.localhost' });
-    const all = await extension.evaluate(() => chrome.declarativeNetRequest.getDynamicRules(), 0);
+    const all = await extension.dynamicRules();
     expect(all.map((rule) => rule.id).sort((a, b) => a - b)).toEqual([1, ENTITY_RULE_ID_BASE]);
 
     // Глобальное выключение убирает и их.

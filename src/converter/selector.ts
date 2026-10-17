@@ -75,7 +75,7 @@ const ALLOWED_PSEUDO_ELEMENTS = new Set([
   'selection',
 ]);
 
-/** Расширенные (процедурные) псевдоклассы ABP/uBO/AdGuard — требуют JS, вне рамок проекта. */
+/** Расширенные (процедурные) псевдоклассы ABP/uBO/AdGuard: их разбирает компилятор (procedural.ts), а не проверка селектора. */
 const PROCEDURAL_PSEUDO_CLASSES = new Set([
   '-abp-contains',
   '-abp-has',

@@ -6,7 +6,7 @@ import { expect, test, type ExtensionHandle } from './helpers/extension.ts';
 
 async function openOptions(extension: ExtensionHandle): Promise<Page> {
   const options = await extension.context.newPage();
-  await options.goto(`chrome-extension://${extension.extensionId}/options/options.html`);
+  await options.goto(extension.optionsUrl());
   await expect(options.locator('#lists-items input').first()).toBeVisible();
   return options;
 }
@@ -66,16 +66,11 @@ test.describe('перенос настроек', () => {
     // Применены, а не только сохранены: правило белого списка и набор списков.
     await expect
       .poll(async () => {
-        const rules = await extension.evaluate(
-          () => chrome.declarativeNetRequest.getDynamicRules(),
-          0,
-        );
+        const rules = await extension.dynamicRules();
         return rules[0]?.condition.requestDomains;
       })
       .toEqual(['bank.localhost']);
-    expect(
-      await extension.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0),
-    ).not.toContain('easyprivacy');
+    expect(await extension.enabledRulesets()).not.toContain('easyprivacy');
     // Страница показывает загруженное.
     await expect(options.locator('#mode-all')).toBeChecked();
     await expect(options.locator('#list-easyprivacy')).not.toBeChecked();

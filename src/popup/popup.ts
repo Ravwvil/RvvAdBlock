@@ -14,7 +14,7 @@ import { findAllowlistEntry, isSiteProtected } from '../shared/site-scope.ts';
 import { uncoveredYoutubeDomains } from '../shared/youtube.ts';
 import { blockedOnPage } from '../ui/blocked-count.ts';
 import { byId, h, isSwitchOn, setSwitch } from '../ui/dom.ts';
-import { applyI18n, relativeDays, t } from '../ui/i18n.ts';
+import { applyI18n, formatNumber, relativeDays, t } from '../ui/i18n.ts';
 import { call, errorCode, loadFiltersMeta, siteInfo } from '../ui/rpc.ts';
 
 interface TabInfo {
@@ -72,16 +72,11 @@ function render(): void {
   hostEl.textContent = host ? toUnicodeHostname(host) : t('popupUnsupported');
   hostEl.title = host ?? '';
   statusEl.hidden = host === null;
-  if (!settings.enabled) {
-    statusEl.dataset.state = 'off';
-    statusTextEl.textContent = t('popupStatusGlobalOff');
-  } else if (!siteOn) {
-    statusEl.dataset.state = 'off';
-    statusTextEl.textContent = t('popupStatusSiteOff');
-  } else {
-    statusEl.dataset.state = 'on';
-    statusTextEl.textContent = t('popupStatusOn');
-  }
+  const on = settings.enabled && siteOn;
+  statusEl.dataset.state = on ? 'on' : 'off';
+  statusTextEl.textContent = t(
+    on ? 'popupStatusOn' : settings.enabled ? 'popupStatusSiteOff' : 'popupStatusGlobalOff',
+  );
 
   setSwitch(siteToggle, siteOn, host === null);
   // Подсказка, если сайт покрыт записью родительского домена: выключатель снимет именно её.
@@ -167,18 +162,16 @@ async function showShortcut(): Promise<void> {
   if (shortcut) siteToggle.title = t('popupShortcut', shortcut);
 }
 
-const number = (value: number): string => value.toLocaleString(t('langCode'));
-
 async function showBlockedCount(meta: FiltersMeta): Promise<void> {
   const blocked = tab?.host ? await blockedOnPage(tab.id, meta) : null;
-  countEl.textContent = blocked === null ? '—' : number(blocked.total);
+  countEl.textContent = blocked === null ? '—' : formatNumber(blocked.total);
   countEl.title = blocked === null ? t('popupBlockedUnknown') : '';
   // Разбивка по спискам: какой список сколько заблокировал.
   const titles = new Map<string, string>(meta.lists.map((list) => [list.id, list.title]));
   titles.set(DYNAMIC_RULESET_ID, t('popupBlockedEntity'));
   blockedLists.replaceChildren(
     ...(blocked?.lists ?? []).map(({ id, count }) =>
-      h('li', {}, h('span', {}, titles.get(id) ?? id), h('span', {}, number(count))),
+      h('li', {}, h('span', {}, titles.get(id) ?? id), h('span', {}, formatNumber(count))),
     ),
   );
   blockedDetails.hidden = !blocked || blocked.total === 0;
@@ -201,7 +194,7 @@ async function showSiteDetails(): Promise<void> {
     count === 0
       ? []
       : [
-          h('li', {}, h('span', {}, label), h('span', {}, number(count))),
+          h('li', {}, h('span', {}, label), h('span', {}, formatNumber(count))),
           names !== '' && h('li', { class: 'counter__names' }, names),
         ].filter((row) => row !== false);
   siteDetailsList.replaceChildren(

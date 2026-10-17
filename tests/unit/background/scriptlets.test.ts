@@ -3,6 +3,7 @@ import { defaultSettings, type Settings } from '../../../src/shared/settings.ts'
 import type { ScriptletsMeta } from '../../../src/shared/scriptlets.ts';
 import { runNow } from '../helpers/queue.ts';
 import { installChromeMock, servePackageFiles, type ChromeMock } from '../helpers/chrome-mock.ts';
+import { allModeWith as settings } from '../helpers/settings.ts';
 
 const META: ScriptletsMeta = {
   bundles: [
@@ -44,11 +45,6 @@ beforeEach(async () => {
   ({ reconcileScriptlets } = await import('../../../src/background/scriptlets.ts'));
 });
 
-const settings = (patch: Partial<Settings> = {}): Settings => ({
-  ...defaultSettings(),
-  mode: 'all',
-  ...patch,
-});
 const ids = () => mock.state.contentScripts.map((s) => s.id).sort();
 
 describe('reconcileScriptlets', () => {

@@ -1,16 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as CosmeticModule from '../../../src/background/cosmetic.ts';
-import { compileList } from '../../../src/converter/compile.ts';
-import { buildCosmetic } from '../../../src/converter/cosmetic-build.ts';
-import {
-  COSMETIC_META_PATH,
-  COSMETIC_SIMPLE_PATH,
-  shardPath,
-} from '../../../src/shared/cosmetic-format.ts';
+import { COSMETIC_SIMPLE_PATH } from '../../../src/shared/cosmetic-format.ts';
 import { FILTER_LIST_IDS, type FilterListId } from '../../../src/shared/filter-lists.ts';
 import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
-import { installChromeMock, type ChromeMock } from '../helpers/chrome-mock.ts';
-import { TEST_PSL_FILE } from '../helpers/psl.ts';
+import { installChromeMock, servePackageFiles, type ChromeMock } from '../helpers/chrome-mock.ts';
+import { cosmeticFiles } from '../helpers/cosmetic.ts';
 
 const LISTS: Record<FilterListId, string> = {
   easylist: [
@@ -62,38 +56,10 @@ const LISTS: Record<FilterListId, string> = {
 let mock: ChromeMock;
 let cosmetic: typeof CosmeticModule;
 
-/** Раздаёт через fetch косметические данные, собранные из LISTS. */
-function serveCosmeticData(): void {
-  const out = buildCosmetic(
-    (Object.keys(LISTS) as FilterListId[]).map((id) => {
-      const compiled = compileList(LISTS[id]);
-      return { id, filters: compiled.cosmetic, hostExceptions: compiled.hostExceptions };
-    }),
-  );
-  const files = new Map<string, unknown>([
-    [COSMETIC_META_PATH, out.meta],
-    [COSMETIC_SIMPLE_PATH, out.simple],
-    ['psl.json', TEST_PSL_FILE],
-  ]);
-  for (const [id, shards] of out.shards) shards.forEach((s, i) => files.set(shardPath(id, i), s));
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => {
-      const path = url.replace('chrome-extension://test-extension-id/', '');
-      const body = files.get(path);
-      return Promise.resolve(
-        body === undefined
-          ? new Response('', { status: 404 })
-          : new Response(JSON.stringify(body), { status: 200 }),
-      );
-    }),
-  );
-}
-
 beforeEach(async () => {
   mock = await installChromeMock();
   mock.state.storage[SETTINGS_KEY] = { ...defaultSettings(), mode: 'all' };
-  serveCosmeticData();
+  servePackageFiles(cosmeticFiles(LISTS));
   cosmetic = await import('../../../src/background/cosmetic.ts');
 });
 

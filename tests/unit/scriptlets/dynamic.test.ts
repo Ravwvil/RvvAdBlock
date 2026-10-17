@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSettings, type Settings } from '../../../src/shared/settings.ts';
+import { defaultSettings } from '../../../src/shared/settings.ts';
 import {
   dynamicBundlesFor,
   scriptletRegistrations,
   type ScriptletsMeta,
 } from '../../../src/shared/scriptlets.ts';
 import { TEST_PSL } from '../helpers/psl.ts';
+import { allModeWith as settings } from '../helpers/settings.ts';
 
 const meta: ScriptletsMeta = {
   bundles: [],
@@ -30,11 +31,6 @@ const meta: ScriptletsMeta = {
   excludedHosts: ['youtube.com'],
 };
 
-const settings = (patch: Partial<Settings> = {}): Settings => ({
-  ...defaultSettings(),
-  mode: 'all',
-  ...patch,
-});
 const ids = (list: { id: string }[]) => list.map((b) => b.id);
 
 describe('dynamicBundlesFor', () => {

@@ -1,16 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSettings, type Settings } from '../../../src/shared/settings.ts';
+import type { Settings } from '../../../src/shared/settings.ts';
 import {
   uncoveredYoutubeDomains,
   YOUTUBE_DOMAINS,
   youtubeScript,
 } from '../../../src/shared/youtube.ts';
-
-const settings = (patch: Partial<Settings> = {}): Settings => ({
-  ...defaultSettings(),
-  mode: 'all',
-  ...patch,
-});
+import { allModeWith as settings } from '../helpers/settings.ts';
 
 describe('youtubeScript', () => {
   it('в обычной сборке — только домены YouTube', () => {

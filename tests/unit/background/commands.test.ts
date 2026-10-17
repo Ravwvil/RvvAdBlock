@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Schedule } from '../../../src/background/queue.ts';
 import type { UiRequest } from '../../../src/shared/messages.ts';
-import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
+import { SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
 import { installChromeMock, type ChromeMock } from '../helpers/chrome-mock.ts';
+import { defaultsWith as settings } from '../helpers/settings.ts';
 
 let mock: ChromeMock;
 let queue: Schedule;
@@ -13,7 +14,6 @@ let handleCommand: (
   queue: Schedule,
 ) => Promise<void>;
 
-const settings = (patch: Partial<Settings> = {}): Settings => ({ ...defaultSettings(), ...patch });
 const stored = (): Settings => mock.state.storage[SETTINGS_KEY] as Settings;
 
 /** Открытая вкладка с адресом url (как её получает обработчик сочетания клавиш). */

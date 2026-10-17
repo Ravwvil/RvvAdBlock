@@ -36,7 +36,6 @@ export default tseslint.config(
       // Чужой код как есть: uBlock Origin, AdGuard Scriptlets (см. CLAUDE.md и scripts/lib/vendor.ts).
       'vendor/',
       'test-results/',
-      'playwright-report/',
     ],
   },
   js.configs.recommended,
@@ -44,9 +43,7 @@ export default tseslint.config(
   {
     languageOptions: {
       parserOptions: {
-        projectService: {
-          allowDefaultProject: ['eslint.config.js'],
-        },
+        projectService: true,
         tsconfigRootDir: import.meta.dirname,
       },
     },

@@ -15,7 +15,6 @@ export interface ServedRequest {
 }
 
 export interface TestServer {
-  readonly port: number;
   /** http://<host>:<port> */
   origin(host: string): string;
   readonly requests: ServedRequest[];
@@ -579,7 +578,6 @@ export async function startServer(): Promise<TestServer> {
   port = (server.address() as AddressInfo).port;
 
   return {
-    port,
     origin,
     requests,
     requested: (host, path, method) =>

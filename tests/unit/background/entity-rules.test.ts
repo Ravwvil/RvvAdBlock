@@ -9,6 +9,7 @@ import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/share
 import type * as EntityRulesModule from '../../../src/background/entity-rules.ts';
 import { runNow } from '../helpers/queue.ts';
 import { installChromeMock, servePackageFiles, type ChromeMock } from '../helpers/chrome-mock.ts';
+import { allModeWith as settings } from '../helpers/settings.ts';
 
 const FILE: EntityRulesFile = {
   blockCount: 1,
@@ -35,12 +36,6 @@ const FILE: EntityRulesFile = {
     },
   ],
 };
-
-const settings = (patch: Partial<Settings> = {}): Settings => ({
-  ...defaultSettings(),
-  mode: 'all',
-  ...patch,
-});
 
 let mock: ChromeMock;
 let reconcile: (settings: Settings) => Promise<void>;

@@ -51,13 +51,6 @@ export function blockedBreakdown(
   return { total: lists.reduce((sum, list) => sum + list.count, 0), lists };
 }
 
-export function countBlocked(
-  matched: readonly chrome.declarativeNetRequest.MatchedRuleInfo[],
-  meta: FiltersMeta,
-): number {
-  return blockedBreakdown(matched, meta).total;
-}
-
 /** null — узнать не удалось (служебная страница, нет доступа, исчерпана квота). */
 export async function blockedOnPage(
   tabId: number,

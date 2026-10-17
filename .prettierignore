@@ -1,12 +1,5 @@
-node_modules/
-dist/
-dist-e2e/
-build/
-artifacts/
 filters/raw/
 licenses/
-test-results/
-playwright-report/
 package-lock.json
 CLAUDE.md
 vendor/

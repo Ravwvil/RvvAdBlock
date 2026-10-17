@@ -48,7 +48,7 @@ test.describe('popup: что заблокировано на странице', 
     await popup.addInitScript((rulesMatchedInfo) => {
       chrome.declarativeNetRequest.getMatchedRules = () => Promise.resolve({ rulesMatchedInfo });
     }, matches);
-    await popup.goto(`chrome-extension://${extension.extensionId}/popup/popup.html?tabId=${tabId}`);
+    await popup.goto(extension.popupUrl(tabId));
     await expect(popup.locator('#blocked-count')).toHaveText('6');
     const details = popup.locator('#blocked-details');
     await expect(details).toBeVisible();
@@ -80,9 +80,7 @@ test.describe('popup: что заблокировано на странице', 
       await site.goto(`${server.origin(host)}${path}`);
       const tabId = await extension.tabIdOf(site);
       const popup = await extension.context.newPage();
-      await popup.goto(
-        `chrome-extension://${extension.extensionId}/popup/popup.html?tabId=${tabId}`,
-      );
+      await popup.goto(extension.popupUrl(tabId));
       return popup;
     };
 
@@ -116,7 +114,7 @@ test.describe('popup: что заблокировано на странице', 
   }) => {
     const site = await openTestPage(extension.context, server);
     const tabId = await extension.tabIdOf(site);
-    const url = `chrome-extension://${extension.extensionId}/popup/popup.html?tabId=${tabId}`;
+    const url = extension.popupUrl(tabId);
 
     const empty = await extension.context.newPage();
     await empty.addInitScript(() => {

@@ -7,15 +7,13 @@ test.describe('белый список', () => {
     expect(server.requested('ads.localhost', '/ad.js')).toBe(false);
 
     const options = await extension.context.newPage();
-    await options.goto(`chrome-extension://${extension.extensionId}/options/options.html`);
+    await options.goto(extension.optionsUrl());
     await options.locator('#allowlist-input').fill('https://site.localhost/any/page');
     await options.locator('#allowlist-input').press('Enter');
     await expect(options.locator('#allowlist-items li')).toHaveCount(1);
     await expect(options.locator('#allowlist-items li')).toContainText('site.localhost');
     // Запись появляется в списке, как только настройки сохранены; правило DNR — чуть позже.
-    await expect
-      .poll(() => extension.evaluate(() => chrome.declarativeNetRequest.getDynamicRules(), 0))
-      .toHaveLength(1);
+    await expect.poll(() => extension.dynamicRules()).toHaveLength(1);
 
     // На сайте из белого списка не блокируется ничего — и во фреймах тоже.
     server.reset();
@@ -35,9 +33,7 @@ test.describe('белый список', () => {
     // Удаление записи возвращает защиту.
     await options.locator('#allowlist-items button').click();
     await expect(options.locator('#allowlist-items li')).toHaveCount(0);
-    await expect
-      .poll(() => extension.evaluate(() => chrome.declarativeNetRequest.getDynamicRules(), 0))
-      .toEqual([]);
+    await expect.poll(() => extension.dynamicRules()).toEqual([]);
     server.reset();
     await site.reload();
     expect(server.requested('ads.localhost', '/ad.js')).toBe(false);
@@ -46,7 +42,7 @@ test.describe('белый список', () => {
 
   test('страница настроек проверяет введённый домен', async ({ extension }) => {
     const options = await extension.context.newPage();
-    await options.goto(`chrome-extension://${extension.extensionId}/options/options.html`);
+    await options.goto(extension.optionsUrl());
     const input = options.locator('#allowlist-input');
     for (const value of [
       'example.com:8080',
@@ -60,16 +56,14 @@ test.describe('белый список', () => {
       await expect(input).toHaveAttribute('aria-invalid', 'true');
     }
     await expect(options.locator('#allowlist-items li')).toHaveCount(0);
-    expect(
-      await extension.evaluate(() => chrome.declarativeNetRequest.getDynamicRules(), 0),
-    ).toEqual([]);
+    expect(await extension.dynamicRules()).toEqual([]);
   });
 
   test('переключатель «Защита на этом сайте» в popup', async ({ extension, server }) => {
     const site = await openTestPage(extension.context, server);
     const tabId = await extension.tabIdOf(site);
     const popup = await extension.context.newPage();
-    await popup.goto(`chrome-extension://${extension.extensionId}/popup/popup.html?tabId=${tabId}`);
+    await popup.goto(extension.popupUrl(tabId));
 
     await expect(popup.locator('#site-host')).toHaveText('site.localhost');
     const toggle = popup.locator('#site-toggle');
@@ -79,7 +73,7 @@ test.describe('белый список', () => {
     await expect(popup.locator('#site-status')).toHaveAttribute('data-state', 'off');
     await expect(popup.locator('#reload-banner')).toBeVisible();
 
-    const rules = await extension.evaluate(() => chrome.declarativeNetRequest.getDynamicRules(), 0);
+    const rules = await extension.dynamicRules();
     expect(rules).toEqual([
       expect.objectContaining({
         priority: 100,

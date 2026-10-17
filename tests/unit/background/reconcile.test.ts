@@ -5,9 +5,10 @@ import {
   type FilterListId,
 } from '../../../src/shared/filter-lists.ts';
 import { NO_ROOM_KEY } from '../../../src/shared/rulesets-status.ts';
-import { defaultSettings, type Settings } from '../../../src/shared/settings.ts';
+import type { Settings } from '../../../src/shared/settings.ts';
 import { YOUTUBE_SCRIPT_ID } from '../../../src/shared/youtube.ts';
 import { installChromeMock, servePackageFiles, type ChromeMock } from '../helpers/chrome-mock.ts';
+import { allModeWith as settings } from '../helpers/settings.ts';
 
 let mock: ChromeMock;
 let reconcile: (settings: Settings) => Promise<void>;
@@ -16,12 +17,6 @@ async function setup(enabledRulesets: string[]): Promise<void> {
   mock = await installChromeMock({ enabledRulesets });
   ({ reconcile } = await import('../../../src/background/reconcile.ts'));
 }
-
-const settings = (patch: Partial<Settings> = {}): Settings => ({
-  ...defaultSettings(),
-  mode: 'all',
-  ...patch,
-});
 
 /** Списки, включённые по умолчанию (два списка AdGuard по умолчанию выключены). */
 const DEFAULT_IDS = FILTER_LISTS.filter((list) => list.enabledByDefault).map((list) => list.id);

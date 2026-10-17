@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSettings, type Settings } from '../../../src/shared/settings.ts';
+import { defaultSettings } from '../../../src/shared/settings.ts';
 import { TEST_PSL } from '../helpers/psl.ts';
 import {
   hostPatterns,
   scriptletRegistrations,
   type ScriptletsMeta,
 } from '../../../src/shared/scriptlets.ts';
+import { allModeWith as settings } from '../helpers/settings.ts';
 
 const meta: ScriptletsMeta = {
   bundles: [
@@ -34,12 +35,6 @@ const meta: ScriptletsMeta = {
   dynamic: [],
   excludedHosts: ['nodoc.com'],
 };
-
-const settings = (patch: Partial<Settings> = {}): Settings => ({
-  ...defaultSettings(),
-  mode: 'all',
-  ...patch,
-});
 
 describe('шаблоны хостов', () => {
   it('хост с поддоменами, IPv4 без маски, «*» — все http/https', () => {

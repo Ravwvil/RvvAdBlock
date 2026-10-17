@@ -25,7 +25,13 @@ export function removeProfileDir(dir: string): void {
 export interface ExtensionHandle {
   readonly context: BrowserContext;
   readonly extensionId: string;
-  readonly userDataDir: string;
+  /** Адрес popup для вкладки tabId (в автотесте popup открывается обычной страницей). */
+  popupUrl(tabId: number): string;
+  /** Адрес страницы настроек. */
+  optionsUrl(): string;
+  /** Динамические правила DNR и включённые rulesets — как их видит Chrome. */
+  dynamicRules(): Promise<chrome.declarativeNetRequest.Rule[]>;
+  enabledRulesets(): Promise<string[]>;
   /** Страница расширения для вызовов chrome.* и RPC (открывается лениво). */
   extensionPage(): Promise<Page>;
   rpc(request: UiRequest): Promise<UiResponse>;
@@ -76,11 +82,16 @@ export async function launchExtension(
   const handle: ExtensionHandle = {
     context,
     extensionId,
-    userDataDir,
+    popupUrl: (tabId) => `chrome-extension://${extensionId}/popup/popup.html?tabId=${tabId}`,
+    optionsUrl: () => `chrome-extension://${extensionId}/options/options.html`,
+    dynamicRules: () =>
+      handle.evaluate(() => chrome.declarativeNetRequest.getDynamicRules(), undefined),
+    enabledRulesets: () =>
+      handle.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), undefined),
     async extensionPage() {
       if (!extPage || extPage.isClosed()) {
         extPage = await context.newPage();
-        await extPage.goto(`chrome-extension://${extensionId}/options/options.html`);
+        await extPage.goto(handle.optionsUrl());
       }
       return extPage;
     },
@@ -146,7 +157,34 @@ export async function launchExtension(
   return handle;
 }
 
-export const test = base.extend<{ extension: ExtensionHandle }, { server: TestServer }>({
+/** Расширение на время одного теста, в своём профиле. */
+async function withExtension(
+  server: TestServer,
+  options: LaunchOptions,
+  use: (extension: ExtensionHandle) => Promise<void>,
+): Promise<void> {
+  server.reset();
+  const profile = tempProfileDir();
+  try {
+    const extension = await launchExtension(DIST_E2E, profile, options);
+    await use(extension);
+    await extension.context.close();
+  } finally {
+    removeProfileDir(profile);
+  }
+}
+
+export const test = base.extend<
+  {
+    /** Параметры запуска: test.use({ launch: { backForwardCache: true } }). */
+    launch: LaunchOptions;
+    /** Расширение в режиме «везде, кроме белого списка»: защита работает на любом сайте. */
+    extension: ExtensionHandle;
+    /** Расширение как сразу после установки: режим «только на выбранных сайтах». */
+    fresh: ExtensionHandle;
+  },
+  { server: TestServer }
+>({
   server: [
     // eslint-disable-next-line no-empty-pattern -- Playwright требует деструктуризацию фикстур
     async ({}, use) => {
@@ -156,17 +194,9 @@ export const test = base.extend<{ extension: ExtensionHandle }, { server: TestSe
     },
     { scope: 'worker' },
   ],
-  extension: async ({ server }, use) => {
-    server.reset();
-    const profile = tempProfileDir();
-    try {
-      const extension = await launchExtension(DIST_E2E, profile);
-      await use(extension);
-      await extension.context.close();
-    } finally {
-      removeProfileDir(profile);
-    }
-  },
+  launch: [{}, { option: true }],
+  extension: ({ server, launch }, use) => withExtension(server, launch, use),
+  fresh: ({ server, launch }, use) => withExtension(server, { ...launch, mode: 'selected' }, use),
 });
 
 export { expect };

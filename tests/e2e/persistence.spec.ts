@@ -62,9 +62,7 @@ test.describe('сохранение состояния', () => {
 
     const second = await launchExtension(DIST_E2E, profile);
     try {
-      await expect
-        .poll(() => second.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0))
-        .toEqual([]);
+      await expect.poll(() => second.enabledRulesets()).toEqual([]);
       expect(
         await second.evaluate(async () => (await chrome.storage.local.get('settings')).settings, 0),
       ).toMatchObject({ enabled: false, allowlist: ['shop.localhost'] });

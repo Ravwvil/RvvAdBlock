@@ -12,11 +12,10 @@ function event() {
     addListener: vi.fn((listener: Listener) => {
       listeners.push(listener);
     }),
-    removeListener: vi.fn(),
   };
 }
 
-export interface MockState {
+interface MockState {
   storage: Record<string, unknown>;
   /** chrome.storage.session: данные до перезапуска браузера. */
   session: Record<string, unknown>;
@@ -36,7 +35,7 @@ export interface MockState {
   tabs: Map<number, Partial<chrome.tabs.Tab>>;
 }
 
-export interface ChromeMockOptions {
+interface ChromeMockOptions {
   enabledRulesets?: string[];
   /**
    * Лимит статических правил: число правил каждого ruleset и сколько их можно включить вместе.
@@ -46,7 +45,7 @@ export interface ChromeMockOptions {
   storage?: Record<string, unknown>;
 }
 
-export function createChromeMock(options: ChromeMockOptions = {}) {
+function createChromeMock(options: ChromeMockOptions = {}) {
   const state: MockState = {
     storage: structuredClone(options.storage ?? {}),
     session: {},
@@ -240,8 +239,8 @@ export function createChromeMock(options: ChromeMockOptions = {}) {
 
 export type ChromeMock = ReturnType<typeof createChromeMock>;
 
-export const EMPTY_SCRIPTLETS_META = { bundles: [], dynamic: [], excludedHosts: [] };
-export const EMPTY_ENTITY_RULES = { blockCount: 0, templates: [] };
+const EMPTY_SCRIPTLETS_META = { bundles: [], dynamic: [], excludedHosts: [] };
+const EMPTY_ENTITY_RULES = { blockCount: 0, templates: [] };
 
 /**
  * Раздаёт через fetch файлы «пакета» по путям вида chrome-extension://test-extension-id/<path>.

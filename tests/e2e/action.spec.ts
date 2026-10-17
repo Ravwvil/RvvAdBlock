@@ -5,33 +5,8 @@
 // Страницы, загруженной заранее (пререндер), здесь нет: под управлением Playwright Chromium
 // пререндер не выполняет (статус PrerenderingDisabledByDevTools). Эта ветка покрыта unit-тестами.
 import type { Page } from '@playwright/test';
-import {
-  DIST_E2E,
-  expect,
-  launchExtension,
-  removeProfileDir,
-  tempProfileDir,
-  test as base,
-  type ExtensionHandle,
-  type LaunchOptions,
-} from './helpers/extension.ts';
+import { expect, test, type ExtensionHandle } from './helpers/extension.ts';
 import type { TestServer } from './helpers/server.ts';
-
-/** Расширение как сразу после установки (режим «только выбранные»), с включённым site.localhost. */
-const test = base.extend<{ launch: LaunchOptions; selected: ExtensionHandle }>({
-  launch: [{}, { option: true }],
-  selected: async ({ server, launch }, use) => {
-    server.reset();
-    const profile = tempProfileDir();
-    try {
-      const extension = await launchExtension(DIST_E2E, profile, { ...launch, mode: 'selected' });
-      await use(extension);
-      await extension.context.close();
-    } finally {
-      removeProfileDir(profile);
-    }
-  },
-});
 
 interface Titles {
   readonly on: string;
@@ -60,17 +35,17 @@ const quiet = (server: TestServer, host: string): string => `${server.origin(hos
 
 test.describe('значок вкладки', () => {
   test('режим «только выбранные»: красный — только у вкладки включённого сайта', async ({
-    selected,
+    fresh,
     server,
   }) => {
-    const { on, idle } = await titles(selected);
-    const page = await selected.context.newPage();
+    const { on, idle } = await titles(fresh);
+    const page = await fresh.context.newPage();
     await page.goto(quiet(server, 'site.localhost'));
-    const title = await titleReader(selected, page);
+    const title = await titleReader(fresh, page);
     expect(await title()).toBe(idle);
 
     // Включение сайта меняет значок уже открытой вкладки, без перезагрузки страницы.
-    await selected.rpc({ type: 'enableSite', host: 'site.localhost' });
+    await fresh.rpc({ type: 'enableSite', host: 'site.localhost' });
     expect(await title()).toBe(on);
 
     // Переход на невключённый сайт: Chrome сам возвращает вкладке значок по умолчанию.
@@ -82,9 +57,9 @@ test.describe('значок вкладки', () => {
     await expect.poll(title).toBe(on);
 
     // Новая вкладка: у невключённого сайта — значок по умолчанию, у включённого — красный.
-    const other = await selected.context.newPage();
+    const other = await fresh.context.newPage();
     await other.goto(quiet(server, 'other.localhost'));
-    expect(await (await titleReader(selected, other))()).toBe(idle);
+    expect(await (await titleReader(fresh, other))()).toBe(idle);
     expect(await title()).toBe(on);
   });
 
@@ -116,12 +91,12 @@ test.describe('значок вкладки', () => {
 test.describe('значок вкладки: кэш переходов «назад/вперёд»', () => {
   test.use({ launch: { backForwardCache: true } });
 
-  test('страница из кэша: значок ставится заново', async ({ selected, server }) => {
-    const { on, idle } = await titles(selected);
-    await selected.rpc({ type: 'enableSite', host: 'site.localhost' });
-    const page = await selected.context.newPage();
+  test('страница из кэша: значок ставится заново', async ({ fresh, server }) => {
+    const { on, idle } = await titles(fresh);
+    await fresh.rpc({ type: 'enableSite', host: 'site.localhost' });
+    const page = await fresh.context.newPage();
     await page.goto(quiet(server, 'site.localhost'));
-    const title = await titleReader(selected, page);
+    const title = await titleReader(fresh, page);
     await expect.poll(title).toBe(on);
     await page.goto(quiet(server, 'other.localhost'));
     await expect.poll(title).toBe(idle);

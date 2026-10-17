@@ -1,17 +1,10 @@
 // Сведения о сайте для popup: правила скрытия и скриптлеты, написанные для этого сайта.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type * as SiteInfoModule from '../../../src/background/site-info.ts';
-import { compileList } from '../../../src/converter/compile.ts';
-import { buildCosmetic } from '../../../src/converter/cosmetic-build.ts';
-import {
-  COSMETIC_META_PATH,
-  COSMETIC_SIMPLE_PATH,
-  shardPath,
-} from '../../../src/shared/cosmetic-format.ts';
-import { FILTER_LIST_IDS } from '../../../src/shared/filter-lists.ts';
 import type { ScriptletsMeta } from '../../../src/shared/scriptlets.ts';
 import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
 import { installChromeMock, servePackageFiles, type ChromeMock } from '../helpers/chrome-mock.ts';
+import { cosmeticFiles } from '../helpers/cosmetic.ts';
 
 const EASYLIST = [
   // Общие правила — не про сайт: в счёт не идут (и простые, и с исключением на другом сайте).
@@ -87,21 +80,9 @@ async function setSettings(patch: Partial<Settings>): Promise<void> {
 beforeEach(async () => {
   mock = await installChromeMock();
   await setSettings({});
-  const cosmetic = buildCosmetic(
-    FILTER_LIST_IDS.map((id) => {
-      const compiled = compileList(id === 'easylist' ? EASYLIST : '');
-      return { id, filters: compiled.cosmetic, hostExceptions: compiled.hostExceptions };
-    }),
+  servePackageFiles(
+    new Map([...cosmeticFiles({ easylist: EASYLIST }), ['scriptlets/meta.json', META]]),
   );
-  const files = new Map<string, unknown>([
-    [COSMETIC_META_PATH, cosmetic.meta],
-    [COSMETIC_SIMPLE_PATH, cosmetic.simple],
-    ['scriptlets/meta.json', META],
-  ]);
-  for (const [id, shards] of cosmetic.shards) {
-    shards.forEach((shard, index) => files.set(shardPath(id, index), shard));
-  }
-  servePackageFiles(files);
   ({ siteInfo } = await import('../../../src/background/site-info.ts'));
 });
 

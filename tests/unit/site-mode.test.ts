@@ -14,8 +14,7 @@ import { youtubeScript } from '../../src/shared/youtube.ts';
 import { runNow } from './helpers/queue.ts';
 import { installChromeMock, servePackageFiles, type ChromeMock } from './helpers/chrome-mock.ts';
 import { TEST_PSL } from './helpers/psl.ts';
-
-const settings = (patch: Partial<Settings> = {}): Settings => ({ ...defaultSettings(), ...patch });
+import { defaultsWith as settings } from './helpers/settings.ts';
 
 const META: ScriptletsMeta = {
   bundles: [

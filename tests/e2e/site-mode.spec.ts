@@ -2,31 +2,12 @@
 // не делает, пока сайт не включён в popup или в настройках.
 import type { Page } from '@playwright/test';
 import {
-  DIST_E2E,
   displayOf,
   expect,
-  launchExtension,
   openTestPage,
-  removeProfileDir,
-  tempProfileDir,
-  test as base,
+  test,
   type ExtensionHandle,
 } from './helpers/extension.ts';
-
-/** Расширение как сразу после установки: без перевода в режим «везде». */
-const test = base.extend<{ fresh: ExtensionHandle }>({
-  fresh: async ({ server }, use) => {
-    server.reset();
-    const profile = tempProfileDir();
-    try {
-      const extension = await launchExtension(DIST_E2E, profile, { mode: 'selected' });
-      await use(extension);
-      await extension.context.close();
-    } finally {
-      removeProfileDir(profile);
-    }
-  },
-});
 
 const registeredIds = (extension: ExtensionHandle): Promise<string[]> =>
   extension.evaluate(
@@ -37,7 +18,7 @@ const registeredIds = (extension: ExtensionHandle): Promise<string[]> =>
 async function openPopup(extension: ExtensionHandle, site: Page): Promise<Page> {
   const tabId = await extension.tabIdOf(site);
   const popup = await extension.context.newPage();
-  await popup.goto(`chrome-extension://${extension.extensionId}/popup/popup.html?tabId=${tabId}`);
+  await popup.goto(extension.popupUrl(tabId));
   return popup;
 }
 
@@ -77,7 +58,7 @@ test.describe('режим «только на выбранных сайтах»'
     await popup.locator('#site-toggle').click();
     await expect(popup.locator('#site-toggle')).toHaveAttribute('aria-checked', 'true');
     await expect(popup.locator('#site-status')).toHaveAttribute('data-state', 'on');
-    expect(await fresh.evaluate(() => chrome.declarativeNetRequest.getDynamicRules(), 0)).toEqual([
+    expect(await fresh.dynamicRules()).toEqual([
       expect.objectContaining({
         priority: 100,
         action: { type: 'allowAllRequests' },
@@ -215,7 +196,7 @@ test.describe('режим «только на выбранных сайтах»'
 
   test('страница настроек: выбор режима и список сайтов', async ({ fresh, server }) => {
     const options = await fresh.context.newPage();
-    await options.goto(`chrome-extension://${fresh.extensionId}/options/options.html`);
+    await options.goto(fresh.optionsUrl());
     await expect(options.locator('#mode-selected')).toBeChecked();
     await expect(options.locator('#allowlist-empty')).toBeVisible();
 
@@ -225,7 +206,7 @@ test.describe('режим «только на выбранных сайтах»'
     // Запись появляется в списке, как только настройки сохранены; правило DNR — чуть позже.
     await expect
       .poll(async () => {
-        const rules = await fresh.evaluate(() => chrome.declarativeNetRequest.getDynamicRules(), 0);
+        const rules = await fresh.dynamicRules();
         return rules[0]?.condition.excludedRequestDomains;
       })
       .toEqual(['site.localhost']);
@@ -236,9 +217,7 @@ test.describe('режим «только на выбранных сайтах»'
     // Режим «везде»: список под переключателем — белый список, он пуст; защита — на всех сайтах.
     await options.locator('#mode-all').check();
     await expect(options.locator('#allowlist-items li')).toHaveCount(0);
-    await expect
-      .poll(() => fresh.evaluate(() => chrome.declarativeNetRequest.getDynamicRules(), 0))
-      .toEqual([]);
+    await expect.poll(() => fresh.dynamicRules()).toEqual([]);
     server.reset();
     const other = await openTestPage(fresh.context, server, 'other.localhost');
     expect(server.requested('ads.localhost', '/ad.js')).toBe(false);

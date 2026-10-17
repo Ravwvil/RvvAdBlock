@@ -12,7 +12,7 @@ test.describe('переключатели', () => {
     const tabId = await extension.tabIdOf(site);
 
     const popup = await extension.context.newPage();
-    await popup.goto(`chrome-extension://${extension.extensionId}/popup/popup.html?tabId=${tabId}`);
+    await popup.goto(extension.popupUrl(tabId));
     const toggle = popup.locator('#global-toggle');
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await toggle.click();
@@ -20,9 +20,7 @@ test.describe('переключатели', () => {
     await expect(popup.locator('#site-status')).toHaveAttribute('data-state', 'off');
     await expect(popup.locator('#reload-banner')).toBeVisible();
 
-    expect(
-      await extension.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0),
-    ).toEqual([]);
+    expect(await extension.enabledRulesets()).toEqual([]);
 
     server.reset();
     const reloaded = site.waitForEvent('load');
@@ -45,9 +43,9 @@ test.describe('переключатели', () => {
   test('выключение отдельного списка', async ({ extension, server }) => {
     await extension.rpc({ type: 'setRulesetEnabled', id: 'easyprivacy', enabled: false });
     await extension.rpc({ type: 'setRulesetEnabled', id: 'ruadlist', enabled: false });
-    expect(
-      (await extension.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0)).sort(),
-    ).toEqual(DEFAULT_IDS.filter((id) => id !== 'easyprivacy' && id !== 'ruadlist').sort());
+    expect((await extension.enabledRulesets()).sort()).toEqual(
+      DEFAULT_IDS.filter((id) => id !== 'easyprivacy' && id !== 'ruadlist').sort(),
+    );
 
     const page = await openTestPage(extension.context, server);
     expect(server.requested('tracker.localhost', '/pixel/track.gif')).toBe(true); // EasyPrivacy
@@ -64,7 +62,7 @@ test.describe('списки фильтров: общий лимит правил
     server,
   }) => {
     const options = await extension.context.newPage();
-    await options.goto(`chrome-extension://${extension.extensionId}/options/options.html`);
+    await options.goto(extension.optionsUrl());
     await expect(options.locator('#list-adguardmobile')).not.toBeChecked();
     await expect(options.locator('#list-adguardurltracking')).not.toBeChecked();
     await expect(options.locator('#list-adguardbase')).toBeChecked();
@@ -74,9 +72,7 @@ test.describe('списки фильтров: общий лимит правил
     expect(server.requested('lists.localhost', '/adguardmobile.js')).toBe(true);
 
     await options.locator('#list-adguardmobile').check();
-    await expect
-      .poll(() => extension.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0))
-      .toContain('adguardmobile');
+    await expect.poll(() => extension.enabledRulesets()).toContain('adguardmobile');
     server.reset();
     await page.reload();
     expect(server.requested('lists.localhost', '/adguardmobile.js')).toBe(false);
@@ -89,15 +85,11 @@ test.describe('списки фильтров: общий лимит правил
   }) => {
     // В чистом профиле места хватает всем: списки сверх манифеста включает service worker.
     await expect
-      .poll(
-        async () =>
-          (await extension.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets(), 0))
-            .length,
-      )
+      .poll(async () => (await extension.enabledRulesets()).length)
       .toBe(DEFAULT_IDS.length);
 
     const options = await extension.context.newPage();
-    await options.goto(`chrome-extension://${extension.extensionId}/options/options.html`);
+    await options.goto(extension.optionsUrl());
     await expect(options.locator('#list-adguardbase')).toBeChecked();
     await expect(options.locator('#list-adguardbase-noroom')).toBeHidden();
 
