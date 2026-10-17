@@ -54,7 +54,8 @@ export interface BuildRulesetOptions {
 /**
  * Хосты, запросы к которым блокируются всегда: фильтр «||host^» без условий или только с
  * $third-party. Собирается по всем спискам: $redirect-rule одного списка рассчитан на
- * блокировки из других.
+ * блокировки из других. Выключит ли пользователь блокирующий список, при сборке неизвестно —
+ * тогда подмена срабатывает без блокировки (ограничение описано в README).
  */
 export function blockedHosts(lists: readonly (readonly ConvertedRule[])[]): BlockedHosts {
   const hosts = new Map<string, 'any' | 'thirdParty'>();
