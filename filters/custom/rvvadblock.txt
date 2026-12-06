@@ -13,3 +13,9 @@
 ! Правила ограничены сайтами, где этот плеер замечен, чтобы не влиять на Яндекс на других сайтах.
 ||ya.ru/adfox/$xmlhttprequest,redirect=noopvast-3.0,domain=animego.me|animego.org
 ||delivery.cpmind.tech/vast/$xmlhttprequest,redirect=noopvast-3.0,domain=animego.me|animego.org
+!
+! AniLiberty (aniliberty.top): плеер перебирает пять рекламных VAST по списку /api/v1/media/vasts;
+! все источники (ufouxbwn.com, dfn-network.pro, tds.bid, adfox) блокируются списками AdGuard.
+! Сам рекламный ролик приходит с CDN Яндекса по пути «vh-adfoxui-converted» — в RU AdList есть
+! только «vh-adfox-converted». Блок на путь — страховка, если новый источник VAST проскочит.
+||strm.yandex.*/vh-adfoxui-converted/$media,domain=aniliberty.top
