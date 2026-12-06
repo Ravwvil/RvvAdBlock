@@ -156,6 +156,7 @@ interface PlayerResult {
   calls: unknown[][];
   body: {
     params?: string;
+    context: { client: { clientScreen?: string } };
     playbackContext: { contentPlaybackContext: { referer: string; lactMilliseconds: string } };
   };
 }
@@ -209,13 +210,49 @@ test.describe('блокировка плеера YouTube за блокировщ
         'load',
         'wall-video',
         12,
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64; lactmilli) AppleWebKit/537.36',
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64; channel) AppleWebKit/537.36',
       ],
     ]);
-    // Запрос плеера изменён по стратегии lactmilli.
-    expect(result.body.params).toBe('8AUB');
+    // Запрос плеера изменён по первой стратегии, channel: как со страницы канала.
+    expect(result.body.context.client.clientScreen).toBe('CHANNEL');
     expect(result.body.playbackContext.contentPlaybackContext.referer).toMatch(/#reloadxhr$/);
     expect(result.body.playbackContext.contentPlaybackContext.lactMilliseconds).toMatch(/^\d{13}$/);
+
+    // Стойкая стена: каждая стратегия применяется по разу, затем исходный userAgent и стоп —
+    // без бесконечного перезапроса.
+    const steadyPage = await extension.context.newPage();
+    let steady: PlayerResult;
+    try {
+      await steadyPage.goto(
+        `${server.origin('www.youtube.localhost')}/watch?v=test-video&scenario=wall-steady`,
+      );
+      // Автомат идёт по стратегиям по одному тику MutationObserver на каждую.
+      await steadyPage.waitForFunction(
+        () =>
+          (window as unknown as { __calls: unknown[][] }).__calls.filter((c) => c[0] === 'load')
+            .length >= 4,
+        undefined,
+        { timeout: 10_000 },
+      );
+      // Ещё несколько контрольных тиков: зацикленный автомат добавил бы перезапросы.
+      await steadyPage.waitForTimeout(2500);
+      steady = await steadyPage.evaluate(
+        () =>
+          ({
+            calls: (window as unknown as { __calls: unknown[][] }).__calls,
+            body: (window as unknown as { __ytResult: PlayerResult }).__ytResult.body,
+          }),
+      );
+    } finally {
+      await steadyPage.close();
+    }
+    expect(steady.calls.map((call) => call[3])).toEqual([
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64; channel) AppleWebKit/537.36',
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64; lactmilli) AppleWebKit/537.36',
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64; inline) AppleWebKit/537.36',
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64; yahi) AppleWebKit/537.36',
+    ]);
+    expect(steady.calls).toHaveLength(4);
 
     // Вне www перезапроса нет.
     const other = await openWatch<PlayerResult>(

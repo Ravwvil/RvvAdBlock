@@ -161,24 +161,44 @@ describe('isAdblockWall', () => {
 });
 
 describe('decide', () => {
-  it('экран блокировки: следующая стратегия и перезапрос ролика с той же позиции', () => {
+  it('экран блокировки: первая стратегия и перезапрос ролика с той же позиции', () => {
     const { state, action } = decide(snapshot({ response: ADBLOCK_WALL }), INITIAL_STATE);
     expect(action).toEqual({
       type: 'strategy',
-      strategy: 'lactmilli',
+      strategy: 'channel',
       reload: { videoId: 'abc', start: 12 },
     });
     expect(state.remaining).toEqual(['lactmilli', 'inline', 'yahi']);
   });
 
-  it('стратегии кончились — исходный userAgent без перезапроса', () => {
-    const last: RecoveryState = { remaining: ['yahi'], stuck: false };
-    const wall = decide(snapshot({ response: ADBLOCK_WALL }), last);
-    expect(wall.action).toMatchObject({ type: 'strategy', strategy: null });
-    expect(decide(snapshot(), wall.state).action).toEqual({
+  it('стойкая стена: каждая стратегия применяется по разу, затем исходный userAgent и стоп', () => {
+    let state: RecoveryState = INITIAL_STATE;
+    const applied: (typeof STRATEGIES)[number][] = [];
+    // Стена не уходит: каждый тик плеер показывает её снова.
+    for (let tick = 0; tick < 12; tick++) {
+      const result = decide(snapshot({ response: ADBLOCK_WALL }), state);
+      state = result.state;
+      const action = result.action;
+      if (action.type !== 'strategy')
+        throw new Error(`Ожидалась стратегия, получено ${action.type}`);
+      if (action.strategy === null) {
+        // Стратегии исчерпаны: вернуть userAgent и больше ролик не перезапрашивать.
+        expect(action.reload).toBeNull();
+        // Все дальнейшие тики — то же самое, без перезапроса.
+        expect(decide(snapshot({ response: ADBLOCK_WALL }), state).action).toEqual(action);
+        break;
+      }
+      expect(action.reload).toEqual({ videoId: 'abc', start: 12 });
+      applied.push(action.strategy);
+    }
+    expect(applied).toEqual([...STRATEGIES]);
+  });
+
+  it('экран блокировки обходится и без прогресса плеера (холодное открытие ролика)', () => {
+    const cold = snapshot({ response: ADBLOCK_WALL, progress: null });
+    expect(decide(cold, INITIAL_STATE).action).toMatchObject({
       type: 'strategy',
-      strategy: null,
-      reload: null,
+      strategy: 'channel',
     });
   });
 
@@ -234,13 +254,11 @@ describe('decide', () => {
     expect(decide(snapshot({ onPlayerPage: false }), state).state.remaining).toEqual(STRATEGIES);
   });
 
-  it('без «Статистики для сисадминов» ничего не делаем — ни стратегий, ни перемотки', () => {
-    expect(decide(snapshot({ response: ADBLOCK_WALL, stats: undefined }), INITIAL_STATE)).toEqual({
-      state: INITIAL_STATE,
-      action: { type: 'none' },
-    });
+  it('без «Статистики для сисадминов» нет ни перемотки, ни стратегий по зависанию', () => {
     const ssap = snapshot({ stats: null, progress: { current: 3, duration: 15, loaded: 15 } });
     expect(decide(ssap, INITIAL_STATE).action).toEqual({ type: 'none' });
+    const stuck = snapshot({ ...STUCK, stats: undefined });
+    expect(decide(stuck, { ...INITIAL_STATE, stuck: true }).action).toEqual({ type: 'none' });
   });
 
   it('позиция перезапроса: startSeconds, иначе параметр t адреса, иначе 0', () => {
@@ -275,5 +293,25 @@ describe('isStuckSignal', () => {
     expect(isStuckSignal(new Uint8Array(10))).toBe(false);
     expect(isStuckSignal([1, 2])).toBe(false);
     expect(isStuckSignal(null)).toBe(false);
+  });
+});
+
+describe('isStuckSignal: не бросает на чужих объектах', () => {
+  it('Proxy с бросающей ловушкой и объект с бросающим геттером — false, а не исключение', () => {
+    const hostile = new Proxy(
+      {},
+      {
+        get() {
+          throw new Error('boom');
+        },
+      },
+    );
+    expect(isStuckSignal(hostile)).toBe(false);
+    const getter = Object.defineProperty({}, 'length', {
+      get() {
+        throw new Error('boom');
+      },
+    });
+    expect(isStuckSignal(getter)).toBe(false);
   });
 });

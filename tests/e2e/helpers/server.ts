@@ -286,7 +286,7 @@ const ADBLOCK_WALL_RESPONSE = {
  * Имитация плеера #movie_player с API YouTube. Сценарий wall: плеер показывает экран блокировки;
  * ssap: играет реклама, вшитая в поток. Вызовы API записываются в window.__calls.
  */
-function playerPage(scenario: 'wall' | 'ssap'): string {
+function playerPage(scenario: 'wall' | 'wall-steady' | 'ssap'): string {
   return html(
     '',
     `<div id="movie_player"></div>
@@ -307,7 +307,8 @@ player.getPlayerStateObject = () => ({ isBuffering: false });
 player.getPlaylistId = () => 'PL';
 player.loadVideoById = (id, start) => {
   calls.push(['load', id, start, window.ytcfg.data_.INNERTUBE_CONTEXT.client.userAgent]);
-  response = { videoDetails: { videoId: id } };
+  // wall-steady: стена не уходит ни при какой стратегии — автомат должен остановиться сам.
+  if (${JSON.stringify(scenario)} !== 'wall-steady') response = { videoDetails: { videoId: id } };
 };
 player.seekTo = (to) => {
   calls.push(['seek', to]);
@@ -446,7 +447,9 @@ try { void window.entityTrap; window.__early.entityTrap = 'no-throw'; } catch { 
 
 function watchPage(scenario: string | null): string {
   if (scenario === 'guards') return guardsPage();
-  if (scenario === 'wall' || scenario === 'ssap') return playerPage(scenario);
+  if (scenario === 'wall' || scenario === 'wall-steady' || scenario === 'ssap') {
+    return playerPage(scenario);
+  }
   return playerDataPage();
 }
 

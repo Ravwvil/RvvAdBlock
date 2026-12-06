@@ -174,7 +174,31 @@ export function decide(
       progress.duration > 0 &&
       (progress.loaded < progress.duration || progress.duration - progress.current > 1)) ||
     Boolean(get(snapshot.response, 'videoDetails', 'isLive'));
-  // Без «Статистики для сисадминов» не понять, что происходит с плеером, — ничего не делаем.
+
+  const videoId = get(snapshot.response, 'videoDetails', 'videoId');
+  const startValue = get(snapshot.response, 'playerConfig', 'playbackStartConfig', 'startSeconds');
+  const start = (typeof startValue === 'number' && startValue) || snapshot.urlStart || 0;
+  const reload = typeof videoId === 'string' ? { videoId, start } : null;
+
+  // Экран «блокировщики рекламы запрещены» — независимо от прогресса: у плеера со стеной медиа
+  // может не быть вовсе. Очередная стратегия ставится и перезапрашивает ролик; примененная
+  // стратегия срезается после, а не до, иначе первая никогда не применится. Когда стратегий не
+  // осталось — один раз возвращаем исходный userAgent и больше ролик не перезапрашиваем.
+  if (isAdblockWall(snapshot.response)) {
+    const next = state.remaining[0];
+    if (next) {
+      return {
+        state: { remaining: state.remaining.slice(1), stuck: false },
+        action: { type: 'strategy', strategy: next, reload },
+      };
+    }
+    return {
+      state: { ...state, stuck: false },
+      action: { type: 'strategy', strategy: null, reload: null },
+    };
+  }
+
+  // Без «Статистики для сисадминов» не понять, что происходит с плеером, — дальше ничего не делаем.
   if (!playing || !snapshot.stats) return { state, action: NONE };
 
   const debugInfo = get(snapshot.stats, 'debug_info');
@@ -185,18 +209,6 @@ export function decide(
       : { state, action: NONE };
   }
 
-  const videoId = get(snapshot.response, 'videoDetails', 'videoId');
-  const startValue = get(snapshot.response, 'playerConfig', 'playbackStartConfig', 'startSeconds');
-  const start = (typeof startValue === 'number' && startValue) || snapshot.urlStart || 0;
-  const reload = typeof videoId === 'string' ? { videoId, start } : null;
-
-  if (isAdblockWall(snapshot.response)) {
-    const remaining = state.remaining.slice(1);
-    return {
-      state: { remaining, stuck: false },
-      action: { type: 'strategy', strategy: remaining[0] ?? null, reload },
-    };
-  }
   if (state.remaining.length === 0) {
     // Все стратегии перепробованы — возвращаем исходный userAgent.
     return {
@@ -228,10 +240,18 @@ export function decide(
 /** Служебный пакет плеера, после которого uBO проверяет, не завис ли плеер. */
 export function isStuckSignal(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) return false;
-  if ((value as { constructor?: { name?: unknown } }).constructor?.name !== 'Uint8Array')
+  try {
+    // Proxy страницы может бросить при чтении constructor или length — тогда это не наш сигнал.
+    if ((value as { constructor?: { name?: unknown } }).constructor?.name !== 'Uint8Array') {
+      return false;
+    }
+    const bytes = value as Uint8Array;
+    return (
+      bytes.buffer.byteLength === bytes.length && (bytes.length === 104 || bytes.length === 105)
+    );
+  } catch {
     return false;
-  const bytes = value as Uint8Array;
-  return bytes.buffer.byteLength === bytes.length && (bytes.length === 104 || bytes.length === 105);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -360,6 +380,11 @@ export function startRecovery(): void {
   });
 
   document.addEventListener('DOMContentLoaded', () => {
+    // Перезапрос по стратегии — повод для контрольного тика: настоящий плеер после него
+    // перерисовывается (это даст мутацию), но если стена на месте и DOM не изменился, без
+    // контрольного тика автомат остановился бы на первой стратегии.
+    const RETRY_MS = 1000;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     const tick = (): void => {
       premium ||= isPremium();
       if (premium) {
@@ -369,6 +394,10 @@ export function startRecovery(): void {
       const result = decide(takeSnapshot(), state);
       state = result.state;
       perform(result.action);
+      if (result.action.type === 'strategy' && result.action.reload) {
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(tick, RETRY_MS);
+      }
     };
     const observer = new MutationObserver(tick);
     tick();
