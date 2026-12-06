@@ -1,8 +1,15 @@
 // Чтение и запись исходников списков фильтров (filters/raw/<id>.txt + <id>.meta.json).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { FilterListDefinition, FilterListId } from '../../src/shared/filter-lists.ts';
+import {
+  FILTER_LISTS,
+  type FilterListDefinition,
+  type FilterListId,
+} from '../../src/shared/filter-lists.ts';
 import { sha256 } from './vendor.ts';
+
+/** Каталог собственных списков (общий для всех профилей сборки). */
+const CUSTOM_LISTS_DIR = join(import.meta.dirname, '..', '..', 'filters', 'custom');
 
 /** Метаданные скачанного списка, сохраняются рядом с исходником. */
 export interface RawListMeta {
@@ -59,7 +66,42 @@ export function parseListHeader(text: string): Map<string, string> {
   return header;
 }
 
+/**
+ * Собственный список (filters/custom/<id>.txt): один файл вместо пары «текст + метаданные».
+ * Версия и дата изменения — из заголовка списка. Скачан он никогда, поэтому downloadedAt —
+ * момент сборки: возраст списков в popup считается по самому старому, и свой список его не
+ * увеличивает.
+ */
+function readCustomList(list: FilterListDefinition): RawList {
+  const textPath = join(CUSTOM_LISTS_DIR, `${list.id}.txt`);
+  if (!existsSync(textPath)) {
+    throw new Error(`Нет собственного списка "${list.id}" в ${CUSTOM_LISTS_DIR}.`);
+  }
+  const text = readFileSync(textPath, 'utf8');
+  const header = parseListHeader(text);
+  return {
+    meta: {
+      id: list.id,
+      title: list.title,
+      sourceUrl: list.sourceUrl,
+      downloadedAt: new Date().toISOString(),
+      version: header.get('version') ?? null,
+      lastModified: header.get('last modified') ?? null,
+      sha256: sha256(Buffer.from(text, 'utf8')),
+      bytes: Buffer.byteLength(text, 'utf8'),
+      license: list.license,
+    },
+    text,
+  };
+}
+
+/**
+ * dir — filters/raw (или фикстуры e2e); собственный список берётся из filters/custom/ и от dir
+ * не зависит.
+ */
 export function readRawList(dir: string, id: FilterListId): RawList {
+  const definition = FILTER_LISTS.find((list) => list.id === id);
+  if (definition?.custom) return readCustomList(definition);
   const textPath = join(dir, `${id}.txt`);
   const metaPath = join(dir, `${id}.meta.json`);
   if (!existsSync(textPath) || !existsSync(metaPath)) {

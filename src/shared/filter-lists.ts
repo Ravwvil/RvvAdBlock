@@ -16,7 +16,8 @@ export type FilterListId =
   | 'adguardtracking'
   | 'adguardurltracking'
   | 'adguardmobile'
-  | 'adguardbase';
+  | 'adguardbase'
+  | 'rvvadblock';
 
 export interface FilterListDefinition {
   readonly id: FilterListId;
@@ -35,6 +36,12 @@ export interface FilterListDefinition {
    * разрешены trusted-* скриптлеты — так делают и сами uBO и AdGuard.
    */
   readonly trusted: boolean;
+  /**
+   * Собственный список расширения (filters/custom/): лежит в репозитории как есть и не
+   * скачивается при `npm run filters:update`. Его возраст не учитывается в popup: он меняется
+   * вместе с кодом.
+   */
+  readonly custom?: true;
 }
 
 export const FILTER_LISTS: readonly FilterListDefinition[] = [
@@ -192,6 +199,19 @@ export const FILTER_LISTS: readonly FilterListDefinition[] = [
     licenseFiles: ['GPL-3.0.txt'],
     enabledByDefault: true,
     trusted: true,
+  },
+  {
+    id: 'rvvadblock',
+    title: 'RvvAdBlock',
+    // Собственные правила: то, чего ещё нет во встроенных списках (filters/custom/rvvadblock.txt).
+    sourceUrl: '',
+    homepage: 'https://github.com/rawilkazeev/RvvAdBlock',
+    authors: 'RvvAdBlock',
+    license: 'GPL-3.0-or-later',
+    licenseFiles: ['GPL-3.0.txt'],
+    enabledByDefault: true,
+    trusted: false,
+    custom: true,
   },
 ];
 

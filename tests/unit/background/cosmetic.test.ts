@@ -51,6 +51,7 @@ const LISTS: Record<FilterListId, string> = {
   adguardmobile: '',
   // Наполовину повторяет EasyList: рядом с ним вставляется файл без повторов.
   adguardbase: '##.ad-generic\n##.ad-base-only\n##div[data-ad]\n##[data-base-only]',
+  rvvadblock: '',
 };
 
 let mock: ChromeMock;

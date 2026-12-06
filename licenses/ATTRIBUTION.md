@@ -97,6 +97,12 @@ RvvAdBlock включает правила, полученные из переч
 - Лицензия: GNU GPL v3 — <https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE>.
   Текст: [GPL-3.0.txt](GPL-3.0.txt).
 
+## Собственный список RvvAdBlock
+
+Несколько правил написаны в самом проекте (\`filters/custom/rvvadblock.txt\`) и распространяются
+на условиях лицензии расширения — GNU GPL v3 или более поздней. Они закрывают то, чего ещё нет
+в перечисленных списках; когда правило появляется в основном списке, свою копию убирают.
+
 ## Не включены
 
 - **Peter Lowe's list** (<https://pgl.yoyo.org/adservers/>): его лицензия McRae General Public

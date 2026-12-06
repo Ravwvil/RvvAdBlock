@@ -58,6 +58,8 @@ async function updateAdguard(): Promise<void> {
 
 async function downloadLists(lists: readonly FilterListDefinition[]): Promise<void> {
   for (const list of lists) {
+    // Собственный список лежит в репозитории — скачивать нечего.
+    if (list.custom) continue;
     process.stdout.write(`Скачиваю ${list.title}: ${list.sourceUrl} … `);
     const { text, finalUrl } = await fetchText(list.sourceUrl);
     const problem = listTextProblem(text);
