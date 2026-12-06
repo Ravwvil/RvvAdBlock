@@ -22,6 +22,21 @@ const unsafeDomSyntax = [
     selector: "CallExpression[callee.object.name='document'][callee.property.name=/^write(ln)?$/]",
     message: 'document.write запрещён.',
   },
+  {
+    selector: "CallExpression[callee.property.name='createContextualFragment']",
+    message: 'createContextualFragment разбирает HTML-строку: стройте DOM через createElement.',
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name='parseFromString'][callee.object.property.name='DOMParser']",
+    message: 'DOMParser.parseFromString создаёт узлы из HTML-строки.',
+  },
+  // Присваивание строк в srcdoc и script.text вставляет код строкой.
+  {
+    selector:
+      'AssignmentExpression[left.property.name=/^(srcdoc|text)$/][right.type=/^(Literal|TemplateLiteral)$/]',
+    message: 'Присваивание строк в srcdoc/text — вставка кода строкой.',
+  },
 ];
 
 export default tseslint.config(

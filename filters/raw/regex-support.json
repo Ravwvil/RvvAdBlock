@@ -1,7 +1,11 @@
 {
-  "checkedAt": "2026-10-17T23:19:01.561Z",
+  "checkedAt": "2026-12-06T05:27:36.493Z",
   "browser": "Chromium 153.0.0.0",
   "results": {
+    "ci:(946|01|378X96-1|370-1|%D0%91%D0%B8%D0%B7%D0%BD%D0%B5%D1%81-%D0%BB%D0%B0%D0%BD%D1%87-1200-%D0%BD%D0%B0-500-%D0%BF%D0%BA%D1%81\\.-2|WhatsApp-Image-2020-08-12-at-12\\.59\\.32|WhatsApp-Image-2020-01-20-at-11\\.51\\.19|1200%D1%85100_%D0%90%D0%BD%D0%B3%D0%B0%D1%80%D1%81%D0%BA)\\.(gif|jpg|jpeg)": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
     "ci:(?:com|net)\\/[0-9a-f]{12}\\.js$": {
       "supported": true
     },
@@ -54,7 +58,15 @@
     "ci:(rastyazhka_1_Teplodar|TVER_11_noyabrya|187_5)\\.(gif|jpg)": {
       "supported": true
     },
+    "ci:(readcomiconline|kimcartoon|kiss-anime|9anime|gogoanime|toonova|animeflv|animeplus|goodanime|animewow|animenova|animetoon|mangapanda|memecenter|mangareader)\\.[a-z]{2,4}\\/[-_a-zA-Z0-9]{3,}\\/[-_a-zA-Z0-9]{20,}.(gif|jpg|png)": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
     "ci:(smi2.ru/data/js/|rackcdn.com/stf.js|mc.yandex.ru/metrika/watch.js|yastatic.net/share2/share.js|news.net.finam.ru/data/js/|yastatic.net/pcode/adfox/loader.js)": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:(toonget|kickassanime|watchanime|(the)?watchcartoons?online|readcomiconline|kimcartoon|kiss-anime|9anime|gogoanimes?|toonova|animeflv|animeplus|goodanime|animewow|animenova|animetoon|mangapanda|memecenter|mangareader|mangafreak)\\.[a-z]{2,4}\\/[s\\S]*\\/[-_a-zA-Z0-9]{22,}": {
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
@@ -434,6 +446,14 @@
     },
     "ci:^https:\\/\\/[0-9a-z]{5,}\\.[a-z]{2,3}\\/z-[5-9]\\d{6}$": {
       "supported": true
+    },
+    "ci:^https:\\/\\/[0-9a-z]{7,25}\\.com\\/(?:assets|build|bundles|chunks|dist|files|j|public|scripts|static)?\\/?(?:js\\/)?[0-9_a-z]{6,16}\\/?[0-9_a-z]{5,120}(?:[-.](?:app|bundle|ma?in|module|prod|index|v\\d|vendor))?(?:\\.js)?(?:\\?r=\\d)?$/$script,3p,match-case,to=~adatoolbar.com|~aswpsdkus.com|~chimpstatic.com|~clickiocmp.com|~mojirater.com|~polldaddy.com|~squareoffs.com|~succeedscene.com|~tallysight.com|~veraviews.com,header=via:/, 1\\.1 google$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:^https:\\/\\/[0-9a-z]{7,25}\\.net\\/(?:assets|build|bundles|chunks|dist|files|j|public|scripts|static)?\\/?(?:js\\/)?[0-9_a-z]{6,16}\\/?[0-9_a-z]{5,120}(?:[-.](?:app|bundle|ma?in|module|prod|index|v\\d|vendor))?(?:\\.js)?(?:\\?r=\\d)?$/$script,3p,match-case,header=via:/, 1\\.1 google$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
     },
     "ci:^https:\\/\\/[a-z-]+\\.cdn-[a-z]\\.net\\/$": {
       "supported": true
@@ -1225,6 +1245,10 @@
     },
     "cs:^https:\\/\\/[0-9a-z]{6,12}\\.in(?:\\/[a-z]{2,10}){1,3}\\?id=\\d+$": {
       "supported": true
+    },
+    "cs:^https:\\/\\/[0-9a-z]{7,25}\\.com\\/(?:assets|build|bundles|chunks|dist|files|j|public|scripts|static)?\\/?(?:js\\/)?[0-9_a-z]{6,16}\\/?[0-9_a-z]{5,120}(?:[-.](?:app|bundle|ma?in|module|prod|index|v\\d|vendor))?(?:\\.js)?(?:\\?r=\\d)?$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
     },
     "cs:^https:\\/\\/[0-9a-z]{8,}\\.[a-z0-9]{7,}\\.[a-z]{4,}\\/[0-9a-f]{32}\\/a4\\/[0-9a-f]{13}\\.js$": {
       "supported": false,

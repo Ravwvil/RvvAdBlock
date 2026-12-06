@@ -1,5 +1,6 @@
 // Проверка входящих сообщений: service worker не полагается на то, что запрос собран правильно.
 // Типы сообщений — src/shared/messages.ts.
+import { isRecord } from '../shared/settings.ts';
 import { isFilterListId } from '../shared/filter-lists.ts';
 import {
   SURVEY_MAX_TOKEN_LENGTH,
@@ -80,8 +81,18 @@ export function isUiRequest(message: unknown): message is UiRequest {
       return m.mode === 'selected' || m.mode === 'all';
     case 'setRulesetEnabled':
       return isFilterListId(m.id) && typeof m.enabled === 'boolean';
-    case 'importSettings':
-      return typeof m.settings === 'object' && m.settings !== null;
+    case 'importSettings': {
+      // Неполный объект normalizeSettings молча дополнит умолчаниями — все списки и сайты
+      // сбросятся. Те же обязательные поля, что у разбора файла (settings-file.ts); поля,
+      // появившиеся позже, могут отсутствовать — их нормализация дополнит.
+      const settings = m.settings;
+      return (
+        isRecord(settings) &&
+        typeof settings.enabled === 'boolean' &&
+        Array.isArray(settings.sites) &&
+        Array.isArray(settings.allowlist)
+      );
+    }
     default:
       return false;
   }

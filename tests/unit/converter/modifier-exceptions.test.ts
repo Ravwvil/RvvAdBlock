@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DnrCondition } from '../../../src/converter/dnr-types.ts';
+import type { DnrCondition, DnrRuleDraft } from '../../../src/converter/dnr-types.ts';
 import { applyModifierExceptions } from '../../../src/converter/modifier-exceptions.ts';
 import type { ConvertedRule, ModifierException } from '../../../src/converter/network.ts';
 import { converted } from '../helpers/convert.ts';
@@ -13,6 +13,12 @@ function convert(lines: string[]): { rules: ConvertedRule[]; exceptions: Modifie
     exceptions.push(...result.modifierExceptions);
   }
   return { rules, exceptions };
+}
+
+/** Правила целиком — когда важна не только область действия, но и действие. */
+function applyRules(lines: string[]): DnrRuleDraft[] {
+  const { rules, exceptions } = convert(lines);
+  return applyModifierExceptions(rules, exceptions).map((r) => r.rule);
 }
 
 function apply(lines: string[]): DnrCondition[] {
@@ -40,15 +46,19 @@ describe('исключения модификаторов', () => {
   });
 
   it('путь в исключении $redirect сравнивается точно, другие заглушки хоста не трогает', () => {
+    // Сравнивается правило целиком: у подмены и у запасной блокировки условие одинаковое,
+    // поэтому одно условие не отличит «подмена отменена» от «подмена осталась».
     expect(
-      apply([
+      applyRules([
         '||cdn.com/ima3.js$script,redirect=noopjs',
         '||cdn.com/other.js$script,redirect=noopjs',
         '@@||cdn.com/other.js$redirect',
       ]),
     ).toEqual([
-      { urlFilter: '||cdn.com/ima3.js', resourceTypes: ['script'] },
-      { urlFilter: '||cdn.com/other.js', resourceTypes: ['script'] },
+      expect.objectContaining({
+        action: { type: 'redirect', redirect: { extensionPath: '/war/noop.js' } },
+      }),
+      expect.objectContaining({ action: { type: 'block' } }),
     ]);
   });
 
@@ -101,9 +111,11 @@ describe('исключения модификаторов', () => {
   });
 
   it('исключение с шаблоном без хоста действует на правила с тем же шаблоном', () => {
-    expect(apply(['/prebid.js$script,redirect=noopjs', '@@/prebid.js$redirect'])).toEqual([
-      { urlFilter: '/prebid.js', resourceTypes: ['script'] },
-    ]);
+    expect(
+      applyRules(['/prebid.js$script,redirect=noopjs', '@@/prebid.js$redirect']).map(
+        (rule) => rule.action.type,
+      ),
+    ).toEqual(['block']);
   });
 
   it('@@…$redirect отменяет подмену, но не блокировку', () => {

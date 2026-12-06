@@ -207,6 +207,10 @@ function splitTable(source: WorldTable, offKeys: ReadonlySet<string>): BundlePar
       }
       if (isDynamicKey(key)) {
         push(partFor(ref, true), key, ref);
+        // Исключение с ключом entity, «/re/» или «host>>» нужно и статическому бандлу того же
+        // скриптлета: вызов у него может быть только с обычными хостами, и тогда dyn-часть
+        // пуста и отбрасывается — без этого исключение потерялось бы.
+        if (ref < 0) push(partFor(ref), key, ref);
       } else {
         push(partFor(ref), key, ref);
         // Исключения (~host) для правил entity и «host>>» тоже нужны бандлу dyn.

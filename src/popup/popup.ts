@@ -125,7 +125,12 @@ function renderListsAge(): void {
 async function apply(request: UiRequest): Promise<void> {
   errorEl.hidden = true;
   try {
-    settings = await call(request);
+    settings = await call(request, () => {
+      // Настройки сохранены, но service worker не применил их сразу — повторит при первом
+      // пробуждении. Показываем предупреждение, а не «не удалось».
+      errorEl.textContent = t('errorPending');
+      errorEl.hidden = false;
+    });
     changed = true;
     render();
   } catch (error) {

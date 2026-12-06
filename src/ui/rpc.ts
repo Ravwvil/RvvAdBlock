@@ -11,7 +11,12 @@ import type { Settings } from '../shared/settings.ts';
 import type { FiltersMeta } from '../shared/filters-meta.ts';
 import { FILTERS_META_PATH } from '../shared/filters-meta.ts';
 
-export async function call(request: UiRequest): Promise<Settings> {
+/**
+ * Вызов изменения настроек. Возвращает настройки, которые действуют. Если service worker не смог
+ * применить их сразу (они сохранены, сверка повторится при его следующем пробуждении), вызывает
+ * onPending — страница показывает предупреждение вместо ошибки.
+ */
+export async function call(request: UiRequest, onPending?: () => void): Promise<Settings> {
   let response: UiResponse | undefined;
   try {
     response = await chrome.runtime.sendMessage<UiRequest, UiResponse | undefined>(request);
@@ -20,6 +25,7 @@ export async function call(request: UiRequest): Promise<Settings> {
   }
   if (!response) throw new RpcError('errorUnknown');
   if (!response.ok) throw new RpcError(response.error);
+  if ('pending' in response && response.pending) onPending?.();
   return response.settings;
 }
 

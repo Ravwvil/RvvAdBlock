@@ -13,6 +13,9 @@ import {
 } from './lib/manifest.ts';
 import { ESBUILD_TARGET, listFiles, ROOT, SRC_DIR } from './lib/paths.ts';
 import { YOUTUBE_SCRIPT_FILE } from '../src/shared/youtube.ts';
+import { COSMETIC_META_PATH, shardPath, type CosmeticMeta } from '../src/shared/cosmetic-format.ts';
+import type { FilterListId } from '../src/shared/filter-lists.ts';
+import { SCRIPTLETS_META_PATH, type ScriptletsMeta } from '../src/shared/scriptlets.ts';
 
 const { values } = parseArgs({
   options: {
@@ -90,9 +93,30 @@ function writeManifest(
   return manifest;
 }
 
+/**
+ * Файлы, на которые ссылается код расширения, а не манифест: service worker читает их по путям из
+ * cosmetic/meta.json и scriptlets/meta.json, и рассинхрон имени дал бы ошибку в рантайме.
+ */
+function dataFiles(): string[] {
+  const cosmetic = JSON.parse(
+    readFileSync(join(outDir, COSMETIC_META_PATH), 'utf8'),
+  ) as CosmeticMeta;
+  const scriptlets = JSON.parse(
+    readFileSync(join(outDir, SCRIPTLETS_META_PATH), 'utf8'),
+  ) as ScriptletsMeta;
+  const files = new Set<string>([COSMETIC_META_PATH, SCRIPTLETS_META_PATH]);
+  for (const [list, meta] of Object.entries(cosmetic.lists)) {
+    if (meta.genericFile) files.add(meta.genericFile);
+    if (meta.genericWithout?.file) files.add(meta.genericWithout.file);
+    for (let i = 0; i < cosmetic.shardCount; i++) files.add(shardPath(list as FilterListId, i));
+  }
+  for (const bundle of [...scriptlets.bundles, ...scriptlets.dynamic]) files.add(bundle.file);
+  return [...files];
+}
+
 function verify(manifest: Manifest): void {
   // Скрипт YouTube регистрируется из кода, а не манифестом, поэтому проверяем его отдельно.
-  const files = [...referencedFiles(manifest), YOUTUBE_SCRIPT_FILE];
+  const files = [...referencedFiles(manifest), YOUTUBE_SCRIPT_FILE, ...dataFiles()];
   const missing = files.filter((f) => !existsSync(join(outDir, f)));
   if (missing.length > 0) {
     throw new Error(`В сборке нет файлов, на которые ссылается манифест: ${missing.join(', ')}`);

@@ -14,7 +14,7 @@
 // Помощники у каждого бандла свои: один и тот же файл content script Chrome выполняет во фрейме
 // только один раз, даже если он указан в нескольких регистрациях (и в разных мирах).
 import { findAllowlistEntry, isSiteProtected, restrictToSites } from './site-scope.ts';
-import { hostnameChain, isIPv4, isPatternKey, matchesPattern } from './domain.ts';
+import { hostnameChain, isIpAddress, isPatternKey, matchesPattern } from './domain.ts';
 import type { FilterListId } from './filter-lists.ts';
 import { entitySuffixLabels, hostKeys, type SuffixList } from './psl.ts';
 import type { HostPairs } from './host-pairs.ts';
@@ -89,7 +89,7 @@ export const LEARNED_HOSTS_KEY = 'scriptletHosts';
 /** Шаблоны адресов для хостов (включая поддомены). Отсортированы, как их возвращает Chrome. */
 export function hostPatterns(hosts: readonly string[]): string[] {
   if (hosts.includes(ALL_HOSTS)) return ['http://*/*', 'https://*/*'];
-  const patterns = hosts.map((host) => (isIPv4(host) ? `*://${host}/*` : `*://*.${host}/*`));
+  const patterns = hosts.map((host) => (isIpAddress(host) ? `*://${host}/*` : `*://*.${host}/*`));
   return [...new Set(patterns)].sort();
 }
 

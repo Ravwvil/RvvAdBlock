@@ -257,5 +257,6 @@
   "errorAllowlistFull": { "message": "Список сайтов заполнен (не больше 5000 записей)." },
   "errorForbidden": { "message": "Запрос отклонён." },
   "errorBadRequest": { "message": "Некорректный запрос." },
+  "errorPending": { "message": "Сохранено. Будет применено через мгновение." },
   "errorUnknown": { "message": "Не удалось применить изменение. Попробуйте ещё раз." }
 }

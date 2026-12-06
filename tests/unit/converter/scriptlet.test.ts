@@ -163,6 +163,8 @@ describe('разбор скриптлетов', () => {
       "'body', 'img', 'src=\"x\" onerror=\"go()\"'",
       "'body', 'iframe', 'srcdoc=\"<p>x</p>\"'",
       "'body', 'a', 'href=\"javascript:go()\"'",
+      "'body', 'a', 'href=\"&#106;avascript:go()\"'",
+      "'body', 'iframe', 'src=\"data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==\"'",
     ]) {
       expect(skipOf(rule(args)), args).toEqual({ skip: 'js-injection' });
     }
@@ -182,11 +184,24 @@ describe('разбор скриптлетов', () => {
       '<script>go()</script>',
       '<iframe srcdoc="<b>x</b>"></iframe>',
       '<a href="javascript:go()">x</a>',
+      // Сущности и таб в схеме: браузер их раскодирует, проверка — по нормализованной строке.
+      '<a href="&#106;avascript:go()">x</a>',
+      '<a href="&#x6A;avascript:go()">x</a>',
+      '<a href="java&#9;script:go()">x</a>',
+      '<img src=x onerror=go()>',
+      // data:-документ во фрейме выполняет скрипт в непрозрачном origin.
+      '<iframe src="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=="></iframe>',
+      '<object data="data:text/html,<script>go()</script>"></object>',
     ]) {
       expect(skipOf(`a.com##+js(trusted-create-html, head, ${html})`), html).toEqual({
         skip: 'js-injection',
       });
     }
+    // Разметка без кода — как прежде, вставляется.
+    expect(
+      parse('a.com##+js(trusted-create-html, head, <iframe src="https://ok.example/e"></iframe>)')
+        .scriptlet?.name,
+    ).toBe('trusted-create-html.js');
   });
 
   it('неизвестные и JS-вставки AdGuard пропускаются', () => {

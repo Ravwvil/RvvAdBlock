@@ -256,10 +256,23 @@ describe('buildCosmetic', () => {
     expect(entry(out.shards.get('easylist'), 'example.com')).toEqual({ x: ['div.ad'] });
   });
 
-  it('безусловный общий фильтр перекрывает условный с тем же селектором', () => {
+  it('селектор с исключением на домене не становится безусловным', () => {
+    // «##div.ad» и «~example.com##div.ad»: на example.com элемент скрывать нельзя, как в uBO.
     const out = buildCosmetic([input('easylist', '##div.ad\n~example.com##div.ad')]);
-    expect(out.meta.lists.easylist.conditional).toEqual([]);
-    expect(out.genericCss.get('easylist')).toContain('div.ad');
+    expect(out.genericCss.get('easylist')).not.toContain('div.ad');
+    expect(out.meta.lists.easylist.conditional).toEqual(['div.ad']);
+    expect(entry(out.shards.get('easylist'), 'example.com')).toEqual({ x: ['div.ad'] });
+  });
+
+  it('исключение другого списка делает общий селектор условным — кроме домена исключения', () => {
+    const out = buildCosmetic([
+      input('easylist', '##div.ad\na.com##div.ad'),
+      input('ruadlist', 'a.com#@#div.ad'),
+    ]);
+    expect(out.genericCss.get('easylist') ?? '').not.toContain('div.ad');
+    expect(out.meta.lists.easylist.conditional).toEqual(['div.ad']);
+    // На a.com — и скрытие (из a.com##div.ad), и исключение: при поиске исключение вычитается.
+    expect(entry(out.shards.get('easylist'), 'a.com')).toEqual({ h: ['div.ad'], x: ['div.ad'] });
   });
 
   it('доменные селекторы и исключённые поддомены раскладываются по шардам', () => {

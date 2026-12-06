@@ -51,8 +51,44 @@ const ADG_RE = /^([^\s]*?)#(@?)%#\/\/scriptlet\((.*)\)$/;
 /** AdGuard: «#%#» без «//scriptlet» — произвольный JavaScript. */
 const ADG_JS_RE = /^[^\s]*?#@?%#/;
 
-/** Код в разметке или атрибутах: <script>, обработчик события (on…=), srcdoc, адрес javascript:. */
-const CODE_IN_MARKUP_RE = /<script\b|(?:^|[\s"'/])on\w+\s*=|\bsrcdoc\s*=|javascript:/i;
+/**
+ * Код в разметке или атрибутах: <script>, обработчик события (on…=), srcdoc, адрес javascript:
+ * или data: у элемента, который такой адрес выполняет (iframe, object, embed). Сущности
+ * («&#106;avascript:») и табы внутри схемы раскодируются браузером, поэтому проверка идёт по
+ * нормализованной строке.
+ */
+const HTML_ENTITY_RE = /&#(?:x[0-9a-f]+|\d+);?|&[a-z]+;/gi;
+const ENTITY_MAP: Readonly<Record<string, string>> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  tab: '\t',
+  newline: '\n',
+};
+const CODE_IN_MARKUP_RE =
+  /<script\b|\son[a-z]+\s*=|\bsrcdoc\s*=|(?:javascript|data:text\/html|data:application\/xhtml|data:image\/svg)\s*:/i;
+const URL_BEARING_ELEMENTS_RE =
+  /\b(?:iframe|object|embed)\b[^>]*\b(?:src|data)\s*=\s*["']?\s*data:/i;
+
+/** Строка без HTML-сущностей и управляющих пробелов — как её увидит браузер. */
+function decodeMarkup(value: string): string {
+  const decoded = value.replace(HTML_ENTITY_RE, (entity) => {
+    if (entity.startsWith('&#')) {
+      const code = /^&#x/i.test(entity)
+        ? parseInt(entity.slice(3), 16)
+        : parseInt(entity.slice(2), 10);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : '';
+    }
+    return ENTITY_MAP[entity.slice(1, -1).toLowerCase()] ?? entity;
+  });
+  // Браузер выкидывает табы и переводы строк из схемы URL: «java\tscript:» — это javascript:.
+  return decoded.replace(/[\t\n\r]/g, '');
+}
 
 /**
  * Вызов вставил бы на страницу код из списка — элемент, созданный скриптлетом AdGuard
@@ -62,9 +98,17 @@ const CODE_IN_MARKUP_RE = /<script\b|(?:^|[\s"'/])on\w+\s*=|\bsrcdoc\s*=|javascr
 function injectsCode(name: string, args: readonly string[]): boolean {
   if (name === 'trusted-create-element') {
     const [, tag = '', attributes = ''] = args;
-    return tag.trim().toLowerCase() === 'script' || CODE_IN_MARKUP_RE.test(attributes);
+    const markup = decodeMarkup(attributes);
+    return (
+      tag.trim().toLowerCase() === 'script' ||
+      CODE_IN_MARKUP_RE.test(markup) ||
+      URL_BEARING_ELEMENTS_RE.test(`<${tag} ${markup}>`)
+    );
   }
-  if (name === 'trusted-create-html.js') return CODE_IN_MARKUP_RE.test(args[1] ?? '');
+  if (name === 'trusted-create-html.js') {
+    const markup = decodeMarkup(args[1] ?? '');
+    return CODE_IN_MARKUP_RE.test(markup) || URL_BEARING_ELEMENTS_RE.test(markup);
+  }
   return false;
 }
 

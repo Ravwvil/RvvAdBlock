@@ -86,6 +86,21 @@ function createChromeMock(options: ChromeMockOptions = {}) {
       }
       return Promise.resolve();
     }),
+    remove: vi.fn((keys: string | string[]) => {
+      const changes: Record<string, { oldValue?: unknown }> = {};
+      for (const key of Array.isArray(keys) ? keys : [keys]) {
+        if (key in store) {
+          changes[key] = { oldValue: store[key] };
+          delete store[key];
+        }
+      }
+      if (Object.keys(changes).length > 0) {
+        for (const listener of storageChanged.listeners) {
+          (listener as (c: typeof changes, area: string) => void)(changes, name);
+        }
+      }
+      return Promise.resolve();
+    }),
   });
   const scriptIndex = (id: string): number => state.contentScripts.findIndex((s) => s.id === id);
 

@@ -7,8 +7,7 @@
 // Данные — vendor/psl/public_suffix_list.dat; сборка превращает их в psl.json (scripts/lib/psl.ts),
 // service worker загружает его лениво (src/background/psl.ts). Здесь — формат и чистые функции,
 // общие для сборки, service worker и тестов: список всегда передаётся параметром.
-import { isIPv4 } from './domain.ts';
-import { hostnameChain } from './domain.ts';
+import { hostnameChain, isIPv4 } from './domain.ts';
 
 export const PSL_PATH = 'psl.json';
 

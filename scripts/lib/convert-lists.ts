@@ -31,7 +31,10 @@ import {
   entityBlockIdRange,
   type EntityRulesFile,
 } from '../../src/shared/entity-rules.ts';
-import { MAX_NUMBER_OF_UNSAFE_DYNAMIC_RULES } from '../../src/shared/dnr-limits.ts';
+import {
+  MAX_NUMBER_OF_REGEX_RULES,
+  MAX_NUMBER_OF_UNSAFE_DYNAMIC_RULES,
+} from '../../src/shared/dnr-limits.ts';
 import { POPUPS_DIR, popupListPath } from '../../src/shared/popups.ts';
 import { PSL_PATH } from '../../src/shared/psl.ts';
 import type { RulesetResource } from './manifest.ts';
@@ -213,6 +216,18 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
     throw new Error(
       `Шаблонов правил для entity ${entityRules.templates.length} — больше лимита динамических ` +
         `правил (${MAX_NUMBER_OF_UNSAFE_DYNAMIC_RULES}).`,
+    );
+  }
+  // Лимит regex-правил у динамического набора свой (MAX_NUMBER_OF_REGEX_RULES), отдельный от
+  // статических rulesets.
+  const regexTemplates = entityRules.templates.filter((t) => {
+    const condition = t.rule.condition as { regexFilter?: unknown };
+    return typeof condition.regexFilter === 'string';
+  }).length;
+  if (regexTemplates > MAX_NUMBER_OF_REGEX_RULES) {
+    throw new Error(
+      `Regex-шаблонов для entity ${regexTemplates} — больше лимита regex-правил ` +
+        `(${MAX_NUMBER_OF_REGEX_RULES}).`,
     );
   }
 

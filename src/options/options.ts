@@ -272,18 +272,33 @@ function showStatus(status: HTMLElement, text: string, kind: 'ok' | 'error' = 'o
   status.textContent = text;
 }
 
-/** Отправляет запрос и показывает итог; прежнее сообщение в status при этом стирается. */
-async function apply(request: UiRequest, status: HTMLElement): Promise<boolean> {
+/** Итог запроса: применён, сохранён но применится позже, не выполнен. */
+type ApplyResult = 'ok' | 'pending' | 'error';
+
+/**
+ * Отправляет запрос; прежнее сообщение в status при этом стирается. При pending показывает
+ * предупреждение — его нельзя затирать сообщением об успехе, поэтому итог нужно проверить.
+ */
+async function apply(request: UiRequest, status: HTMLElement): Promise<ApplyResult> {
   status.textContent = '';
+  let pending = false;
   try {
-    settings = await call(request);
-    render();
-    return true;
+    settings = await call(request, () => {
+      pending = true;
+    });
   } catch (error) {
     showStatus(status, t(errorCode(error)), 'error');
     render();
-    return false;
+    return 'error';
   }
+  render();
+  if (pending) showStatus(status, t('errorPending'), 'error');
+  return pending ? 'pending' : 'ok';
+}
+
+/** Сообщение об успехе — только если настройка и правда применена сразу. */
+function applied(result: ApplyResult, status: HTMLElement, text: string): void {
+  if (result === 'ok') showStatus(status, text);
 }
 
 for (const { button, type } of toggles) {
@@ -321,9 +336,9 @@ form.addEventListener('submit', (event) => {
     return;
   }
   const add = settings.mode === 'selected' ? 'enableSite' : 'allowSite';
-  void apply({ type: add, host: parsed.host }, allowlistStatus).then((ok) => {
-    if (!ok) return;
-    showStatus(allowlistStatus, listText('added', label));
+  void apply({ type: add, host: parsed.host }, allowlistStatus).then((result) => {
+    if (result === 'error') return;
+    applied(result, allowlistStatus, listText('added', label));
     input.value = '';
     input.focus();
   });
@@ -336,9 +351,9 @@ allowlistItems.addEventListener('click', (event) => {
   // Куда вернуть фокус после удаления: на следующую запись, иначе — на поле ввода.
   const index = currentList().indexOf(host);
   const remove = settings.mode === 'selected' ? 'removeSiteEntry' : 'removeAllowlistEntry';
-  void apply({ type: remove, host }, allowlistStatus).then((ok) => {
-    if (!ok) return;
-    showStatus(allowlistStatus, listText('removed', toUnicodeHostname(host)));
+  void apply({ type: remove, host }, allowlistStatus).then((result) => {
+    if (result === 'error') return;
+    applied(result, allowlistStatus, listText('removed', toUnicodeHostname(host)));
     const buttons = allowlistItems.querySelectorAll<HTMLButtonElement>('button[data-host]');
     (buttons[Math.min(index, buttons.length - 1)] ?? input).focus();
   });
@@ -349,9 +364,7 @@ listsItems.addEventListener('change', (event) => {
   const id = filtersMeta.lists.find((l) => l.id === checkbox.dataset.list)?.id;
   if (!id) return;
   void apply({ type: 'setRulesetEnabled', id, enabled: checkbox.checked }, listsStatus).then(
-    (ok) => {
-      if (ok) showStatus(listsStatus, t('listsSaved'));
-    },
+    (result) => applied(result, listsStatus, t('listsSaved')),
   );
 });
 
@@ -417,9 +430,9 @@ byId('backup-apply').addEventListener('click', () => {
   const imported = pendingImport;
   if (!imported) return;
   closeImport();
-  void apply({ type: 'importSettings', settings: imported }, backupStatus).then((ok) => {
-    if (ok) showStatus(backupStatus, t('backupImported'));
-  });
+  void apply({ type: 'importSettings', settings: imported }, backupStatus).then((result) =>
+    applied(result, backupStatus, t('backupImported')),
+  );
 });
 
 // Изменения из popup (или другой вкладки настроек) сразу отражаются здесь.

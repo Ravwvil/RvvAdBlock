@@ -97,7 +97,12 @@ export interface SiteInfoRequest {
 
 /** Коды ошибок совпадают с ключами локализации в _locales. */
 export type ErrorCode =
-  'errorInvalidHost' | 'errorAllowlistFull' | 'errorForbidden' | 'errorBadRequest' | 'errorUnknown';
+  | 'errorInvalidHost'
+  | 'errorAllowlistFull'
+  | 'errorForbidden'
+  | 'errorBadRequest'
+  | 'errorPending'
+  | 'errorUnknown';
 
 /** Ошибка с кодом: service worker превращает её в ответ, страница — в текст для пользователя. */
 export class RpcError extends Error {
@@ -110,4 +115,10 @@ export class RpcError extends Error {
 
 export type UiResponse =
   | { readonly ok: true; readonly settings: Settings }
+  /**
+   * Настройки сохранены, но применить их сразу не удалось (например, не читался файл пакета):
+   * страница показывает их как действующие с предупреждением, service worker повторяет
+   * сверку при следующем пробуждении.
+   */
+  | { readonly ok: true; readonly settings: Settings; readonly pending: true }
   | { readonly ok: false; readonly error: ErrorCode };

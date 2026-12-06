@@ -3,7 +3,7 @@
 import { MAX_ALLOWLIST_ENTRIES, parseAllowlistInput } from '../shared/allowlist.ts';
 import { isSameOrSubdomain } from '../shared/domain.ts';
 import { RpcError, type UiRequest } from '../shared/messages.ts';
-import { normalizeSettings, type Settings } from '../shared/settings.ts';
+import { normalizeSettings, RECONCILE_PENDING_KEY, type Settings } from '../shared/settings.ts';
 import { findAllowlistEntry } from '../shared/site-scope.ts';
 import type { Schedule } from './queue.ts';
 import { reconcile } from './reconcile.ts';
@@ -75,22 +75,39 @@ function applyRequest(settings: Settings, request: UiRequest): Settings {
   }
 }
 
+/** Настройки после запроса и применены ли они целиком (pending — сверка не завершилась). */
+export interface SettingsChange {
+  readonly settings: Settings;
+  readonly pending: boolean;
+}
+
 /**
  * Меняет настройки в общей очереди. Запрос выбирается по текущим настройкам уже в очереди, чтобы
  * два быстрых нажатия не приняли решение по одному и тому же состоянию. Возвращает настройки после
  * запроса или null, если choose решил ничего не менять.
+ *
+ * Сбой сверки не отменяет запрос: настройки уже сохранены и верны, а сверка идемпотентна —
+ * страница видит действующие настройки, а service worker повторяет сверку при следующем пробуждении
+ * (RECONCILE_PENDING_KEY, resumePendingReconcile в index.ts).
  */
-export function changeSettings(
+export async function changeSettings(
   schedule: Schedule,
   choose: (current: Settings) => UiRequest | null,
-): Promise<Settings | null> {
+): Promise<SettingsChange | null> {
   return schedule(async () => {
     const current = await loadSettings();
     const request = choose(current);
     if (!request) return null;
-    if (request.type === 'getSettings') return current;
+    if (request.type === 'getSettings') return { settings: current, pending: false };
     const next = await saveSettings(applyRequest(current, request));
-    await reconcile(next);
-    return next;
+    try {
+      await reconcile(next);
+      await chrome.storage.session.remove(RECONCILE_PENDING_KEY);
+      return { settings: next, pending: false };
+    } catch (error) {
+      console.error('Настройки сохранены, но применить их сразу не удалось:', error);
+      await chrome.storage.session.set({ [RECONCILE_PENDING_KEY]: true });
+      return { settings: next, pending: true };
+    }
   });
 }

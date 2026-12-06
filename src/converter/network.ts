@@ -119,9 +119,6 @@ export interface NetworkConversionOptions {
   readonly resolveRedirect?: RedirectResolver;
 }
 
-/** Максимальная длина исходника regex: грубая защита от лимита 2 КБ после компиляции в RE2. */
-const MAX_REGEX_SOURCE_LENGTH = 200;
-
 /** Типы, к которым $removeparam применяется, если в фильтре типы не указаны. */
 const REMOVEPARAM_DEFAULT_TYPES: readonly ResourceType[] = [
   'main_frame',
@@ -138,7 +135,8 @@ const HOST_EXCEPTION_PATTERN_RE = /^\|\|([a-z0-9._-]+)(?:\^|\/)?\|?$/;
 /** То же для entity: «||site.*^» — сайт на любом домене верхнего уровня. */
 const ENTITY_EXCEPTION_PATTERN_RE = /^\|\|([a-z0-9._-]+)\.\*(?:\^|\/)?\|?$/;
 function convertRegex(body: string): DnrCondition | Skip {
-  if (body.length > MAX_REGEX_SOURCE_LENGTH) return skip('regex-too-long');
+  // Длину исходника не ограничиваем: настоящий предел — 2 КБ скомпилированного RE2 — проверяет
+  // isRegexSupported в Chromium (filters:update), а не число символов.
   // RE2 не поддерживает lookahead/lookbehind, атомарные группы, обратные ссылки и possessive-квантификаторы.
   if (/\(\?[=!]|\(\?<[=!]|\(\?>|\\[1-9]|\\k<|[*+?}]\+/.test(body)) {
     return skip('regex-unsupported');

@@ -298,4 +298,16 @@ describe('условия запроса: $denyallow, $to, $method, $all, $strict
   it('$strict3p → thirdParty (сужение)', () => {
     expect(rules('||a.com^$strict3p')[0]?.condition.domainType).toBe('thirdParty');
   });
+
+  it('$reason=… и $___ — аннотации, на правило не влияют', () => {
+    // uBO помечает причины блокировки; фильтр без них терялся целиком.
+    expect(rules('||adjust.com^$doc,reason=tracker')).toEqual([
+      {
+        priority: 1,
+        action: { type: 'block' },
+        condition: { urlFilter: '||adjust.com^', resourceTypes: ['main_frame'] },
+      },
+    ]);
+    expect(rules('||a.com^$script,__')).toHaveLength(rules('||a.com^$script').length);
+  });
 });

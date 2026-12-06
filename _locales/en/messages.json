@@ -252,5 +252,6 @@
   "errorAllowlistFull": { "message": "The site list is full (up to 5000 entries)." },
   "errorForbidden": { "message": "Request rejected." },
   "errorBadRequest": { "message": "Invalid request." },
+  "errorPending": { "message": "Saved. Will be applied in a moment." },
   "errorUnknown": { "message": "Couldn't apply the change. Please try again." }
 }

@@ -274,6 +274,8 @@ export function parseOptions(list: readonly string[]): ParsedOptions | Skip {
     }
     // «$_», «$___» — пустой модификатор AdGuard/uBO для читаемости, ничего не значит.
     if (/^_+$/.test(name)) continue;
+    // «$reason=tracker» (uBO) — аннотация для составителей списков, на действие не влияет.
+    if (name === 'reason') continue;
     switch (name) {
       case 'document':
         // $~document у блокирующего правила ничего не меняет: DNR по умолчанию не трогает main_frame.

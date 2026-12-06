@@ -156,6 +156,15 @@ async function specificData(scope: CosmeticScope): Promise<Omit<CosmeticPlan, 'f
 }
 
 /**
+ * Вставка CSS в документ. Пока читаются остальные данные, документ может исчезнуть (переход,
+ * закрытие вкладки) — отказ до allSettled не должен остаться необработанным, поэтому промис
+ * никогда не отклоняется.
+ */
+function insertCss(injection: chrome.scripting.CSSInjection): Promise<void> {
+  return chrome.scripting.insertCSS({ ...injection, origin: 'USER' }).catch(() => undefined);
+}
+
+/**
  * Какие стили вставить в документ с хостом frameHost внутри вкладки с хостом topHost.
  * Возвращает null, если косметика на этой странице не применяется.
  */
@@ -204,7 +213,7 @@ export async function handleCosmeticRequest(
   // Общий CSS вставляем сразу, не дожидаясь шардов с доменными селекторами.
   const files = genericFiles(scope);
   if (files.length > 0) {
-    injections.push(chrome.scripting.insertCSS({ target, files, origin: 'USER' }));
+    injections.push(insertCss({ target, files }));
   }
   const { css, procedural } = await specificData(scope);
   const useProcedural = procedural.length > 0 && !!token && PROCEDURAL_TOKEN_RE.test(token);
@@ -215,7 +224,7 @@ export async function handleCosmeticRequest(
       )
     : '';
   if (css || markers) {
-    injections.push(chrome.scripting.insertCSS({ target, css: css + markers, origin: 'USER' }));
+    injections.push(insertCss({ target, css: css + markers }));
   }
   // Документ мог уже исчезнуть (переход, закрытие вкладки) — это не ошибка.
   await Promise.allSettled(injections);

@@ -109,6 +109,23 @@ describe('writeScriptletBundles', () => {
     // Код других скриптлетов в общий бандл не попадает.
     expect(code).not.toContain('function setConstant(');
   });
+
+  it('исключение с ключом entity попадает и в статический бандл того же скриптлета', async () => {
+    // Вызов — с обычным хостом, исключение — «site.*#@#+js(…)»: dyn-части нет, и без
+    // исключения в статическом бандле вызов на example.com остался бы, вопреки uBO.
+    const { meta } = await writeScriptletBundles(
+      dir,
+      [
+        { id: 'ublock', filters: filters('example.com##+js(set, x, 1)') },
+        { id: 'adguardru', filters: filters('example.*#@#+js(set, x, 1)') },
+      ],
+      library,
+      { excludedHosts: [] },
+    );
+    expect(meta.dynamic).toEqual([]);
+    const set = tableOf('scriptlets/ublock/main-set-constant.js');
+    expect(Object.fromEntries(set.hosts)).toEqual({ 'example.com': [0], 'example.*': [~0] });
+  });
 });
 
 describe('скриптлеты AdGuard, которых нет в uBO', () => {

@@ -14,7 +14,12 @@ import { expandIncludes, type TextFetcher } from './lib/includes.ts';
 import { ROOT } from './lib/paths.ts';
 import { updatePslVendor } from './lib/psl.ts';
 import { listTextProblem, writeRawList } from './lib/raw-lists.ts';
-import { verifyRegexesInChromium, writeRegexSupport } from './lib/regex-support.ts';
+import {
+  readRegexSupport,
+  regexKey,
+  verifyRegexesInChromium,
+  writeRegexSupport,
+} from './lib/regex-support.ts';
 import { updateUboVendor } from './lib/ubo-vendor.ts';
 import { updateYoutubeRules, YOUTUBE_RULES_FILE } from './lib/youtube-rules.ts';
 
@@ -85,10 +90,18 @@ async function verifyRegexes(): Promise<void> {
   process.stdout.write(`Проверяю ${candidates.length} regex-правил в Chromium … `);
   const verified = await verifyRegexesInChromium(candidates);
   if (!verified) {
-    console.warn(
-      'Chromium недоступен (выполните `npx playwright install chromium`). ' +
-        'Непроверенные regex-правила не попадут в сборку.',
-    );
+    // Без проверки новые regex выпадут из сборки — молча терять правила нельзя. Если проверять
+    // нечего (всё уже в regex-support.json), обновление продолжается.
+    const known = readRegexSupport(RAW_DIR)?.results ?? {};
+    const unverified = candidates.filter((check) => !(regexKey(check) in known));
+    if (unverified.length > 0) {
+      throw new Error(
+        'Chromium недоступен (выполните `npx playwright install chromium`): ' +
+          `${unverified.length} regex-правил не проверены, сборка потеряла бы их. Первый: ` +
+          `${unverified[0]?.regex}`,
+      );
+    }
+    console.warn('Chromium недоступен, но новых regex-правил нет — проверка не нужна.');
     return;
   }
   writeRegexSupport(RAW_DIR, {
@@ -125,7 +138,7 @@ const afterLists: readonly Step[] = [verifyRegexes, convert, trackYoutubeRules];
  * Что делает каждое значение --only. Обновление чужого кода в vendor/ списки не трогает, и
  * наоборот: обновление одного списка не меняет vendor/.
  */
-const PLANS: Readonly<Record<string, readonly Step[]>> = {
+const PLANS: Readonly<Record<string, readonly Step[] | undefined>> = {
   psl: [updatePsl],
   ubo: [updateUbo],
   adguard: [updateAdguard],
@@ -140,11 +153,15 @@ const { only } = values;
 let plan: readonly Step[];
 if (only === undefined) {
   plan = [updatePsl, () => downloadLists(FILTER_LISTS), updateUbo, updateAdguard, ...afterLists];
-} else if (PLANS[only]) {
+} else if (Object.hasOwn(PLANS, only) && PLANS[only]) {
   plan = PLANS[only];
 } else {
-  const lists = FILTER_LISTS.filter((list) => list.id === only);
-  if (lists.length === 0) throw new Error(`Неизвестное значение --only: ${only}`);
-  plan = [() => downloadLists(lists), ...afterLists];
+  const list = FILTER_LISTS.find((candidate) => candidate.id === only);
+  if (!list) throw new Error(`Неизвестное значение --only: ${only}`);
+  if (list.custom) {
+    console.log(`Список «${list.title}» лежит в репозитории и не скачивается.`);
+    process.exit(0);
+  }
+  plan = [() => downloadLists([list]), ...afterLists];
 }
 for (const step of plan) await step();

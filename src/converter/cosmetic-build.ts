@@ -131,7 +131,9 @@ export function buildCosmetic(inputs: readonly CosmeticInput[]): CosmeticOutput 
   const shards = new Map<FilterListId, Shard[]>();
   const stats = new Map<FilterListId, CosmeticListStats>();
 
-  // 2. Каждый список отдельно: его можно выключить независимо от других.
+  // 2. Каждый список отдельно — так его можно выключить. Исключения других списков при этом
+  //    применяются к его селекторам на сборке (см. ниже), поэтому выключение списка с
+  //    исключением не возвращает скрытие (README, «Исключения запекаются при сборке»).
   for (const [inputIndex, input] of inputs.entries()) {
     const generic = new Set<string>();
     const conditional = new Set<string>();
@@ -164,9 +166,19 @@ export function buildCosmetic(inputs: readonly CosmeticInput[]): CosmeticOutput 
       }
       for (const domain of f.exclude) addTo(except, domain, f.selector);
     }
-    // Селектор может быть одновременно безусловным (из одного фильтра) и условным (из другого):
-    // тогда условный вариант лишний — он и так скрыт на всех сайтах.
-    for (const selector of generic) conditional.delete(selector);
+    // Селектор может быть одновременно безусловным (из одного фильтра) и условным (из другого).
+    // Условие может быть двух видов: «~dom##sel» — на dom его скрывать нельзя, поэтому селектор
+    // уходит из безусловных в условные; «#@#sel» из другого списка — исключение ставит тот список,
+    // и безусловный вариант остаётся (у uBO общий фильтр без доменов тоже не действует там, где
+    // есть исключение, — это даёт ownSelectors ниже).
+    for (const selector of conditional) {
+      if (exceptedSelectors.has(selector)) continue;
+      if ([...except.values()].some((set) => set.has(selector))) {
+        generic.delete(selector);
+      } else {
+        conditional.delete(selector);
+      }
+    }
 
     // Исключения других списков нужны только для селекторов этого списка.
     const ownSelectors = new Set<string>(conditional);

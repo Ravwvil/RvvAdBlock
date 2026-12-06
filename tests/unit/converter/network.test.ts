@@ -355,8 +355,15 @@ describe('регулярные выражения', () => {
     },
   );
 
-  it('слишком длинный regex пропускается', () => {
-    expect(skipped(`/${'a'.repeat(300)}/`, { verifyRegex: allowAll }).skip).toBe('regex-too-long');
+  it('длинный regex не отбрасывается по числу символов — решает isRegexSupported', () => {
+    // Предел — 2 КБ скомпилированного RE2, его проверяет Chromium. 300 символов «a» — это
+    // примерно 300 байт, проходит; изменивший вердикт верификатор отбрасывает правило.
+    expect(convert(`/${'a'.repeat(300)}/`, { verifyRegex: allowAll }).rules).toHaveLength(1);
+    expect(
+      skipped(`/${'a'.repeat(300)}/`, {
+        verifyRegex: () => skip('regex-unsupported', 'memoryLimitExceeded'),
+      }).skip,
+    ).toBe('regex-unsupported');
   });
 
   it('некорректный regex пропускается', () => {

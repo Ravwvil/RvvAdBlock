@@ -79,6 +79,36 @@ export function isSameOrSubdomain(host: string, domain: string): boolean {
   return host === domain || host.endsWith('.' + domain);
 }
 
+/**
+ * Хост из пользовательского ввода (белый список): как httpHostOf, но принимает и голый хост —
+ * в том числе одну метку («localhost», «intranet») и IP-адреса в любой записи («0177.0.0.1»
+ * → «127.0.0.1», «[::1]» — со скобками, как у DNR и в match patterns). Фильтры списков так не
+ * пишут — для них остаётся toAsciiHostname.
+ */
+export function userHostOf(raw: string): string | null {
+  const text = raw.trim();
+  // Скобки допустимы только вокруг IPv6 целиком (тогда «:» внутри — часть адреса, а не порт).
+  const bracketed = /^\[[^\]]+\]$/.test(text);
+  const inner = bracketed ? text.slice(1, -1) : text;
+  if (inner === '' || (bracketed && !inner.includes(':'))) return null;
+  if (FORBIDDEN_HOST_CHARS_RE.test(bracketed ? inner.replaceAll(':', '') : inner)) return null;
+  try {
+    const { hostname } = new URL(`http://${text}/`);
+    if (hostname === '') return null;
+    // URL превращает «1», «1.2.3» и «0x7f.1» в IPv4, которого пользователь не писал.
+    const looksLikeIpv4 = /^\d+\.\d+\.\d+\.\d+$/.test(text);
+    if (isIPv4(hostname) && !looksLikeIpv4) return null;
+    return hostname;
+  } catch {
+    return null;
+  }
+}
+
+/** IP-адрес (IPv4 или IPv6 в скобках): шаблон адреса — без «*.». */
+export function isIpAddress(host: string): boolean {
+  return isIPv4(host) || (host.startsWith('[') && host.endsWith(']'));
+}
+
 /** Хост адреса http(s) без завершающей точки; null — адрес другого вида или некорректный. */
 export function httpHostOf(url: string | undefined): string | null {
   if (!url) return null;

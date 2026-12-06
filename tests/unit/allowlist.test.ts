@@ -13,6 +13,12 @@ describe('parseAllowlistInput', () => {
     ['http://example.com:8080/', 'example.com'],
     ['http://пример.рф/', 'xn--e1afmkfd.xn--p1ai'],
     ['192.168.1.10', '192.168.1.10'],
+    ['0177.0.0.1', '127.0.0.1'],
+    // Домен из одной метки и IPv6 — локальные серверы разработчика.
+    ['localhost', 'localhost'],
+    ['http://localhost:5173/app', 'localhost'],
+    ['http://[::1]:3000/', '[::1]'],
+    ['[::1]', '[::1]'],
   ])('«%s» → %s', (input, host) => {
     expect(parseAllowlistInput(input)).toEqual({ ok: true, host });
   });
@@ -26,10 +32,10 @@ describe('parseAllowlistInput', () => {
     ['example.com:8080', 'port'],
     ['example.com/path', 'path'],
     ['example.com?q', 'path'],
-    ['localhost', 'invalid'],
     ['exa mple.com', 'invalid'],
+    ['a b', 'invalid'],
+    ['1', 'invalid'],
     ['-bad-.com', 'invalid'],
-    ['http://[::1]/', 'invalid'],
   ])('«%s» → ошибка %s', (input, error) => {
     expect(parseAllowlistInput(input)).toEqual({ ok: false, error });
   });

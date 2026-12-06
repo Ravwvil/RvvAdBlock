@@ -122,4 +122,13 @@ describe('canonicalAllowlistHost', () => {
     expect(canonicalAllowlistHost('www.example.com')).toBe('example.com');
     expect(canonicalAllowlistHost('www.com')).toBe('www.com');
   });
+
+  it('одна метка, IPv4 в любой записи и IPv6 — со скобками, как у DNR', () => {
+    expect(canonicalAllowlistHost('localhost')).toBe('localhost');
+    expect(canonicalAllowlistHost('0177.0.0.1')).toBe('127.0.0.1');
+    expect(canonicalAllowlistHost('[::1]')).toBe('[::1]');
+    expect(canonicalAllowlistHost('::1')).toBeNull();
+    expect(canonicalAllowlistHost('my_project.localhost')).toBe('my_project.localhost');
+    expect(canonicalAllowlistHost('*.com')).toBeNull();
+  });
 });

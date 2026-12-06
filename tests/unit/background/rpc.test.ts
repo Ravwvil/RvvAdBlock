@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { UiResponse } from '../../../src/shared/messages.ts';
-import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
+import {
+  defaultSettings,
+  RECONCILE_PENDING_KEY,
+  SETTINGS_KEY,
+  type Settings,
+} from '../../../src/shared/settings.ts';
 import { YOUTUBE_SCRIPT_ID } from '../../../src/shared/youtube.ts';
-import { installChromeMock, type ChromeMock } from '../helpers/chrome-mock.ts';
+import { installChromeMock, servePackageFiles, type ChromeMock } from '../helpers/chrome-mock.ts';
 import {
   DEFAULT_LIST_IDS as DEFAULT_IDS,
   defaultListsExcept as allExcept,
@@ -240,17 +245,54 @@ describe('импорт настроек', () => {
     expect(stored().sites).toEqual([]);
   });
 
-  it.each([{ type: 'importSettings' }, { type: 'importSettings', settings: 'text' }])(
-    'некорректный запрос %j отклоняется',
-    async (message) => {
-      await expect(handle(message)).resolves.toEqual({ ok: false, error: 'errorBadRequest' });
-    },
-  );
+  it.each([
+    { type: 'importSettings' },
+    { type: 'importSettings', settings: 'text' },
+    // Неполный объект нормализация дополнила бы умолчаниями — все настройки сбросились бы.
+    { type: 'importSettings', settings: {} },
+    { type: 'importSettings', settings: { enabled: false } },
+    { type: 'importSettings', settings: { enabled: false, sites: 'a.com' } },
+  ])('некорректный запрос %j отклоняется', async (message) => {
+    await expect(handle(message)).resolves.toEqual({ ok: false, error: 'errorBadRequest' });
+  });
+
+  it('настройки прежней версии без новых полей принимаются', async () => {
+    const { mode, popups, ...old } = imported();
+    const settings = await settingsOf(handle({ type: 'importSettings', settings: old }));
+    expect(settings.popups).toBe(true);
+    expect(settings.allowlist).toEqual(['bank.example']);
+  });
 
   it('от content script не принимается', async () => {
     await expect(
       handle({ type: 'importSettings', settings: imported() }, CONTENT_SCRIPT),
     ).resolves.toEqual({ ok: false, error: 'errorForbidden' });
     expect(mock.chrome.storage.local.set).not.toHaveBeenCalled();
+  });
+});
+
+describe('сбой сверки при изменении настроек', () => {
+  it('настройки сохранены и возвращены с pending; метка в storage.session', async () => {
+    // Файл шаблонов правил для entity не читается — шаг сверки с ним падает.
+    servePackageFiles(
+      new Map([
+        ['entity-rules.json', undefined],
+        ['scriptlets/meta.json', { bundles: [], dynamic: [], excludedHosts: [] }],
+      ]),
+    );
+    const response = await handle({ type: 'allowSite', host: 'example.com' });
+    expect(response).toMatchObject({ ok: true, pending: true });
+    expect((response as { settings: Settings }).settings.allowlist).toEqual(['example.com']);
+    expect(stored().allowlist).toEqual(['example.com']);
+    expect(mock.state.session[RECONCILE_PENDING_KEY]).toBe(true);
+  });
+
+  it('успешная сверка снимает метку', async () => {
+    mock.state.session[RECONCILE_PENDING_KEY] = true;
+    await expect(handle({ type: 'allowSite', host: 'example.com' })).resolves.toMatchObject({
+      ok: true,
+      settings: { allowlist: ['example.com'] },
+    });
+    expect(mock.state.session[RECONCILE_PENDING_KEY]).toBeUndefined();
   });
 });

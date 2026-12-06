@@ -1,7 +1,7 @@
 // Схема настроек в chrome.storage.local. Это единственный источник правды:
 // service worker может быть остановлен в любой момент и при следующем запуске
 // восстанавливает состояние DNR отсюда.
-import { toAsciiHostname } from './domain.ts';
+import { isIpAddress, isValidHostname, userHostOf } from './domain.ts';
 import { FILTER_LIST_IDS, FILTER_LISTS, type FilterListId } from './filter-lists.ts';
 import type { SiteMode } from './site-scope.ts';
 
@@ -50,15 +50,24 @@ export function defaultSettings(): Settings {
   };
 }
 
+/** Ключ chrome.storage.session: сверка настроек с DNR и регистрациями не завершилась — повторить. */
+export const RECONCILE_PENDING_KEY = 'reconcilePending';
+
 /** Списки, включённые в настройках, в порядке приоритета (общий выключатель не учитывается). */
 export function enabledLists(settings: Pick<Settings, 'rulesets'>): FilterListId[] {
   return FILTER_LIST_IDS.filter((id) => settings.rulesets[id]);
 }
 
-/** Приводит запись белого списка к каноническому виду: punycode, нижний регистр, без «www.». */
+/**
+ * Приводит запись белого списка к каноническому виду: punycode, нижний регистр, без «www.».
+ * В отличие от фильтров списков, принимает домен из одной метки («localhost», «intranet») и
+ * IP-адреса, включая IPv6, — иначе с локального сервера разработчика не снять защиту.
+ */
 export function canonicalAllowlistHost(host: string): string | null {
-  const ascii = toAsciiHostname(host);
-  if (!ascii) return null;
+  const ascii = userHostOf(host);
+  if (!ascii || (!isIpAddress(ascii) && !isValidHostname(ascii, { allowSingleLabel: true }))) {
+    return null;
+  }
   return ascii.startsWith('www.') && ascii.split('.').length > 2 ? ascii.slice(4) : ascii;
 }
 

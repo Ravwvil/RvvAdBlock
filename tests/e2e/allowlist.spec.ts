@@ -59,6 +59,35 @@ test.describe('белый список', () => {
     expect(await extension.dynamicRules()).toEqual([]);
   });
 
+  test('локальный сервер разработчика: localhost, поддомен и IPv6', async ({ extension }) => {
+    const options = await extension.context.newPage();
+    await options.goto(extension.optionsUrl());
+    const input = options.locator('#allowlist-input');
+    const cases: readonly (readonly [string, string])[] = [
+      ['http://localhost:5173/app', 'localhost'],
+      ['[::1]', '[::1]'],
+      ['0177.0.0.1', '127.0.0.1'],
+    ];
+    for (const [value, entry] of cases) {
+      await input.fill(value);
+      await input.press('Enter');
+      await expect(options.locator('#allowlist-items li').filter({ hasText: entry })).toHaveCount(
+        1,
+      );
+    }
+    // DNR принимает и одну метку, и IPv6 в скобках — правило области действия строится.
+    await expect
+      .poll(() => extension.dynamicRules())
+      .toContainEqual(
+        expect.objectContaining({
+          id: 1,
+          condition: expect.objectContaining({
+            requestDomains: ['127.0.0.1', '[::1]', 'localhost'],
+          }),
+        }),
+      );
+  });
+
   test('переключатель «Защита на этом сайте» в popup', async ({ extension, server }) => {
     const site = await openTestPage(extension.context, server);
     const tabId = await extension.tabIdOf(site);

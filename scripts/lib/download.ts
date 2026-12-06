@@ -30,7 +30,15 @@ function proxyFor(url: URL): URL | null {
       host === entry.replace(/^\./, '') ||
       host.endsWith('.' + entry.replace(/^\./, '')),
   );
-  return bypass ? null : new URL(proxy.includes('://') ? proxy : `http://${proxy}`);
+  if (bypass) return null;
+  const parsed = new URL(proxy.includes('://') ? proxy : `http://${proxy}`);
+  // Туннель строится обычным CONNECT к HTTP-прокси; TLS-прокси здесь не поддерживается.
+  if (parsed.protocol !== 'http:') {
+    throw new Error(
+      `Прокси ${parsed.protocol}//${parsed.host} не поддерживается: ожидается http:// (HTTPS_PROXY=http://…)`,
+    );
+  }
+  return parsed;
 }
 
 /** Открывает туннель CONNECT через HTTP-прокси. */
@@ -43,7 +51,7 @@ function openTunnel(proxy: URL, target: URL): Promise<Socket> {
     }
     const req = httpRequest({
       host: proxy.hostname,
-      port: proxy.port || 80,
+      port: proxy.port || '80',
       method: 'CONNECT',
       path: `${target.hostname}:443`,
       headers,
@@ -83,18 +91,32 @@ async function getOnce(url: URL): Promise<{ status: number; location?: string; b
     options.createConnection = () => tlsConnect({ socket: tunnel, servername: url.hostname });
   }
   return new Promise((resolve, reject) => {
+    // timeout в RequestOptions — только на простой сокета: сервер, который капает по байту,
+    // не даст ему сработать. Общий предел на весь запрос — отдельным таймером.
     const req = httpsRequest(url, options, (res) => {
       const chunks: Buffer[] = [];
       res.on('data', (chunk: Buffer) => chunks.push(chunk));
       res.once('end', () => {
         const result = { status: res.statusCode ?? 0, body: Buffer.concat(chunks) };
         const location = res.headers.location;
-        resolve(location ? { ...result, location } : result);
+        settle(undefined, location ? { ...result, location } : result);
       });
-      res.once('error', reject);
+      res.once('error', (error) => settle(error));
     });
+    const deadline = setTimeout(
+      () => req.destroy(new Error(`Таймаут запроса ${url.href} (больше ${TIMEOUT_MS / 1000} с)`)),
+      TIMEOUT_MS,
+    );
+    const settle = (
+      error: Error | undefined,
+      value?: { status: number; location?: string; body: Buffer },
+    ) => {
+      clearTimeout(deadline);
+      if (error) reject(error);
+      else if (value) resolve(value);
+    };
     req.once('timeout', () => req.destroy(new Error(`Таймаут запроса ${url.href}`)));
-    req.once('error', reject);
+    req.once('error', (error) => settle(error));
     req.end();
   });
 }

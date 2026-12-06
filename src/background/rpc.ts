@@ -13,9 +13,13 @@ export async function handleUiRequest(
   if (!isExtensionPage(sender)) return { ok: false, error: 'errorForbidden' };
   if (!isUiRequest(message)) return { ok: false, error: 'errorBadRequest' };
   try {
-    const settings = await changeSettings(schedule, () => message);
+    const change = await changeSettings(schedule, () => message);
     // null changeSettings возвращает, только когда запроса нет, — здесь он есть всегда.
-    return settings ? { ok: true, settings } : { ok: false, error: 'errorUnknown' };
+    return change
+      ? change.pending
+        ? { ok: true, settings: change.settings, pending: true }
+        : { ok: true, settings: change.settings }
+      : { ok: false, error: 'errorUnknown' };
   } catch (error) {
     if (error instanceof RpcError) return { ok: false, error: error.code };
     console.error('Ошибка обработки запроса', message.type, error);

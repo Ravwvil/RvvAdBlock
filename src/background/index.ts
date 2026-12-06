@@ -17,6 +17,7 @@ import {
 import { handleUiRequest } from './rpc.ts';
 import { handleDynamicScriptlets } from './scriptlets.ts';
 import { isExtensionPage } from './sender.ts';
+import { RECONCILE_PENDING_KEY } from '../shared/settings.ts';
 import { hasStoredSettings, loadSettings, saveSettings } from './settings-store.ts';
 import { siteInfo } from './site-info.ts';
 
@@ -27,7 +28,23 @@ function syncState(reason: string): void {
   schedule(async () => {
     if (!(await hasStoredSettings())) await saveSettings(await loadSettings());
     await reconcile(await loadSettings());
+    await chrome.storage.session.remove(RECONCILE_PENDING_KEY);
   }).catch((error: unknown) => console.error(`Не удалось применить настройки (${reason}):`, error));
+}
+
+/**
+ * Прошлая сверка настроек не завершилась (settings-change.ts) — довыполняем её при первом же
+ * пробуждении service worker: переменная сбрасывается при каждой его остановке.
+ */
+let awakened = true;
+function resumePendingReconcile(): void {
+  if (!awakened) return;
+  awakened = false;
+  schedule(async () => {
+    const stored = await chrome.storage.session.get(RECONCILE_PENDING_KEY);
+    if (stored[RECONCILE_PENDING_KEY] === true) await reconcile(await loadSettings());
+    await chrome.storage.session.remove(RECONCILE_PENDING_KEY);
+  }).catch((error: unknown) => console.error('Не удалось повторить сверку настроек:', error));
 }
 
 // Установка и обновление: набор включённых rulesets после обновления берётся из манифеста,
@@ -37,6 +54,7 @@ chrome.runtime.onStartup.addListener(() => syncState('onStartup'));
 
 // Вкладка, открытая страницей, может оказаться всплывающим окном с рекламой.
 chrome.tabs.onCreated.addListener((tab) => {
+  resumePendingReconcile();
   handleTabCreated(tab, schedule).catch((error: unknown) =>
     console.error('Ошибка проверки всплывающего окна:', error),
   );
@@ -44,6 +62,7 @@ chrome.tabs.onCreated.addListener((tab) => {
 
 // Сочетание клавиш: включить или выключить защиту на сайте вкладки.
 chrome.commands.onCommand.addListener((command, tab) => {
+  resumePendingReconcile();
   handleCommand(command, tab, schedule).catch((error: unknown) =>
     console.error('Ошибка выполнения сочетания клавиш:', error),
   );
@@ -56,6 +75,7 @@ function refreshAction(sender: chrome.runtime.MessageSender): void {
 }
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+  resumePendingReconcile();
   if (isActionRefresh(message)) {
     // Страница показана без новой загрузки документа или защита на ней не работает (см.
     // src/content/action.ts). Ответа отправитель не ждёт.
