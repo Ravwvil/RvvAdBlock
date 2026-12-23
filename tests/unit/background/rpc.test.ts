@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ENTITY_HOSTS_KEY } from '../../../src/shared/entity-rules.ts';
 import type { UiResponse } from '../../../src/shared/messages.ts';
 import {
   defaultSettings,
@@ -274,6 +275,7 @@ describe('импорт настроек', () => {
 describe('сбой сверки при изменении настроек', () => {
   it('настройки сохранены и возвращены с pending; метка в storage.session', async () => {
     // Файл шаблонов правил для entity не читается — шаг сверки с ним падает.
+    mock.state.storage[ENTITY_HOSTS_KEY] = [['site.*', 'site.com']];
     servePackageFiles(
       new Map([
         ['entity-rules.json', undefined],

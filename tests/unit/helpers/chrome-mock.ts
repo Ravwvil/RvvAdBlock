@@ -139,7 +139,13 @@ function createChromeMock(options: ChromeMockOptions = {}) {
         state.enabledRulesets = next;
         return Promise.resolve();
       }),
-      getDynamicRules: vi.fn(() => Promise.resolve(structuredClone(state.dynamicRules))),
+      getDynamicRules: vi.fn((filter?: chrome.declarativeNetRequest.GetRulesFilter) =>
+        Promise.resolve(
+          structuredClone(
+            state.dynamicRules.filter((r) => !filter?.ruleIds || filter.ruleIds.includes(r.id)),
+          ),
+        ),
+      ),
       updateDynamicRules: vi.fn((update: chrome.declarativeNetRequest.UpdateRuleOptions) => {
         const remove = new Set(update.removeRuleIds ?? []);
         state.dynamicRules = state.dynamicRules.filter((r) => !remove.has(r.id));

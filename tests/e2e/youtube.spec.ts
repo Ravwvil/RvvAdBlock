@@ -236,13 +236,10 @@ test.describe('блокировка плеера YouTube за блокировщ
       );
       // Ещё несколько контрольных тиков: зацикленный автомат добавил бы перезапросы.
       await steadyPage.waitForTimeout(2500);
-      steady = await steadyPage.evaluate(
-        () =>
-          ({
-            calls: (window as unknown as { __calls: unknown[][] }).__calls,
-            body: (window as unknown as { __ytResult: PlayerResult }).__ytResult.body,
-          }),
-      );
+      steady = await steadyPage.evaluate(() => ({
+        calls: (window as unknown as { __calls: unknown[][] }).__calls,
+        body: (window as unknown as { __ytResult: PlayerResult }).__ytResult.body,
+      }));
     } finally {
       await steadyPage.close();
     }

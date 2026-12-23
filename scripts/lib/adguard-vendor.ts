@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ScriptletInfo } from '../../src/converter/scriptlet.ts';
-import { ROOT } from './paths.ts';
+import { isMacMetadata, ROOT } from './paths.ts';
 import { DYNAMIC_CODE_RE } from './scriptlet-bundles.ts';
 import type { ScriptletLibrary } from './ubo-vendor.ts';
 import {
@@ -65,7 +65,7 @@ export function loadAdguardScriptlets(): ReadonlyMap<string, AdguardScriptlet> {
   const dir = join(ADGUARD_DIR, SCRIPTLETS_DIR);
   const byName = new Map<string, AdguardScriptlet>();
   for (const file of readdirSync(dir).sort()) {
-    if (NOT_SCRIPTLETS.has(file)) continue;
+    if (isMacMetadata(file) || NOT_SCRIPTLETS.has(file)) continue;
     const text = readFileSync(join(dir, file), 'utf8');
     const names = /export const (\w+)Names\s*=\s*\[([\s\S]*?)\];/.exec(text);
     const exportName = names?.[1];

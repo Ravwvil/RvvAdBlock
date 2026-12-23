@@ -16,8 +16,8 @@ export interface RawListMeta {
   readonly id: FilterListId;
   readonly title: string;
   readonly sourceUrl: string;
-  /** Момент скачивания (ISO 8601, UTC). */
-  readonly downloadedAt: string;
+  /** Момент скачивания (ISO 8601, UTC). У собственного списка даты скачивания нет. */
+  readonly downloadedAt: string | null;
   /** Значение `! Version:` из заголовка списка, если есть. */
   readonly version: string | null;
   /** Значение `! Last modified:` (или `! TimeUpdated:` у AdGuard) из заголовка списка. */
@@ -68,9 +68,7 @@ export function parseListHeader(text: string): Map<string, string> {
 
 /**
  * Собственный список (filters/custom/<id>.txt): один файл вместо пары «текст + метаданные».
- * Версия и дата изменения — из заголовка списка. Скачан он никогда, поэтому downloadedAt —
- * момент сборки: возраст списков в popup считается по самому старому, и свой список его не
- * увеличивает.
+ * Версия и дата изменения — из заголовка списка. Дата сборки в пакет не попадает.
  */
 function readCustomList(list: FilterListDefinition): RawList {
   const textPath = join(CUSTOM_LISTS_DIR, `${list.id}.txt`);
@@ -84,7 +82,7 @@ function readCustomList(list: FilterListDefinition): RawList {
       id: list.id,
       title: list.title,
       sourceUrl: list.sourceUrl,
-      downloadedAt: new Date().toISOString(),
+      downloadedAt: null,
       version: header.get('version') ?? null,
       lastModified: header.get('last modified') ?? null,
       sha256: sha256(Buffer.from(text, 'utf8')),
@@ -110,10 +108,14 @@ export function readRawList(dir: string, id: FilterListId): RawList {
         `(нужен доступ в интернет) или восстановите файлы из git.`,
     );
   }
-  return {
-    meta: JSON.parse(readFileSync(metaPath, 'utf8')) as RawListMeta,
-    text: readFileSync(textPath, 'utf8'),
-  };
+  const meta = JSON.parse(readFileSync(metaPath, 'utf8')) as RawListMeta;
+  const bytes = readFileSync(textPath);
+  if (meta.id !== id || bytes.length !== meta.bytes || sha256(bytes) !== meta.sha256) {
+    throw new Error(
+      `Список ${textPath} не совпадает с ${id}.meta.json. Проверьте версии файлов и окончания строк.`,
+    );
+  }
+  return { meta, text: bytes.toString('utf8') };
 }
 
 /**

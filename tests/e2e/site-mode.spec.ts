@@ -164,8 +164,13 @@ test.describe('режим «только на выбранных сайтах»'
     const before = await openPopup(fresh, site);
     await expect(before.locator('#blocked-count')).not.toHaveText('…');
     await expect(before.locator('#youtube-hint')).toBeHidden();
-    // Сочетание клавиш — во всплывающей подсказке переключателя сайта.
-    await expect(before.locator('#site-toggle')).toHaveAttribute('title', /Alt\+Shift\+S/);
+    // В подсказке показываем именно то сочетание, которое назначил браузер.
+    const title = await before.evaluate(async () => {
+      const command = (await chrome.commands.getAll()).find((c) => c.name === 'toggle-site');
+      if (!command?.shortcut) throw new Error('Сочетание клавиш не назначено');
+      return chrome.i18n.getMessage('popupShortcut', command.shortcut);
+    });
+    await expect(before.locator('#site-toggle')).toHaveAttribute('title', title);
     await before.close();
 
     // Плеер YouTube на включённом сайте, а сам YouTube не включён — скрипт для него не работает.

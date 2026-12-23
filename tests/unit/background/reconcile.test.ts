@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ENTITY_HOSTS_KEY, ENTITY_RULE_ID_BASE } from '../../../src/shared/entity-rules.ts';
 import { FILTER_LIST_IDS, type FilterListId } from '../../../src/shared/filter-lists.ts';
 import { NO_ROOM_KEY } from '../../../src/shared/rulesets-status.ts';
 import type { Settings } from '../../../src/shared/settings.ts';
@@ -18,8 +19,6 @@ async function setup(enabledRulesets: string[]): Promise<void> {
   ({ reconcile } = await import('../../../src/background/reconcile.ts'));
 }
 
-/** Списки, включённые по умолчанию (два списка AdGuard по умолчанию выключены). */
-
 /** Списки по умолчанию, кроме перечисленных. */
 const rulesetsWithout = (...off: FilterListId[]): Settings['rulesets'] =>
   Object.fromEntries(
@@ -27,9 +26,34 @@ const rulesetsWithout = (...off: FilterListId[]): Settings['rulesets'] =>
   ) as Record<FilterListId, boolean>;
 
 describe('reconcile: шаги независимы', () => {
+  it('пустой список сайтов и нет запомненных хостов — очищает старые правила без чтения пакета', async () => {
+    await setup([]);
+    mock.state.dynamicRules.push({
+      id: ENTITY_RULE_ID_BASE,
+      action: { type: 'block' },
+      condition: {},
+    });
+    mock.state.contentScripts.push({
+      id: 'rvv-sl-old',
+      matches: ['*://*.example.com/*'],
+      js: ['old.js'],
+    });
+    await reconcile(settings({ mode: 'selected', sites: [] }));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(mock.state.contentScripts).toEqual([]);
+    expect(mock.state.dynamicRules.map((rule) => rule.id)).toEqual([1]);
+    expect(mock.chrome.declarativeNetRequest.getDynamicRules).toHaveBeenCalledWith({
+      ruleIds: [1],
+    });
+    expect(mock.chrome.scripting.getRegisteredContentScripts).toHaveBeenCalledWith({
+      ids: [YOUTUBE_SCRIPT_ID],
+    });
+  });
+
   it('сбой одного шага не оставляет без сверки остальные; ошибка выходит наружу', async () => {
     await setup([]);
     // Файл шаблонов правил для entity не читается — как повреждённый пакет.
+    mock.state.storage[ENTITY_HOSTS_KEY] = [['site.*', 'site.com']];
     servePackageFiles(
       new Map([
         ['entity-rules.json', undefined],
@@ -192,6 +216,15 @@ describe('reconcile: скрипт для рекламы в плеере YouTube'
     registered()?.matches?.reverse();
     await reconcile(settings());
     expect(mock.chrome.scripting.updateContentScripts).not.toHaveBeenCalled();
+  });
+
+  it('восстанавливает регистрацию, которая перестала сохраняться между сессиями', async () => {
+    await reconcile(settings());
+    const script = registered();
+    if (!script) throw new Error('Скрипт YouTube не зарегистрирован');
+    script.persistAcrossSessions = false;
+    await reconcile(settings());
+    expect(registered()?.persistAcrossSessions).toBe(true);
   });
 
   it.each([

@@ -21,6 +21,12 @@ describe('userAgentWithStrategy', () => {
     expect(userAgentWithStrategy(UA, 'channel')).toBe(UA.replace('x64)', 'x64; channel)'));
   });
 
+  it('сохраняет платформу macOS и вставляет метку только в первую пару скобок', () => {
+    const mac =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko)';
+    expect(userAgentWithStrategy(mac, 'inline')).toBe(mac.replace('10_15_7)', '10_15_7; inline)'));
+  });
+
   it('без стратегии — исходный userAgent', () => {
     expect(userAgentWithStrategy(UA, null)).toBe(UA);
     expect(userAgentWithStrategy('нестандартный', 'yahi')).toBe('нестандартный');

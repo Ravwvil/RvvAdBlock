@@ -4,8 +4,7 @@
 import { hostnameChain } from './domain.ts';
 
 /**
- * Где работает защита: «selected» — только на сайтах из списка sites (по умолчанию: на остальных
- * расширение ничего не делает и не замедляет их), «all» — везде, кроме белого списка.
+ * «selected» — только на сайтах из списка sites (по умолчанию), «all» — везде, кроме белого списка.
  */
 export type SiteMode = 'selected' | 'all';
 
@@ -19,30 +18,50 @@ export interface SiteScope {
 
 /** Самая специфичная запись списка сайтов, которая покрывает host (сам домен или родительский). */
 export function findAllowlistEntry(host: string, allowlist: readonly string[]): string | null {
-  const entries = new Set(allowlist);
+  if (allowlist.length === 0) return null;
+  // Для одного хоста во фрейме достаточно нескольких поисков без копии всего списка.
   for (const candidate of hostnameChain(host.toLowerCase())) {
-    if (entries.has(candidate)) return candidate;
+    if (allowlist.includes(candidate)) return candidate;
   }
   return null;
 }
 
-/**
- * Какие из хостов относятся к включённым сайтам (для шаблонов регистрации скриптов в режиме
- * «selected»): хост внутри сайта (сам сайт или его поддомен) остаётся как есть; если же сайт —
- * поддомен хоста (правило для yandex.ru, включён music.yandex.ru), берётся сам сайт.
- */
+/** Один индекс на всю сверку регистраций. Список сайтов может содержать тысячи записей. */
+export function indexSites(sites: readonly string[]) {
+  const entries = new Set(sites);
+  const children = new Map<string, string[]>();
+  for (const site of entries) {
+    for (const parent of hostnameChain(site).slice(1)) {
+      const group = children.get(parent);
+      if (group) group.push(site);
+      else children.set(parent, [site]);
+    }
+  }
+  const covers = (host: string): boolean => {
+    for (let rest = host; rest !== '';) {
+      if (entries.has(rest)) return true;
+      const dot = rest.indexOf('.');
+      if (dot === -1) return false;
+      rest = rest.slice(dot + 1);
+    }
+    return false;
+  };
+  const subdomains = (host: string): readonly string[] => children.get(host) ?? [];
+  // Берём более узкий домен каждой пары. Например, для правила yandex.ru и включённого
+  // music.yandex.ru шаблон ограничиваем music.yandex.ru.
+  const restrict = (hosts: readonly string[]): string[] => {
+    const out = new Set<string>();
+    for (const host of hosts) {
+      if (covers(host)) out.add(host);
+      for (const site of subdomains(host)) out.add(site);
+    }
+    return [...out].sort();
+  };
+  return { covers, subdomains, restrict };
+}
+
 export function restrictToSites(hosts: readonly string[], sites: readonly string[]): string[] {
-  if (sites.length === 0) return [];
-  const siteSet = new Set(sites);
-  const hostSet = new Set(hosts);
-  const out = new Set<string>();
-  for (const host of hosts) {
-    if (hostnameChain(host).some((parent) => siteSet.has(parent))) out.add(host);
-  }
-  for (const site of sites) {
-    if (hostnameChain(site).some((parent) => hostSet.has(parent))) out.add(site);
-  }
-  return [...out].sort();
+  return indexSites(sites).restrict(hosts);
 }
 
 /**

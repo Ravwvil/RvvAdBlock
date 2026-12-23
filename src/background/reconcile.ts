@@ -108,9 +108,9 @@ function sameRule(
 /** Управляет только своим правилом (id 1): остальные динамические правила — для entity. */
 async function reconcileScope(settings: Settings): Promise<void> {
   const desired = scopeRule(settings);
-  const current = (await chrome.declarativeNetRequest.getDynamicRules()).find(
-    (rule) => rule.id === SCOPE_RULE_ID,
-  );
+  const [current] = await chrome.declarativeNetRequest.getDynamicRules({
+    ruleIds: [SCOPE_RULE_ID],
+  });
   const upToDate = desired === null ? !current : !!current && sameRule(current, desired);
   if (upToDate) return;
   // Удаление и добавление в одном вызове — атомарно.
@@ -123,7 +123,7 @@ async function reconcileScope(settings: Settings): Promise<void> {
 /** Скрипт для рекламы в плеере YouTube: зарегистрирован, только когда он нужен. */
 async function reconcileYoutube(settings: Settings): Promise<void> {
   const desired = youtubeScript(settings);
-  await syncContentScripts((id) => id === YOUTUBE_SCRIPT_ID, desired ? [desired] : []);
+  await syncContentScripts(YOUTUBE_SCRIPT_ID, desired ? [desired] : []);
 }
 
 /**

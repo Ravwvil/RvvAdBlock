@@ -1,6 +1,6 @@
 // Лимиты chrome.declarativeNetRequest.
 // Источник: https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest
-// Сверено с документацией 23.09.2026. Значения продублированы здесь, потому что сборка
+// Сверено с документацией 23.12.2026. Значения продублированы здесь, потому что сборка
 // выполняется в Node, где объекта chrome нет. При обновлении Chrome — сверить заново.
 
 /** Максимум статических rulesets в "rule_resources". */

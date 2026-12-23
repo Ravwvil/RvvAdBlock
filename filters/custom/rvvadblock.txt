@@ -3,7 +3,7 @@
 ! Description: Собственные правила RvvAdBlock: то, чего ещё нет во встроенных списках.
 ! Version: 1
 ! Last modified: 2026-12-06
-! Homepage: https://github.com/rawilkazeev/RvvAdBlock
+! Homepage: https://github.com/Ravwvil/RvvAdBlock
 ! License: GPL-3.0-or-later
 !
 ! Плеер cdnvideohub (animego.me и другие сайты): преролл приходит обёрткой VAST, а сами

@@ -1,12 +1,16 @@
-# Атрибуция списков фильтров
+# Источники RvvAdBlock
 
-RvvAdBlock включает правила, полученные из перечисленных ниже списков фильтров.
-Списки скачиваются на этапе сборки (`npm run filters:update`) и **изменяются**: их фильтры
-конвертируются в формат правил `chrome.declarativeNetRequest` и в CSS для скрытия элементов,
-а фильтры, которые не поддерживаются (`$popup`, `$replace`, HTML-фильтры и т. п.), удаляются.
-Директивы `!#include` заменяются содержимым включаемых файлов, из ветвей `!#if` остаются только
-правила для Chromium MV3. Производные правила распространяются на условиях лицензий исходных
-списков.
+Расширение включает производные правила из перечисленных ниже списков.
+Скрипт `npm run filters:update` загружает исходники и раскрывает директивы
+`!#include`. При сборке остаются ветви `!#if` для Chromium MV3.
+Конвертер создаёт сетевые правила `chrome.declarativeNetRequest`, CSS, таблицы
+процедурных фильтров, вызовов скриптлетов и всплывающих окон `$popup`.
+Неподдерживаемые конструкции, включая `$replace` и HTML-фильтры, пропускаются.
+Производные правила распространяются на условиях лицензий исходных списков.
+
+В репозитории текст GNU GPL v3 находится в [LICENSE](../LICENSE).
+В пакете расширения он доступен под именем `licenses/GPL-3.0.txt`.
+Полный перечень лицензий можно открыть в настройках в разделе «О расширении».
 
 ## EasyList
 
@@ -14,14 +18,14 @@ RvvAdBlock включает правила, полученные из переч
 - Источник: <https://easylist.to/easylist/easylist.txt>
 - Лицензия: GNU GPL v3 или более поздняя **либо** Creative Commons Attribution-ShareAlike 3.0
   Unported или более поздняя (по выбору) — <https://easylist.to/pages/licence.html>.
-  Тексты: [GPL-3.0.txt](GPL-3.0.txt), [CC-BY-SA-3.0.txt](CC-BY-SA-3.0.txt).
+  Тексты: [GNU GPL v3](../LICENSE), [CC-BY-SA-3.0.txt](CC-BY-SA-3.0.txt).
 
 ## EasyPrivacy
 
 - Авторы: The EasyList authors — <https://easylist.to/>
 - Источник: <https://easylist.to/easylist/easyprivacy.txt>
 - Лицензия: как у EasyList (GPLv3+ или CC BY-SA 3.0+).
-  Тексты: [GPL-3.0.txt](GPL-3.0.txt), [CC-BY-SA-3.0.txt](CC-BY-SA-3.0.txt).
+  Тексты: [GNU GPL v3](../LICENSE), [CC-BY-SA-3.0.txt](CC-BY-SA-3.0.txt).
 
 ## RU AdList
 
@@ -45,7 +49,7 @@ RvvAdBlock включает правила, полученные из переч
 - Источник: <https://filters.adtidy.org/extension/chromium-mv3/filters/1.txt> (сборка списка для
   Chromium MV3)
 - Лицензия: GNU GPL v3 — <https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE>.
-  Текст: [GPL-3.0.txt](GPL-3.0.txt).
+  Текст: [GNU GPL v3](../LICENSE).
 
 ## uBlock filters
 
@@ -55,7 +59,7 @@ RvvAdBlock включает правила, полученные из переч
   `filters-2026.txt`, `ubo-link-shorteners.txt`); их полный перечень — в
   `filters/raw/ublock.meta.json`.
 - Лицензия: GNU GPL v3 — <https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE>.
-  Текст: [GPL-3.0.txt](GPL-3.0.txt).
+  Текст: [GNU GPL v3](../LICENSE).
 
 ## uBlock filters – Quick fixes
 
@@ -95,13 +99,13 @@ RvvAdBlock включает правила, полученные из переч
   - AdGuard Mobile Ads filter — <https://filters.adtidy.org/extension/chromium-mv3/filters/11.txt>;
   - AdGuard URL Tracking filter — <https://filters.adtidy.org/extension/chromium-mv3/filters/17.txt>.
 - Лицензия: GNU GPL v3 — <https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE>.
-  Текст: [GPL-3.0.txt](GPL-3.0.txt).
+  Текст: [GNU GPL v3](../LICENSE).
 
 ## Собственный список RvvAdBlock
 
-Несколько правил написаны в самом проекте (\`filters/custom/rvvadblock.txt\`) и распространяются
+Несколько правил написаны в самом проекте (`filters/custom/rvvadblock.txt`) и распространяются
 на условиях лицензии расширения — GNU GPL v3 или более поздней. Они закрывают то, чего ещё нет
-в перечисленных списках; когда правило появляется в основном списке, свою копию убирают.
+в перечисленных списках. При появлении правила в основном списке свою копию убирают.
 
 ## Не включены
 
@@ -113,9 +117,8 @@ RvvAdBlock включает правила, полученные из переч
 
 - Авторы: Raymond Hill (gorhill) и участники проекта uBlock Origin — <https://github.com/gorhill/uBlock>
 - Лицензия: GNU GPL v3 или более поздняя — <https://github.com/gorhill/uBlock/blob/master/LICENSE.txt>.
-  Текст: [GPL-3.0.txt](GPL-3.0.txt).
-- Что входит в пакет **без изменений** (каталог `vendor/ubo/` репозитория, версия и sha256 каждого
-  файла — в `vendor/ubo/meta.json`):
+  Текст: [GNU GPL v3](../LICENSE).
+- Исходники в `vendor/ubo/` сохранены без изменений. Версия и SHA-256 каждого файла приведены в `vendor/ubo/meta.json`. Сборка использует следующие материалы.
   - заглушки для `$redirect` из `src/web_accessible_resources/` (в пакете — `web_accessible_resources/`):
     пустые скрипты, VAST/VMAP, картинки, аудио и видео, имитации SDK Google IMA, GPT, AdSense,
     Google Analytics и др.;
@@ -127,9 +130,9 @@ RvvAdBlock включает правила, полученные из переч
 
 - Авторы: AdGuard Software Ltd. и участники проекта — <https://github.com/AdguardTeam/Scriptlets>
 - Лицензия: GNU GPL v3 — <https://github.com/AdguardTeam/Scriptlets/blob/master/LICENSE>.
-  Текст: [GPL-3.0.txt](GPL-3.0.txt).
-- Что входит в пакет **без изменений** (каталог `vendor/adguard/` репозитория, версия и sha256
-  каждого файла — в `vendor/adguard/meta.json`): функции скриптлетов из `src/scriptlets/` и их
+  Текст: [GNU GPL v3](../LICENSE).
+- Исходники в `vendor/adguard/` сохранены без изменений. Версия и SHA-256 приведены в
+  `vendor/adguard/meta.json`. В пакет включены функции скриптлетов из `src/scriptlets/` и их
   вспомогательные функции из `src/helpers/` — только те, которые нужны правилам списков и которых
   нет в uBlock Origin (`prevent-element-src-loading`, `hide-in-shadow-dom`, `trusted-json-set` и
   др.). В пакете они лежат внутри бандлов `scriptlets/<список>/…`; источник кода назван в первой
@@ -152,7 +155,7 @@ RvvAdBlock включает правила, полученные из переч
 
 Логика встроенного скрипта для YouTube (`src/youtube/`, в пакете — `youtube.js`) перенесена в
 TypeScript из правил uBlock Origin для YouTube в списках uBlock filters и uBlock filters – Quick fixes
-(сентябрь 2026): `set`, `json-prune`, `trusted-replace-fetch-response`,
+(сентябрь и октябрь 2026): `set`, `json-prune`, `trusted-replace-fetch-response`,
 `trusted-replace-xhr-response`, `json-prune-xhr-response`, `nano-stb`, `rmnt`,
 `trusted-prevent-dom-bypass`, `trusted-edit-inbound-object` и `rpnt` для скрипта `serverContract`.
 Авторы правил — Raymond Hill и участники проекта uAssets, лицензия — GNU GPL v3

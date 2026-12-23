@@ -4,14 +4,22 @@
 
 type Registration = chrome.scripting.RegisteredContentScript;
 
+function sameStrings(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((value, i) => value === b[i]);
+}
+
+/** Обычно оба массива уже отсортированы. Копии нужны только при другом порядке шаблонов. */
+function samePatterns(a: readonly string[] = [], b: readonly string[] = []): boolean {
+  return a.length === b.length && (sameStrings(a, b) || sameStrings([...a].sort(), [...b].sort()));
+}
+
 /** Сравнение по смыслу: Chrome возвращает шаблоны отсортированными и может опустить поля. */
 function sameRegistration(a: Registration, b: Registration): boolean {
-  const set = (value: readonly string[] | undefined): string =>
-    JSON.stringify([...(value ?? [])].sort());
   return (
-    JSON.stringify(a.js ?? []) === JSON.stringify(b.js ?? []) &&
-    set(a.matches) === set(b.matches) &&
-    set(a.excludeMatches) === set(b.excludeMatches) &&
+    sameStrings(a.js ?? [], b.js ?? []) &&
+    samePatterns(a.matches, b.matches) &&
+    samePatterns(a.excludeMatches, b.excludeMatches) &&
+    (a.persistAcrossSessions ?? true) === (b.persistAcrossSessions ?? true) &&
     (a.runAt ?? 'document_idle') === (b.runAt ?? 'document_idle') &&
     !!a.allFrames === !!b.allFrames &&
     !!a.matchOriginAsFallback === !!b.matchOriginAsFallback &&
@@ -24,12 +32,14 @@ function sameRegistration(a: Registration, b: Registration): boolean {
  * изменившиеся обновляет. Чужие регистрации и те, что не изменились, не трогает.
  */
 export async function syncContentScripts(
-  owned: (id: string) => boolean,
+  owned: string | ((id: string) => boolean),
   desired: readonly Registration[],
 ): Promise<void> {
-  const current = (await chrome.scripting.getRegisteredContentScripts()).filter((script) =>
-    owned(script.id),
-  );
+  // Для одного скрипта не запрашиваем у Chrome тысячи шаблонов всех остальных.
+  const current =
+    typeof owned === 'string'
+      ? await chrome.scripting.getRegisteredContentScripts({ ids: [owned] })
+      : (await chrome.scripting.getRegisteredContentScripts()).filter((script) => owned(script.id));
   const currentById = new Map(current.map((script) => [script.id, script]));
   const desiredIds = new Set(desired.map((script) => script.id));
 

@@ -25,12 +25,13 @@ export function listsAge(
   enabled: readonly FilterListId[],
   now: number,
 ): ListsAge | null {
-  const times = lists
-    .filter((list) => enabled.includes(list.id))
-    .map((list) => Date.parse(list.downloadedAt))
-    .filter((time) => !Number.isNaN(time));
-  if (times.length === 0) return null;
-  const downloadedAt = Math.min(...times);
+  let downloadedAt = Infinity;
+  for (const list of lists) {
+    if (!list.downloadedAt || !enabled.includes(list.id)) continue;
+    const time = Date.parse(list.downloadedAt);
+    if (time < downloadedAt) downloadedAt = time;
+  }
+  if (!Number.isFinite(downloadedAt)) return null;
   // Часы компьютера могут отставать от даты сборки — отрицательного возраста не бывает.
   const days = Math.max(0, Math.floor((now - downloadedAt) / DAY_MS));
   return { downloadedAt, days, stale: days >= STALE_AFTER_DAYS };

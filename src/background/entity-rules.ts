@@ -39,15 +39,12 @@ type Rule = chrome.declarativeNetRequest.Rule;
  * Трогает только свои правила (id от ENTITY_RULE_ID_BASE) и только те, что изменились.
  */
 export async function reconcileEntityRules(settings: Settings): Promise<void> {
-  const desired = settings.enabled
-    ? // Шаблон из пакета — данные той же формы, что правило DNR, но без id и доменов.
-      (entityDynamicRules(
-        (await loadEntityRules()).file,
-        enabledLists(settings),
-        await loadHostPairs(ENTITY_HOSTS_KEY),
-        await loadSuffixList(),
-      ) as Rule[])
-    : [];
+  const known = settings.enabled ? await loadHostPairs(ENTITY_HOSTS_KEY) : [];
+  let desired: Rule[] = [];
+  if (known.length > 0) {
+    const [{ file }, suffixes] = await Promise.all([loadEntityRules(), loadSuffixList()]);
+    desired = entityDynamicRules(file, enabledLists(settings), known, suffixes) as Rule[];
+  }
   const current = (await chrome.declarativeNetRequest.getDynamicRules()).filter(
     (rule) => rule.id >= ENTITY_RULE_ID_BASE,
   );

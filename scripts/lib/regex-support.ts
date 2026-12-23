@@ -1,5 +1,5 @@
 // Проверка regex-правил в настоящем Chromium через chrome.declarativeNetRequest.isRegexSupported.
-// Статически предсказать лимит памяти RE2 (2 КБ после компиляции) нельзя, поэтому
+// Статически предсказать, уложится ли выражение в лимит памяти RE2, нельзя, поэтому
 // `npm run filters:update` проверяет каждый regex и сохраняет результат в regex-support.json.
 // Сборка читает этот файл и не включает непроверенные или неподдерживаемые regex.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

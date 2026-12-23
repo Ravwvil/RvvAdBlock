@@ -205,7 +205,7 @@ export const FILTER_LISTS: readonly FilterListDefinition[] = [
     title: 'RvvAdBlock',
     // Собственные правила: то, чего ещё нет во встроенных списках (filters/custom/rvvadblock.txt).
     sourceUrl: '',
-    homepage: 'https://github.com/rawilkazeev/RvvAdBlock',
+    homepage: 'https://github.com/Ravwvil/RvvAdBlock',
     authors: 'RvvAdBlock',
     license: 'GPL-3.0-or-later',
     licenseFiles: ['GPL-3.0.txt'],

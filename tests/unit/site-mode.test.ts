@@ -59,6 +59,19 @@ describe('isSiteProtected', () => {
 });
 
 describe('restrictToSites', () => {
+  it('сохраняет пересечение вложенных записей без повторов и совпадений по части имени', () => {
+    const sites = ['a.test', 'm.a.test', 'x.m.a.test', 'deep.n.b.test', 'nota.test', '[::1]'];
+    const hosts = ['a.test', 'm.a.test', 'img.a.test', 'b.test', 'n.b.test', '[::1]'];
+    expect(restrictToSites(hosts, sites)).toEqual([
+      '[::1]',
+      'a.test',
+      'deep.n.b.test',
+      'img.a.test',
+      'm.a.test',
+      'x.m.a.test',
+    ]);
+  });
+
   it('оставляет хосты внутри включённых сайтов; для родительского хоста берёт сам сайт', () => {
     const hosts = ['yandex.ru', 'mail.yandex.ru', 'vk.com', 'a.b.example.com'];
     expect(restrictToSites(hosts, ['music.yandex.ru'])).toEqual(['music.yandex.ru']);

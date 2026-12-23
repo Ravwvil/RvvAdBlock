@@ -148,8 +148,10 @@ function renderAllowlist(): void {
 function listMetaLine(list: FilterListMeta): HTMLElement {
   const parts: string[] = [];
   if (list.version) parts.push(t('aboutVersion', list.version));
-  const modified = list.lastModified ?? new Date(list.downloadedAt).toLocaleString(t('langCode'));
-  parts.push(t('listsModified', modified));
+  const modified =
+    list.lastModified ??
+    (list.downloadedAt && new Date(list.downloadedAt).toLocaleString(t('langCode')));
+  if (modified) parts.push(t('listsModified', modified));
   parts.push(t('listsRules', formatNumber(list.ruleCount)));
   const line = h('p', { class: 'list-item__meta', id: `list-${list.id}-meta` }, parts.join(' · '));
   line.append(

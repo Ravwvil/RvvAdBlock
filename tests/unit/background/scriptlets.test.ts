@@ -143,6 +143,7 @@ describe('handleDynamicScriptlets', () => {
   it('без подходящих ключей и на сайте из белого списка ничего не внедряет', async () => {
     const { handleDynamicScriptlets } = await import('../../../src/background/scriptlets.ts');
     await handleDynamicScriptlets(sender('https://other.org/'), runNow);
+    expect(mock.chrome.storage.local.get).not.toHaveBeenCalledWith('scriptletHosts');
     await mock.chrome.storage.local.set({
       settings: { ...defaultSettings(), mode: 'all', allowlist: ['fmovies.to'] },
     });

@@ -5,7 +5,12 @@ build/
 artifacts/
 test-results/
 *.log
+# Служебные файлы Finder и AppleDouble на внешних дисках.
+.DS_Store
+._*
 # Расширение, упакованное для установки вручную (Edge на Android), и ключ упаковки: ключ —
 # закрытый, в репозиторий не попадает.
 *.crx
 *.pem
+# Экспорт содержит список сайтов пользователя.
+rvvadblock-settings-*.json

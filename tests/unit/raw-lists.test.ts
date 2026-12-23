@@ -1,5 +1,37 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseListHeader } from '../../scripts/lib/raw-lists.ts';
+import { parseListHeader, readRawList } from '../../scripts/lib/raw-lists.ts';
+import { sha256 } from '../../scripts/lib/vendor.ts';
+
+describe('исходники списков', () => {
+  it('собственный список не зависит от времени сборки', () => {
+    expect(readRawList('', 'rvvadblock').meta.downloadedAt).toBeNull();
+  });
+
+  it('сверяет содержимое, даже когда размер совпал', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rvv-raw-'));
+    try {
+      const file = join(dir, 'easylist.txt');
+      const bytes = Buffer.from('original\r\n');
+      writeFileSync(file, bytes);
+      writeFileSync(
+        join(dir, 'easylist.meta.json'),
+        JSON.stringify({
+          id: 'easylist',
+          bytes: bytes.length,
+          sha256: sha256(bytes),
+        }),
+      );
+      expect(readRawList(dir, 'easylist').text).toBe('original\r\n');
+      writeFileSync(file, 'modified\r\n');
+      expect(() => readRawList(dir, 'easylist')).toThrow('easylist.meta.json');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe('parseListHeader', () => {
   it('читает поля заголовка до первого фильтра', () => {

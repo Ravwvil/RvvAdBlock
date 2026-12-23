@@ -13,7 +13,7 @@
 // скрипт-помощник «<бандл>.pslN.js»: он сообщает длину публичного суффикса хоста (N меток).
 // Помощники у каждого бандла свои: один и тот же файл content script Chrome выполняет во фрейме
 // только один раз, даже если он указан в нескольких регистрациях (и в разных мирах).
-import { findAllowlistEntry, isSiteProtected, restrictToSites } from './site-scope.ts';
+import { findAllowlistEntry, indexSites, isSiteProtected } from './site-scope.ts';
 import { hostnameChain, isIpAddress, isPatternKey, matchesPattern } from './domain.ts';
 import type { FilterListId } from './filter-lists.ts';
 import { entitySuffixLabels, hostKeys, type SuffixList } from './psl.ts';
@@ -94,23 +94,6 @@ export function hostPatterns(hosts: readonly string[]): string[] {
 }
 
 /**
- * Какие исключения относятся к хостам бандла: исключение для самого хоста бандла, его
- * поддомена или родительского домена. Остальные в excludeMatches бандла не нужны.
- */
-function relevantExclusions(hosts: readonly string[], excluded: readonly string[]): string[] {
-  const hostSet = new Set(hosts);
-  const excludedSet = new Set(excluded);
-  const out = new Set<string>();
-  for (const entry of excluded) {
-    if (hostnameChain(entry).some((parent) => hostSet.has(parent))) out.add(entry);
-  }
-  for (const host of hosts) {
-    for (const parent of hostnameChain(host)) if (excludedSet.has(parent)) out.add(parent);
-  }
-  return [...out];
-}
-
-/**
  * Регистрации бандлов для текущих настроек: только включённые списки, пока включены защита
  * и скриптлеты. Белый список, как и для скрипта YouTube, проверяется по адресу документа
  * (excludeMatches): фрейм другого сайта на странице из белого списка обрабатывается.
@@ -132,22 +115,23 @@ export function scriptletRegistrations(
   if (!settings.enabled || !settings.scriptlets) return [];
   const selected = settings.mode === 'selected';
   if (selected && settings.sites.length === 0) return [];
-  const excluded = selected
-    ? [...meta.excludedHosts]
-    : [...new Set([...settings.allowlist, ...meta.excludedHosts])];
-  const excludedWithYoutube = [...new Set([...excluded, ...YOUTUBE_DOMAINS])];
-  const excludedFor = (list: FilterListId): readonly string[] =>
-    youtubeRulesFrom(settings, list) ? excluded : excludedWithYoutube;
+  const sites = selected ? indexSites(settings.sites) : null;
+  const exclusions = (hosts: readonly string[]) => ({ hosts, ...indexSites(hosts) });
+  const base = selected ? meta.excludedHosts : [...settings.allowlist, ...meta.excludedHosts];
+  const withYoutube = exclusions([...base, ...YOUTUBE_DOMAINS]);
+  const withoutYoutube = settings.youtubeAds && settings.youtubeFromLists ? exclusions(base) : null;
   const scoped = (hosts: readonly string[]): readonly string[] => {
-    if (!selected) return hosts;
-    return hosts.includes(ALL_HOSTS) ? settings.sites : restrictToSites(hosts, settings.sites);
+    if (!sites) return hosts;
+    return hosts.includes(ALL_HOSTS) ? settings.sites : sites.restrict(hosts);
   };
   // Запомненные хосты бандла — по длине публичного суффикса: у каждой длины свой помощник.
   const learnedByBundle = new Map<string, Map<number, string[]>>();
   for (const [id, host] of learned) {
     const labels = entitySuffixLabels(host, suffixes);
     const byLabels = learnedByBundle.get(id) ?? new Map<number, string[]>();
-    byLabels.set(labels, [...(byLabels.get(labels) ?? []), host]);
+    const group = byLabels.get(labels);
+    if (group) group.push(host);
+    else byLabels.set(labels, [host]);
     learnedByBundle.set(id, byLabels);
   }
   interface Target extends ScriptletBundle {
@@ -166,33 +150,33 @@ export function scriptletRegistrations(
       }),
     ),
   ];
-  return targets
-    .filter((bundle) => settings.rulesets[bundle.list])
-    .map((bundle) => {
-      // Хост бандла, исключённый целиком, шаблона не получает: он всё равно не совпал бы.
-      const excludedSet = new Set(excludedFor(bundle.list));
-      const hosts = scoped(bundle.hosts).filter(
-        (host) => host === ALL_HOSTS || !hostnameChain(host).some((p) => excludedSet.has(p)),
-      );
-      return { ...bundle, hosts };
-    })
-    .filter((bundle) => bundle.hosts.length > 0)
-    .map((bundle) => {
-      const relevant = bundle.hosts.includes(ALL_HOSTS)
-        ? excludedFor(bundle.list)
-        : relevantExclusions(bundle.hosts, excludedFor(bundle.list));
-      return {
-        id: bundle.id,
-        js: [...bundle.js],
-        matches: hostPatterns(bundle.hosts),
-        excludeMatches: hostPatterns(relevant),
-        runAt: 'document_start',
-        allFrames: true,
-        matchOriginAsFallback: true,
-        world: bundle.world,
-        persistAcrossSessions: true,
-      };
+  const registrations: chrome.scripting.RegisteredContentScript[] = [];
+  for (const bundle of targets) {
+    if (!settings.rulesets[bundle.list]) continue;
+    const excluded =
+      withoutYoutube && youtubeRulesFrom(settings, bundle.list) ? withoutYoutube : withYoutube;
+    // Покрытые исключением хосты отпадают целиком. Для остальных нужны только
+    // исключения ниже по дереву доменов, например m.vk.com для vk.com.
+    const hosts = scoped(bundle.hosts).filter(
+      (host) => host === ALL_HOSTS || !excluded.covers(host),
+    );
+    if (!hosts.length) continue;
+    const relevant = hosts.includes(ALL_HOSTS)
+      ? excluded.hosts
+      : hosts.flatMap(excluded.subdomains);
+    registrations.push({
+      id: bundle.id,
+      js: [...bundle.js],
+      matches: hostPatterns(hosts),
+      excludeMatches: hostPatterns(relevant),
+      runAt: 'document_start',
+      allFrames: true,
+      matchOriginAsFallback: true,
+      world: bundle.world,
+      persistAcrossSessions: true,
     });
+  }
+  return registrations;
 }
 
 /**

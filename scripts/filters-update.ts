@@ -96,7 +96,7 @@ async function verifyRegexes(): Promise<void> {
     const unverified = candidates.filter((check) => !(regexKey(check) in known));
     if (unverified.length > 0) {
       throw new Error(
-        'Chromium недоступен (выполните `npx playwright install chromium`): ' +
+        'Chromium недоступен (выполните `npm run browser:install`): ' +
           `${unverified.length} regex-правил не проверены, сборка потеряла бы их. Первый: ` +
           `${unverified[0]?.regex}`,
       );

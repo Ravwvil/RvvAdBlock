@@ -55,7 +55,7 @@ export function readVendorMeta(dir: string): VendorMeta {
 
 /**
  * Проверяет, что в каталоге ровно те файлы, что записаны в meta.json, с теми же sha256: ручная
- * правка или лишний файл роняют сборку.
+ * правка или лишний файл роняют сборку. listFiles пропускает метаданные macOS.
  */
 export function verifyVendor(dir: string): VendorMeta {
   const meta = readVendorMeta(dir);

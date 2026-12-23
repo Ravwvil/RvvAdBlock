@@ -39,15 +39,21 @@ export const loadScriptletsMeta = (): Promise<ScriptletsMeta> => load(SCRIPTLETS
 
 /** Приводит зарегистрированные бандлы в соответствие с настройками и запомненными хостами. */
 export async function reconcileScriptlets(settings: Settings): Promise<void> {
-  const desired =
-    settings.enabled && settings.scriptlets
-      ? scriptletRegistrations(
-          await loadScriptletsMeta(),
-          settings,
-          await loadHostPairs(LEARNED_HOSTS_KEY),
-          await loadSuffixList(),
-        )
-      : [];
+  let desired: chrome.scripting.RegisteredContentScript[] = [];
+  // При первой установке список сайтов пуст. Снимать старые регистрации при очистке
+  // списка всё равно нужно, а читать таблицы из пакета незачем.
+  if (
+    settings.enabled &&
+    settings.scriptlets &&
+    (settings.mode === 'all' || settings.sites.length)
+  ) {
+    const [meta, learned, suffixes] = await Promise.all([
+      loadScriptletsMeta(),
+      loadHostPairs(LEARNED_HOSTS_KEY),
+      loadSuffixList(),
+    ]);
+    desired = scriptletRegistrations(meta, settings, learned, suffixes);
+  }
   await syncContentScripts((id) => id.startsWith(SCRIPTLET_SCRIPT_PREFIX), desired);
 }
 
@@ -64,18 +70,18 @@ export async function handleDynamicScriptlets(
   if (!doc) return;
   const { own, top, target } = doc;
 
-  const [settings, meta, learned, suffixes] = await Promise.all([
-    loadSettings(),
-    loadScriptletsMeta(),
-    loadHostPairs(LEARNED_HOSTS_KEY),
-    loadSuffixList(),
-  ]);
-  if (!isSiteProtected(settings, top)) return;
+  const settings = await loadSettings();
+  if (!settings.scriptlets || !isSiteProtected(settings, top)) return;
+  const [meta, suffixes] = await Promise.all([loadScriptletsMeta(), loadSuffixList()]);
   // На зарегистрированном хосте обычные бандлы и запомненные бандлы entity Chrome внедрил сам.
   const registered = isRegisteredHost(settings, own);
-  const dynamic = dynamicBundlesFor(meta, settings, own, top, suffixes).filter(
-    (bundle) => !(registered && learned.some(([id, host]) => id === bundle.id && host === own)),
-  );
+  let dynamic = dynamicBundlesFor(meta, settings, own, top, suffixes);
+  if (registered && dynamic.length > 0) {
+    const learned = await loadHostPairs(LEARNED_HOSTS_KEY);
+    dynamic = dynamic.filter(
+      (bundle) => !learned.some(([id, host]) => id === bundle.id && host === own),
+    );
+  }
   const matched = [...(registered ? [] : staticBundlesFor(meta, settings, own)), ...dynamic];
   if (matched.length === 0) return;
 

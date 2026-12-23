@@ -37,7 +37,12 @@ test.describe('возраст списков фильтров', () => {
   test('настройки: дата загрузки и пояснение для устаревших списков', async ({ extension }) => {
     const fresh = await openAfter(extension, 'options/options.html', 3);
     await expect(fresh.locator('#lists-age')).toBeVisible();
-    await expect(fresh.locator('#lists-age')).toContainText('2026');
+    // В часовых поясах западнее UTC в момент загрузки было ещё 31 декабря.
+    const date = await fresh.evaluate(
+      (ms) => new Date(ms).toLocaleDateString(chrome.i18n.getMessage('langCode')),
+      DOWNLOADED,
+    );
+    await expect(fresh.locator('#lists-age')).toContainText(date);
     await expect(fresh.locator('#lists-age')).toContainText('3');
     await expect(fresh.locator('#lists-stale')).toBeHidden();
 

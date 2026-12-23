@@ -2,7 +2,7 @@
 //   node scripts/build.ts [--profile=prod|e2e]
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, extname, join, relative } from 'node:path';
+import { basename, dirname, extname, join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 import { runConversion } from './lib/convert-lists.ts';
 import {
@@ -11,7 +11,7 @@ import {
   type Manifest,
   type RulesetResource,
 } from './lib/manifest.ts';
-import { ESBUILD_TARGET, listFiles, ROOT, SRC_DIR } from './lib/paths.ts';
+import { ESBUILD_TARGET, isMacMetadata, listFiles, ROOT, SRC_DIR } from './lib/paths.ts';
 import { YOUTUBE_SCRIPT_FILE } from '../src/shared/youtube.ts';
 import { COSMETIC_META_PATH, shardPath, type CosmeticMeta } from '../src/shared/cosmetic-format.ts';
 import type { FilterListId } from '../src/shared/filter-lists.ts';
@@ -76,9 +76,12 @@ function copyStatic(): void {
     mkdirSync(dirname(target), { recursive: true });
     cpSync(file, target);
   }
-  cpSync(join(ROOT, '_locales'), join(outDir, '_locales'), { recursive: true });
-  // Тексты лицензий (показываются в разделе «О расширении»).
-  cpSync(join(ROOT, 'licenses'), join(outDir, 'licenses'), { recursive: true });
+  for (const dir of ['_locales', 'licenses']) {
+    cpSync(join(ROOT, dir), join(outDir, dir), {
+      recursive: true,
+      filter: (path) => !isMacMetadata(basename(path)),
+    });
+  }
   cpSync(join(ROOT, 'LICENSE'), join(outDir, 'licenses', 'GPL-3.0.txt'));
 }
 

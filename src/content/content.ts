@@ -30,8 +30,6 @@ function randomToken(): string {
   return `rvv${Array.from(values, (v) => v.toString(36).padStart(7, '0')).join('')}`;
 }
 
-const token = randomToken();
-
 /** Сайт вкладки: для фрейма — самый внешний предок, для about:blank и srcdoc origin наследуется. */
 function tabHost(): string | null {
   const ancestors = location.ancestorOrigins;
@@ -104,6 +102,7 @@ async function start(): Promise<void> {
     return;
   }
   if (isTabDocument) watchAction(false, refreshAction, document, window);
+  const token = randomToken();
   if ((stored.settings as { popups?: unknown } | undefined)?.popups !== false) trackClicks();
   // Сайт страницы сообщают только фреймы: service worker использует его для фреймов страниц,
   // которые Chrome загружает заранее (см. src/background/sender.ts).

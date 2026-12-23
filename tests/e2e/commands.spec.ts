@@ -47,7 +47,8 @@ test.describe('сочетание клавиш', () => {
     expect(description).not.toBe('');
     expect(commands.find((command) => command.name === 'toggle-site')).toEqual({
       name: 'toggle-site',
-      shortcut: 'Alt+Shift+S',
+      // Chrome возвращает нативное обозначение клавиш операционной системы.
+      shortcut: process.platform === 'darwin' ? '⌥⇧S' : 'Alt+Shift+S',
       description,
     });
   });

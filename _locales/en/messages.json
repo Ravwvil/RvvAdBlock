@@ -79,11 +79,11 @@
   "optionsModeTitle": { "message": "Where protection works" },
   "optionsModeSelected": { "message": "Only on selected sites" },
   "optionsModeSelectedHelp": {
-    "message": "On other sites the extension doesn't block, hide or slow down anything. Turn a site on with the switch in the extension popup or in the list below."
+    "message": "Enable protection from the extension icon or add sites to the list below. Each entry covers subdomains."
   },
   "optionsModeAll": { "message": "On all sites except the allowlist" },
   "optionsModeAllHelp": {
-    "message": "Blocks everywhere. Because of scripts from the filter lists, every new tab and frame opens about 10–15 ms slower."
+    "message": "Add exceptions to the allowlist. In this mode the browser processes more rules for tabs and embedded pages."
   },
   "optionsGlobalHelp": {
     "message": "When turned off, the extension doesn't block or hide anything on any site."
@@ -233,14 +233,14 @@
   },
   "aboutPurpose": { "message": "RvvAdBlock blocks ads and ad trackers — and does nothing else." },
   "aboutPrivacy": {
-    "message": "The extension doesn't collect or send any data and doesn't download code or rules. Settings are stored only in this browser."
+    "message": "The extension processes pages locally with no telemetry. Settings and hostnames for some rules are stored in this profile. The closed popup log lasts until the end of the session. All code and filters are bundled with the extension."
   },
   "aboutLicense": {
     "message": "The extension code is licensed under the GNU GPL v3 or any later version."
   },
   "aboutListsTitle": { "message": "Filter lists and their licenses" },
   "aboutListsNote": {
-    "message": "The extension's rules are derived from these lists: filters were converted to the declarativeNetRequest format and unsupported ones were removed."
+    "message": "These lists supply network rules, styles, scriptlet calls and popup filters. Unsupported rules are skipped."
   },
   "aboutColList": { "message": "List" },
   "aboutColAuthors": { "message": "Authors" },

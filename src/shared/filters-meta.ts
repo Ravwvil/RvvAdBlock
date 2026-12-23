@@ -16,8 +16,8 @@ export interface FilterListMeta {
   readonly version: string | null;
   /** `! Last modified:` из заголовка списка. */
   readonly lastModified: string | null;
-  /** Когда список был скачан (ISO 8601). */
-  readonly downloadedAt: string;
+  /** Когда список был скачан (ISO 8601), null у собственного списка. */
+  readonly downloadedAt: string | null;
   readonly rulesetPath: string;
   readonly ruleCount: number;
   /** Правила с id ≤ blockMaxId — блокирующие (для подсчёта заблокированного в popup). */

@@ -228,12 +228,12 @@ function splitTable(source: WorldTable, offKeys: ReadonlySet<string>): BundlePar
   return [all, ...parts];
 }
 
-async function bundleSource(
+/** Код зависит только от упорядоченных имён функций. Данные каждого списка вставляем позже. */
+async function bundleTemplate(
   names: readonly string[],
-  table: ScriptletTable,
   library: ScriptletLibrary,
   header: string,
-): Promise<string> {
+): Promise<string[]> {
   const functions = names.map((name) => library.functionName(name));
   const entry = [
     `import { runScriptlets } from ${JSON.stringify(RUNNER_PATH)};`,
@@ -270,9 +270,7 @@ async function bundleSource(
   }
   const parts = code.split(TABLE_PLACEHOLDER);
   if (parts.length !== 2) throw new Error(`Нет места для таблицы в бандле: ${header}`);
-  // Заголовок дописывается к готовому коду: обычные комментарии сборщик не сохраняет.
-  // Литерал JSON — корректная строка JS (ES2019); он только передаётся в JSON.parse.
-  return `// ${header}\n${parts.join(JSON.stringify(JSON.stringify(table)))}`;
+  return parts;
 }
 
 /**
@@ -314,6 +312,8 @@ export async function writeScriptletBundles(
   const bundles: ScriptletBundle[] = [];
   const dynamic: ScriptletDynamicBundle[] = [];
   const stats = new Map<FilterListId, ScriptletReport>();
+  // Кэш живёт только в пределах одной сборки с одной версией библиотеки.
+  const templates = new Map<string, string[]>();
 
   for (const list of lists) {
     const listStats: ScriptletReport = {
@@ -355,7 +355,15 @@ export async function writeScriptletBundles(
         const header =
           `Скриптлеты списка ${list.id} (${world}, ${part.suffix}). Сгенерировано ` +
           `scripts/lib/scriptlet-bundles.ts. Код скриптлетов — ${library.credit(built.names)}.`;
-        const text = await bundleSource(built.names, built.table, library, header);
+        const key = JSON.stringify(built.names);
+        let template = templates.get(key);
+        if (!template) {
+          template = await bundleTemplate(built.names, library, header);
+          templates.set(key, template);
+        }
+        // Аргументы остаются JSON-данными. Комментарий с лицензией свой у каждого файла.
+        const literal = JSON.stringify(JSON.stringify(built.table));
+        const text = `// ${header}\n${template.join(literal)}`;
         const target = join(outDir, file);
         mkdirSync(dirname(target), { recursive: true });
         writeFileSync(target, text);

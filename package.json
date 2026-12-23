@@ -6,7 +6,7 @@
   "license": "GPL-3.0-or-later",
   "type": "module",
   "engines": {
-    "node": ">=22.18"
+    "node": "^22.18.0 || ^24.0.0 || >=26.0.0"
   },
   "scripts": {
     "build": "node scripts/build.ts",
@@ -15,6 +15,9 @@
     "icons": "node scripts/gen-icons.ts",
     "lint": "tsc -p tsconfig.json && tsc -p src/tsconfig.json && eslint . && prettier --check .",
     "format": "prettier --write .",
+    "check": "npm run lint && npm test",
+    "browser:install": "playwright install --no-shell chromium",
+    "bench": "node scripts/benchmark.ts",
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",

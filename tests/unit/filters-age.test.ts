@@ -13,6 +13,12 @@ const LISTS = [
 ];
 
 describe('listsAge', () => {
+  it('у собственного списка нет даты загрузки, даже если включён только он', () => {
+    const custom = { id: 'rvvadblock', downloadedAt: null } as const;
+    expect(listsAge([custom], ['rvvadblock'], BASE)).toBeNull();
+    expect(listsAge([...LISTS, custom], ['easylist', 'rvvadblock'], BASE)?.downloadedAt).toBe(BASE);
+  });
+
   it('считает полные сутки с загрузки списка', () => {
     const at = (ms: number) => listsAge(LISTS, ['easylist'], BASE + ms)?.days;
     expect(at(0)).toBe(0);
