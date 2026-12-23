@@ -5,6 +5,8 @@ build/
 artifacts/
 test-results/
 *.log
+# Локальная установка официального навыка Chrome для агентов проекта.
+/.agents/skills/chrome-extensions/
 # Служебные файлы Finder и AppleDouble на внешних дисках.
 .DS_Store
 ._*

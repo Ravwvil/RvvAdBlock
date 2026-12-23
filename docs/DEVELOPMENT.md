@@ -28,6 +28,11 @@ npm run check
 `npx playwright install --with-deps --no-shell chromium`.
 [Почему тесты расширения используют отдельный Chromium](https://playwright.dev/docs/chrome-extensions).
 
+Для работы с агентом можно установить [навык Chrome Extensions и Chrome Web Store](https://developer.chrome.com/docs/extensions/ai/build-with-ai?hl=ru#modern_web_guidance).
+Для установки только в этом проекте скопируйте [папку `chrome-extensions`](https://github.com/GoogleChrome/modern-web-guidance/tree/main/skills/chrome-extensions)
+в `.agents/skills/` вместе с `SKILL.md` и `references/`. Эта копия не попадает в Git и
+обновляется вручную. Для сборки и тестов навык не нужен.
+
 ## Команды
 
 | Команда                   | Результат                                                                                                   |
