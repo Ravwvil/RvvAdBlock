@@ -67,6 +67,12 @@ beforeEach(async () => {
 const ALL: FilterListId[] = [...FILTER_LIST_IDS];
 
 describe('planCosmetics', () => {
+  it('для списка без доменных записей не запрашивает ни один шард', async () => {
+    const plan = await cosmetic.planCosmetics('www.example.com', null, ['adguardbase']);
+    expect(plan?.files).toEqual(['cosmetic/adguardbase.generic.css']);
+    expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/cosmetic/adguardbase/'));
+  });
+
   it('общие файлы списков и доменные селекторы', async () => {
     const plan = await cosmetic.planCosmetics('www.example.com', 'www.example.com', ALL);
     expect(plan?.files).toEqual([

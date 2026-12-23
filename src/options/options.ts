@@ -8,7 +8,12 @@ import type { FilterListMeta, FiltersMeta } from '../shared/filters-meta.ts';
 import type { UiRequest } from '../shared/messages.ts';
 import { toUnicodeHostname } from '../shared/punycode.ts';
 import { NO_ROOM_KEY, normalizeNoRoom } from '../shared/rulesets-status.ts';
-import { parseSettingsFile, settingsFile, settingsFileName } from '../shared/settings-file.ts';
+import {
+  parseSettingsFile,
+  SETTINGS_FILE_MAX_BYTES,
+  settingsFile,
+  settingsFileName,
+} from '../shared/settings-file.ts';
 import {
   enabledLists,
   normalizeSettings,
@@ -374,8 +379,10 @@ listsItems.addEventListener('change', (event) => {
 
 /** Настройки из выбранного файла: ждут подтверждения. */
 let pendingImport: Settings | null = null;
+let importRevision = 0;
 
 function closeImport(): void {
+  importRevision++;
   pendingImport = null;
   backupConfirm.hidden = true;
   // Иначе повторный выбор того же файла не вызовет события change.
@@ -402,8 +409,15 @@ backupFile.addEventListener('change', () => {
   const file = backupFile.files?.[0];
   if (!file) return;
   closeImport();
+  if (file.size > SETTINGS_FILE_MAX_BYTES) {
+    showStatus(backupStatus, t('importTooLarge'), 'error');
+    return;
+  }
+  // Пока читается файл, пользователь может выбрать другой или начать экспорт.
+  const revision = importRevision;
   void file.text().then(
     (text) => {
+      if (revision !== importRevision) return;
       const parsed = parseSettingsFile(text);
       if (!parsed.ok) {
         showStatus(backupStatus, t(parsed.error), 'error');
@@ -422,7 +436,9 @@ backupFile.addEventListener('change', () => {
       backupConfirm.hidden = false;
       byId('backup-apply').focus();
     },
-    () => showStatus(backupStatus, t('importNotJson'), 'error'),
+    () => {
+      if (revision === importRevision) showStatus(backupStatus, t('importNotJson'), 'error');
+    },
   );
 });
 

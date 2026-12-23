@@ -169,6 +169,30 @@ describe('reconcile: правила для entity-доменов', () => {
 });
 
 describe('handleEntityHost', () => {
+  it('не сохраняет хост, если за время ожидания очереди защиту выключили', async () => {
+    await setup();
+    await handleEntityHost(sender('https://fmovies.to/'), async (task) => {
+      await mock.chrome.storage.local.set({ [SETTINGS_KEY]: settings({ enabled: false }) });
+      return task();
+    });
+    expect(mock.state.storage[ENTITY_HOSTS_KEY]).toBeUndefined();
+    expect(entityRuleIds()).toEqual([]);
+  });
+
+  it('повторно использует список хостов до изменения в storage.local', async () => {
+    await setup();
+    const visit = () => handleEntityHost(sender('https://fmovies.to/'), runNow);
+    await visit();
+    await visit();
+    const reads = () =>
+      mock.chrome.storage.local.get.mock.calls.filter(([key]) => key === ENTITY_HOSTS_KEY);
+    expect(reads()).toHaveLength(1);
+    await mock.chrome.storage.local.remove(ENTITY_HOSTS_KEY);
+    await visit();
+    expect(reads()).toHaveLength(2);
+    expect(mock.state.storage[ENTITY_HOSTS_KEY]).toEqual([['fmovies.*', 'fmovies.to']]);
+  });
+
   it('запоминает подходящий хост и создаёт правила', async () => {
     await setup();
     await handleEntityHost(sender('https://ww2.fmovies.to/film'), runNow);

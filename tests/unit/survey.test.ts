@@ -64,6 +64,17 @@ function harness(quirks = false) {
 }
 
 describe('обзор страницы: учёт class и id', () => {
+  it('не отправляет имена, которые не попадают в таблицу простых селекторов', () => {
+    const { state, surveyor, fire } = harness();
+    surveyor.addClass('hover:bg-blue');
+    surveyor.addClass('w-[120px]');
+    surveyor.addId('12345');
+    expect(state.timers).toEqual([]);
+    surveyor.addId('ad-12345');
+    fire();
+    expect(state.sent).toEqual([['#ad-12345']]);
+  });
+
   it('каждый class и id отправляется один раз, пачкой', async () => {
     const { state, surveyor, fire, reply } = harness();
     surveyor.addClass('ad');

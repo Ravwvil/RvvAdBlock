@@ -5,8 +5,8 @@ import { isRecord, normalizeSettings, SETTINGS_SCHEMA_VERSION, type Settings } f
 
 /** Метка, по которой файл отличают от постороннего JSON. */
 export const SETTINGS_FILE_APP = 'RvvAdBlock';
-/** Файлы крупнее не разбираются: два списка по 5000 записей занимают меньше 300 КБ. */
-export const SETTINGS_FILE_MAX_LENGTH = 1024 * 1024;
+/** Два списка по 5000 доменов длиной до 253 символов плюс отступы и поля JSON. */
+export const SETTINGS_FILE_MAX_BYTES = 3 * 1024 * 1024;
 
 export interface SettingsFile {
   readonly app: typeof SETTINGS_FILE_APP;
@@ -50,7 +50,7 @@ export function settingsFileName(now: Date): string {
  * значениями по умолчанию.
  */
 export function parseSettingsFile(text: string): ParsedSettingsFile {
-  if (text.length > SETTINGS_FILE_MAX_LENGTH) return { ok: false, error: 'importTooLarge' };
+  if (text.length > SETTINGS_FILE_MAX_BYTES) return { ok: false, error: 'importTooLarge' };
   let data: unknown;
   try {
     data = JSON.parse(text);

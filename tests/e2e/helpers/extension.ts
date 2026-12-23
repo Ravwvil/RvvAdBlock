@@ -8,7 +8,7 @@ import { startServer, type TestServer } from './server.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 export const DIST_E2E = join(ROOT, 'dist-e2e');
-export const DIST_PROD = join(ROOT, 'dist');
+export const DIST_PROD = join(ROOT, 'build', 'e2e-prod');
 
 /**
  * Профиль браузера — в коротком временном каталоге, а не в test-results/: в Windows длинный путь

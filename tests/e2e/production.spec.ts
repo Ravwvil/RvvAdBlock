@@ -1,14 +1,16 @@
-// Проверки продакшен-сборки dist/ с настоящими списками фильтров.
+// Проверки отдельной продакшен-сборки с настоящими списками фильтров.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DnrRule } from '../../src/converter/dnr-types.ts';
 import type { CosmeticMeta, Shard } from '../../src/shared/cosmetic-format.ts';
 import {
   COSMETIC_SIMPLE_PATH,
+  cosmeticHash,
   genericFilesFor,
   HIDE_DECLARATION,
   isSimpleSelector,
   matchSimple,
+  mayHaveDomain,
   prepareSimpleIndex,
   type GenericSimpleFile,
 } from '../../src/shared/cosmetic-format.ts';
@@ -419,6 +421,20 @@ test.describe('продакшен-сборка', () => {
       }
     }
     expect(cssBytes).toBeLessThan(150_000);
+  });
+
+  test('индекс позволяет найти все записи доменов, включая исключения', () => {
+    const meta = readJson<CosmeticMeta>(join(DIST_PROD, 'cosmetic', 'meta.json'));
+    for (const [id, list] of Object.entries(meta.lists)) {
+      for (let i = 0; i < meta.shardCount; i++) {
+        const path = join(DIST_PROD, 'cosmetic', id, `s${String(i).padStart(2, '0')}.json`);
+        const keys = Object.keys(readJson<Shard>(path));
+        expect(
+          keys.filter((key) => !mayHaveDomain(list.domainIndex, cosmeticHash(key))),
+          path,
+        ).toEqual([]);
+      }
+    }
   });
 
   test('все CSS-селекторы корректны в Chromium', async () => {

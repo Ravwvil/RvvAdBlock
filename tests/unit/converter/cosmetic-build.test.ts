@@ -7,9 +7,12 @@ import {
   type CosmeticInput,
 } from '../../../src/converter/cosmetic-build.ts';
 import {
+  buildDomainIndex,
+  cosmeticHash,
   genericFilesFor,
   isSimpleSelector,
   matchSimple,
+  mayHaveDomain,
   prepareSimpleIndex,
   shardIndex,
   type CosmeticMeta,
@@ -27,6 +30,24 @@ function input(id: FilterListId, text: string): CosmeticInput {
 function entry(shards: readonly Shard[] | undefined, domain: string) {
   return shards?.[shardIndex(domain, shards.length)]?.[domain];
 }
+
+describe('индекс доменов', () => {
+  it('пустой список не требует чтения шардов', () => {
+    expect(mayHaveDomain(buildDomainIndex([]), cosmeticHash('site.com'))).toBe(false);
+  });
+
+  it('после записи в JSON находит каждый ключ, включая entity и выражения', () => {
+    const keys = [
+      'a.*',
+      '/mirror[0-9]/',
+      ...Array.from({ length: 10_000 }, (_, i) => `host${i}.test`),
+    ];
+    const index = JSON.parse(JSON.stringify(buildDomainIndex(keys))) as number[];
+    expect(keys.filter((key) => !mayHaveDomain(index, cosmeticHash(key)))).toEqual([]);
+    const extras = keys.filter((key) => mayHaveDomain(index, cosmeticHash('other.' + key)));
+    expect(extras.length).toBeLessThan(keys.length / 20);
+  });
+});
 
 describe('isSimpleSelector', () => {
   it('один класс или один id без экранирования', () => {
@@ -66,6 +87,7 @@ describe('buildCosmetic: простые общие селекторы', () => {
     ]);
     expect(out.simple).toEqual({ lists: ['easylist'], groups: [[1, ['#banner', '.ad']]] });
     expect(out.meta.lists.easylist).toEqual({
+      domainIndex: [],
       genericFile: 'cosmetic/easylist.generic.css',
       conditional: [],
     });

@@ -34,6 +34,11 @@ describe('адреса с данными плеера', () => {
 });
 
 describe('renameAdKeys', () => {
+  it('сохраняет значения с тем же текстом и пробелы между ключом и двоеточием', () => {
+    const text = '{"note":"adPlacements","items":["adSlots"],"adSlots" \n : []}';
+    expect(renameAdKeys(text)).toBe('{"note":"adPlacements","items":["adSlots"],"no_ads" \n : []}');
+  });
+
   it('переименовывает рекламные ключи и не трогает строки и остальные поля', () => {
     const text = JSON.stringify({
       adPlacements: [{ a: 1 }],

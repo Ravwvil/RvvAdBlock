@@ -2,6 +2,7 @@
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { Settings } from '../../src/shared/settings.ts';
+import { SETTINGS_FILE_MAX_BYTES } from '../../src/shared/settings-file.ts';
 import { expect, test, type ExtensionHandle } from './helpers/extension.ts';
 
 async function openOptions(extension: ExtensionHandle): Promise<Page> {
@@ -101,6 +102,7 @@ test.describe('перенос настроек', () => {
       '{"name":"package"}',
       file(other, { schemaVersion: 99 }),
       file({ ...other, sites: undefined }),
+      file(other, { filler: 'я'.repeat(SETTINGS_FILE_MAX_BYTES / 2) }),
     ]) {
       await options.locator('#backup-file').setInputFiles(upload('bad.json', text));
       await expect(options.locator('#backup-status')).toHaveAttribute('data-kind', 'error');

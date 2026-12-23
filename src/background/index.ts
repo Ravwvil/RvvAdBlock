@@ -18,7 +18,7 @@ import { handleUiRequest } from './rpc.ts';
 import { handleDynamicScriptlets } from './scriptlets.ts';
 import { isExtensionPage } from './sender.ts';
 import { RECONCILE_PENDING_KEY } from '../shared/settings.ts';
-import { hasStoredSettings, loadSettings, saveSettings } from './settings-store.ts';
+import { initializeSettings, loadSettings } from './settings-store.ts';
 import { siteInfo } from './site-info.ts';
 
 /** Общая очередь: изменения настроек, запоминание хостов, пересборка регистраций и правил. */
@@ -26,8 +26,8 @@ const schedule = createSerialQueue();
 
 function syncState(reason: string): void {
   schedule(async () => {
-    if (!(await hasStoredSettings())) await saveSettings(await loadSettings());
-    await reconcile(await loadSettings());
+    await chrome.storage.session.set({ [RECONCILE_PENDING_KEY]: true });
+    await reconcile(await initializeSettings());
     await chrome.storage.session.remove(RECONCILE_PENDING_KEY);
   }).catch((error: unknown) => console.error(`Не удалось применить настройки (${reason}):`, error));
 }
@@ -42,7 +42,8 @@ function resumePendingReconcile(): void {
   awakened = false;
   schedule(async () => {
     const stored = await chrome.storage.session.get(RECONCILE_PENDING_KEY);
-    if (stored[RECONCILE_PENDING_KEY] === true) await reconcile(await loadSettings());
+    if (stored[RECONCILE_PENDING_KEY] !== true) return;
+    await reconcile(await loadSettings());
     await chrome.storage.session.remove(RECONCILE_PENDING_KEY);
   }).catch((error: unknown) => console.error('Не удалось повторить сверку настроек:', error));
 }

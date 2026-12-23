@@ -5,8 +5,8 @@
   "downloadedAt": "2026-01-01T00:00:00.000Z",
   "version": "e2e-1",
   "lastModified": "01 Jan 2026 00:00 UTC",
-  "sha256": "c906661d5e56b54c84754c6211a71c3e049f2e69503a010e0a6960305817645b",
-  "bytes": 6024,
+  "sha256": "1b60ee9aa073415ba5efe4befa16d15ef60b264087efc830374b88256538a436",
+  "bytes": 6069,
   "license": "GPL-3.0-only",
   "includes": ["http://fixtures.localhost/filters-general.txt"]
 }

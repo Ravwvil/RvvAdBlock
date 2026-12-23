@@ -103,7 +103,9 @@ function others(targets: readonly Element[]): Element[] {
   return [...result];
 }
 
-function applyTask(task: ProceduralTask, nodes: Context[]): Context[] {
+type NodeTask = Exclude<ProceduralTask, readonly ['matches-path' | 'watch-attr', string]>;
+
+function applyTask(task: NodeTask, nodes: Context[]): Context[] {
   switch (task[0]) {
     case 'has-text': {
       const test = textMatcher(task[1]);
@@ -160,14 +162,10 @@ function applyTask(task: ProceduralTask, nodes: Context[]): Context[] {
     }
     case 'matches-media':
       return matchMedia(task[1]).matches ? nodes : [];
-    case 'matches-path':
-      return textMatcher(task[1])(location.pathname + location.search) ? nodes : [];
     case 'min-text-length':
       return nodes.filter((node) => (node.textContent ?? '').length >= task[1]);
     case 'others':
       return others(nodes.filter(isElement));
-    case 'watch-attr':
-      return nodes;
     case 'if':
       return nodes.filter((node) => run(task[1], node).length > 0);
     case 'if-not':
@@ -180,14 +178,20 @@ function applyTask(task: ProceduralTask, nodes: Context[]): Context[] {
 /** Выполняет выражение в контексте input; результат — элементы без повторов. */
 function run(selector: ProceduralSelector, input: Context = document): Element[] {
   // Путь страницы от элементов не зависит: если он не подходит, DOM можно не обходить.
-  const path = location.pathname + location.search;
   for (const task of selector.tasks) {
-    if (task[0] === 'matches-path' && !textMatcher(task[1])(path)) return [];
+    if (task[0] === 'matches-path' && !textMatcher(task[1])(location.pathname + location.search))
+      return [];
   }
   let nodes = prime(selector.selector, input);
   for (const task of selector.tasks) {
     if (nodes.length === 0) return [];
-    nodes = [...new Set(applyTask(task, nodes))];
+    if (task[0] === 'matches-path' || task[0] === 'watch-attr') continue;
+    const result = applyTask(task, nodes);
+    // Только переход к другим узлам может создать повторы.
+    nodes =
+      task[0] === 'upward' || task[0] === 'xpath' || task[0] === 'spath'
+        ? [...new Set(result)]
+        : result;
   }
   return nodes.filter(isElement);
 }
@@ -213,18 +217,19 @@ function removeMatching(names: readonly string[], pattern: string, remove: (name
  */
 export function startProcedural(filters: readonly ProceduralFilter[], token: string): void {
   let styleIndex = 0;
+  // Все скрывающие фильтры используют один маркер. Снимать его можно только после
+  // проверки всех фильтров, иначе один отменит скрытие другого на том же элементе.
+  let hidden = new Set<Element>();
   const prepared = filters.map((filter) => ({
     filter,
-    mark:
-      filter.action[0] === 'hide'
-        ? HIDE_MARK
-        : filter.action[0] === 'style'
-          ? `s${styleIndex++}`
-          : null,
-    marked: new Set<Element>(),
+    style:
+      filter.action[0] === 'style'
+        ? { mark: `s${styleIndex++}`, marked: new Set<Element>() }
+        : null,
   }));
 
   const runAll = (): void => {
+    const nextHidden = new Set<Element>();
     for (const item of prepared) {
       let found: Element[];
       try {
@@ -233,13 +238,15 @@ export function startProcedural(filters: readonly ProceduralFilter[], token: str
         continue; // некорректный селектор или XPath на этой странице
       }
       const action = item.filter.action;
-      if (item.mark !== null) {
+      if (action[0] === 'hide') {
+        for (const element of found) nextHidden.add(element);
+      } else if (item.style) {
         const now = new Set(found);
-        for (const element of item.marked) {
-          if (!now.has(element)) setMark(element, token, item.mark, false);
+        for (const element of item.style.marked) {
+          if (!now.has(element)) setMark(element, token, item.style.mark, false);
         }
-        for (const element of now) setMark(element, token, item.mark, true);
-        item.marked = now;
+        for (const element of now) setMark(element, token, item.style.mark, true);
+        item.style.marked = now;
       } else if (action[0] === 'remove') {
         for (const element of found) element.remove();
       } else if (action[0] === 'remove-attr') {
@@ -252,6 +259,11 @@ export function startProcedural(filters: readonly ProceduralFilter[], token: str
         }
       }
     }
+    for (const element of hidden) {
+      if (!nextHidden.has(element)) setMark(element, token, HIDE_MARK, false);
+    }
+    for (const element of nextHidden) setMark(element, token, HIDE_MARK, true);
+    hidden = nextHidden;
   };
 
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -264,13 +276,16 @@ export function startProcedural(filters: readonly ProceduralFilter[], token: str
   };
 
   const watched = new Set<string>();
+  let watchText = false;
+  let watchAllAttributes = false;
   const collect = (tasks: readonly ProceduralTask[]): void => {
     for (const task of tasks) {
-      if (task[0] === 'watch-attr')
-        task[1]
-          .split(',')
-          .filter((a) => a !== '')
-          .forEach((a) => watched.add(a));
+      if (task[0] === 'has-text' || task[0] === 'min-text-length' || task[0] === 'xpath')
+        watchText = true;
+      if (task[0] === 'watch-attr') {
+        if (!task[1]) watchAllAttributes = true;
+        else for (const attr of task[1].split(',')) if (attr) watched.add(attr);
+      }
       if (task[0] === 'if' || task[0] === 'if-not') collect(task[1].tasks);
       if (task[0] === 'matches-media') matchMedia(task[1]).addEventListener('change', schedule);
     }
@@ -287,7 +302,9 @@ export function startProcedural(filters: readonly ProceduralFilter[], token: str
     observer.observe(document, {
       childList: true,
       subtree: true,
-      ...(watched.size > 0 ? { attributes: true, attributeFilter: [...watched] } : {}),
+      characterData: watchText,
+      attributes: watchAllAttributes || watched.size > 0,
+      ...(!watchAllAttributes && watched.size ? { attributeFilter: [...watched] } : {}),
     });
   };
   if (document.readyState === 'loading') {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_ALLOWLIST_ENTRIES } from '../../src/shared/allowlist.ts';
 import { defaultSettings, type Settings } from '../../src/shared/settings.ts';
 import {
   parseSettingsFile,
-  SETTINGS_FILE_MAX_LENGTH,
+  SETTINGS_FILE_MAX_BYTES,
   settingsFile,
   settingsFileName,
 } from '../../src/shared/settings-file.ts';
@@ -22,6 +23,19 @@ const fileWith = (patch: Record<string, unknown>, settings: Record<string, unkno
   JSON.stringify({ ...settingsFile(CUSTOM, NOW), ...patch, settings: { ...CUSTOM, ...settings } });
 
 describe('файл настроек', () => {
+  it('читает собственный экспорт двух полных списков с доменами максимальной длины', () => {
+    const tail = ['a'.repeat(63), 'b'.repeat(63), 'c'.repeat(61)].join('.');
+    const sites = Array.from(
+      { length: MAX_ALLOWLIST_ENTRIES },
+      (_, i) => `${String(i).padStart(63, '0')}.${tail}`,
+    );
+    const settings = { ...CUSTOM, sites, allowlist: sites };
+    const text = JSON.stringify(settingsFile(settings, NOW), null, 2);
+    expect(sites[0]).toHaveLength(253);
+    expect(text.length).toBeGreaterThan(1024 * 1024);
+    expect(parseSettingsFile(text)).toEqual({ ok: true, settings, skipped: 0 });
+  });
+
   it('экспорт и импорт возвращают те же настройки', () => {
     const file = settingsFile(CUSTOM, NOW);
     expect(file).toMatchObject({
@@ -88,7 +102,7 @@ describe('файл настроек', () => {
     ['файл новее расширения', fileWith({ schemaVersion: 2 }), 'importNewer'],
     ['нет основных полей', fileWith({}, { sites: undefined }), 'importNotOurs'],
     ['выключатель — не логическое значение', fileWith({}, { enabled: 'yes' }), 'importNotOurs'],
-    ['слишком большой файл', ' '.repeat(SETTINGS_FILE_MAX_LENGTH + 1), 'importTooLarge'],
+    ['слишком большой файл', ' '.repeat(SETTINGS_FILE_MAX_BYTES + 1), 'importTooLarge'],
   ])('отклоняется: %s', (_name, text, error) => {
     expect(parseSettingsFile(text)).toEqual({ ok: false, error });
   });

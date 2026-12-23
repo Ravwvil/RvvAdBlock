@@ -8,17 +8,19 @@
 // Данные (cosmetic/*) лежат в пакете расширения и подгружаются лениво, по шардам.
 import {
   chainIntersects,
+  cosmeticHash,
   COSMETIC_META_PATH,
   COSMETIC_SIMPLE_PATH,
   genericFilesFor,
   hideCss,
   lookupKeys,
   matchSimple,
+  mayHaveDomain,
   prepareSimpleIndex,
-  shardIndex,
   shardPath,
   type CosmeticMeta,
   type Shard,
+  type ShardEntry,
   type SimpleIndex,
 } from '../shared/cosmetic-format.ts';
 import type { FilterListId } from '../shared/filter-lists.ts';
@@ -62,7 +64,7 @@ const loadShard = packageFiles((shard: Shard) => shard);
 interface CosmeticScope {
   readonly prepared: PreparedMeta;
   /** Ключи поиска записей хоста фрейма в шардах. */
-  readonly keys: readonly string[];
+  readonly keys: readonly { key: string; hash: number }[];
   readonly lists: readonly FilterListId[];
   /** false — на хосте $generichide: общие селекторы не применяются. */
   readonly allowGeneric: boolean;
@@ -79,7 +81,10 @@ function scopeFor(
   const hosts = topHost && topHost !== frameHost ? [frameHost, topHost] : [frameHost];
   if (hosts.some((host) => chainIntersects(host, prepared.elemhide, suffixes))) return null;
   const allowGeneric = !hosts.some((host) => chainIntersects(host, prepared.generichide, suffixes));
-  const keys = lookupKeys(frameHost, suffixes, prepared.meta.patterns);
+  const keys = lookupKeys(frameHost, suffixes, prepared.meta.patterns).map((key) => ({
+    key,
+    hash: cosmeticHash(key),
+  }));
   return { prepared, keys, lists, allowGeneric };
 }
 
@@ -89,36 +94,24 @@ function genericFiles(scope: CosmeticScope): string[] {
   return genericFilesFor(scope.prepared.meta, scope.lists);
 }
 
-interface ListHostData {
-  readonly hide: Set<string>;
-  readonly except: Set<string>;
-  readonly styles: Map<string, string>;
-  readonly procedural: Map<string, ProceduralFilter>;
+/** Один промис на файл в packageFiles, даже если несколько ключей попали в один шард. */
+async function listEntries(scope: CosmeticScope, id: FilterListId): Promise<ShardEntry[]> {
+  const { lists, shardCount } = scope.prepared.meta;
+  const index = lists[id]?.domainIndex;
+  if (!index?.length) return [];
+  const matches = scope.keys.filter(({ hash }) => mayHaveDomain(index, hash));
+  if (!matches.length) return [];
+  const entries = await Promise.all(
+    matches.map(async ({ key, hash }) => {
+      const shard = await loadShard(shardPath(id, hash % shardCount));
+      return Object.hasOwn(shard, key) ? shard[key] : undefined;
+    }),
+  );
+  return entries.filter((entry): entry is ShardEntry => entry !== undefined);
 }
 
-/** Записи списка для ключей хоста (сам хост, родительские домены, entity) — из его шардов. */
-async function listHostData(scope: CosmeticScope, id: FilterListId): Promise<ListHostData> {
-  const { keys } = scope;
-  const { shardCount } = scope.prepared.meta;
-  const pathOf = (key: string): string => shardPath(id, shardIndex(key, shardCount));
-  const paths = [...new Set(keys.map(pathOf))];
-  const shards = new Map(
-    await Promise.all(paths.map(async (path) => [path, await loadShard(path)] as const)),
-  );
-  const data: ListHostData = {
-    hide: new Set(),
-    except: new Set(),
-    styles: new Map(),
-    procedural: new Map(),
-  };
-  for (const key of keys) {
-    const entry = shards.get(pathOf(key))?.[key];
-    entry?.h?.forEach((s) => data.hide.add(s));
-    entry?.x?.forEach((s) => data.except.add(s));
-    entry?.s?.forEach(([k, css]) => data.styles.set(k, css));
-    entry?.p?.forEach(([k, filter]) => data.procedural.set(k, filter));
-  }
-  return data;
+function exceptionsOf(entries: readonly ShardEntry[]): ReadonlySet<string> {
+  return new Set(entries.flatMap((entry) => entry.x ?? []));
 }
 
 /** Доменные селекторы, общие селекторы с исключениями, стили и процедурные фильтры хоста. */
@@ -128,21 +121,22 @@ async function specificData(scope: CosmeticScope): Promise<Omit<CosmeticPlan, 'f
   const specific = new Set<string>();
   const styles = new Map<string, string>();
   const procedural = new Map<string, ProceduralFilter>();
-  for (const id of scope.lists) {
+  // Начинаем чтение сразу для всех списков. Объединяем в исходном порядке приоритетов.
+  const byList = await Promise.all(
+    scope.lists.map(async (id) => [id, await listEntries(scope, id)] as const),
+  );
+  for (const [id, entries] of byList) {
     const listMeta = meta.lists[id];
     if (!listMeta) continue;
-    const {
-      hide,
-      except,
-      styles: listStyles,
-      procedural: listProcedural,
-    } = await listHostData(scope, id);
+    const except = exceptionsOf(entries);
     if (scope.allowGeneric) {
       for (const s of listMeta.conditional) if (!except.has(s)) selectors.add(s);
     }
-    for (const s of hide) if (!except.has(s)) specific.add(s);
-    for (const [k, css] of listStyles) if (!except.has(k)) styles.set(k, css);
-    for (const [k, filter] of listProcedural) if (!except.has(k)) procedural.set(k, filter);
+    for (const entry of entries) {
+      for (const s of entry.h ?? []) if (!except.has(s)) specific.add(s);
+      for (const [k, css] of entry.s ?? []) if (!except.has(k)) styles.set(k, css);
+      for (const [k, filter] of entry.p ?? []) if (!except.has(k)) procedural.set(k, filter);
+    }
   }
   const styleCss = [...styles.keys()]
     .sort()
@@ -249,16 +243,13 @@ export async function handleSurveyRequest(
   const doc = senderDocument(sender, reportedTop);
   if (!doc) return STOP;
 
-  const [settings, prepared, suffixes, simple] = await Promise.all([
-    loadSettings(),
-    loadMeta(),
-    loadSuffixList(),
-    loadSimple(),
-  ]);
+  const settings = await loadSettings();
   if (!isSiteProtected(settings, doc.top)) return STOP;
+  const [prepared, suffixes] = await Promise.all([loadMeta(), loadSuffixList()]);
   const scope = scopeFor(prepared, suffixes, doc.own, doc.top, enabledLists(settings));
   if (!scope?.allowGeneric) return STOP;
 
+  const simple = await loadSimple();
   const matched = matchSimple(simple, tokens, scope.lists, quirks);
   if (matched.size === 0) return CONTINUE;
 
@@ -269,7 +260,10 @@ export async function handleSurveyRequest(
   const lists = scope.lists.filter((id) => (bitOf(id) & used) !== 0);
   const excepts = new Map(
     await Promise.all(
-      lists.map(async (id) => [id, (await listHostData(scope, id)).except] as const),
+      lists.map(async (id) => {
+        const entries = await listEntries(scope, id);
+        return [id, exceptionsOf(entries)] as const;
+      }),
     ),
   );
   const selectors: string[] = [];

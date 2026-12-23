@@ -99,14 +99,17 @@ export async function changeSettings(
     const request = choose(current);
     if (!request) return null;
     if (request.type === 'getSettings') return { settings: current, pending: false };
-    const next = await saveSettings(applyRequest(current, request));
+    const proposed = applyRequest(current, request);
+    // Chrome может остановить worker между записью и сверкой. Метка должна существовать
+    // уже в этот момент. Если запись сорвётся, повторная сверка применит прежние настройки.
+    await chrome.storage.session.set({ [RECONCILE_PENDING_KEY]: true });
+    const next = await saveSettings(proposed);
     try {
       await reconcile(next);
       await chrome.storage.session.remove(RECONCILE_PENDING_KEY);
       return { settings: next, pending: false };
     } catch (error) {
       console.error('Настройки сохранены, но применить их сразу не удалось:', error);
-      await chrome.storage.session.set({ [RECONCILE_PENDING_KEY]: true });
       return { settings: next, pending: true };
     }
   });

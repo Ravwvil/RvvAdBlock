@@ -26,7 +26,7 @@ import {
 import type { Settings } from '../shared/settings.ts';
 import { isSiteProtected } from '../shared/site-scope.ts';
 import { syncContentScripts } from './content-scripts.ts';
-import { loadHostPairs, rememberHostPairs } from './host-store.ts';
+import { hostStore } from './host-store.ts';
 import { packageFiles } from './package-files.ts';
 import { loadSuffixList } from './psl.ts';
 import type { Schedule } from './queue.ts';
@@ -35,6 +35,7 @@ import { loadSettings } from './settings-store.ts';
 
 const load = packageFiles((meta: ScriptletsMeta) => meta);
 
+const hosts = hostStore(LEARNED_HOSTS_KEY);
 export const loadScriptletsMeta = (): Promise<ScriptletsMeta> => load(SCRIPTLETS_META_PATH);
 
 /** Приводит зарегистрированные бандлы в соответствие с настройками и запомненными хостами. */
@@ -49,7 +50,7 @@ export async function reconcileScriptlets(settings: Settings): Promise<void> {
   ) {
     const [meta, learned, suffixes] = await Promise.all([
       loadScriptletsMeta(),
-      loadHostPairs(LEARNED_HOSTS_KEY),
+      hosts.load(),
       loadSuffixList(),
     ]);
     desired = scriptletRegistrations(meta, settings, learned, suffixes);
@@ -77,7 +78,7 @@ export async function handleDynamicScriptlets(
   const registered = isRegisteredHost(settings, own);
   let dynamic = dynamicBundlesFor(meta, settings, own, top, suffixes);
   if (registered && dynamic.length > 0) {
-    const learned = await loadHostPairs(LEARNED_HOSTS_KEY);
+    const learned = await hosts.load();
     dynamic = dynamic.filter(
       (bundle) => !learned.some(([id, host]) => id === bundle.id && host === own),
     );
@@ -109,8 +110,9 @@ export async function handleDynamicScriptlets(
   if (!registered || dynamic.length === 0 || doc.incognito) return;
   const pairs: HostPairs = dynamic.map((bundle) => [bundle.id, own]);
   await schedule(async () => {
-    if (await rememberHostPairs(LEARNED_HOSTS_KEY, pairs)) {
-      await reconcileScriptlets(await loadSettings());
-    }
+    const current = await loadSettings();
+    if (!current.scriptlets || !isSiteProtected(current, top) || !isRegisteredHost(current, own))
+      return;
+    if (await hosts.remember(pairs)) await reconcileScriptlets(current);
   });
 }

@@ -21,10 +21,11 @@ export function isReelUrl(url: string): boolean {
 /**
  * Переименовывает рекламные поля прямо в тексте ответа: «"adPlacements"» → «"no_ads"». Плеер не
  * видит рекламы, а остальной ответ не меняется ни на байт. Экранированные кавычки внутри строк
- * (\"adPlacements\") не совпадают с шаблоном, так что строковые значения не затрагиваются.
+ * (\"adPlacements\") не совпадают с шаблоном. Двоеточие после ключа отличает его от
+ * строкового значения с таким же текстом.
  */
 export function renameAdKeys(text: string): string {
-  return text.replaceAll('"adPlacements"', '"no_ads"').replaceAll('"adSlots"', '"no_ads"');
+  return text.replace(/"(?:adPlacements|adSlots)"(?=\s*:)/g, '"no_ads"');
 }
 
 type TextRewriter = (text: string) => string;

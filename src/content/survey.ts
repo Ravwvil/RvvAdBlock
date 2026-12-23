@@ -7,6 +7,7 @@
 // Данных фильтров здесь нет. Каждый class и id отправляется один раз; новые собираются по мере
 // построения и изменения DOM. Содержимое shadow DOM не просматривается: стили, вставленные
 // через insertCSS, туда всё равно не проникают.
+import { isSimpleSelector } from '../shared/cosmetic-format.ts';
 import {
   SURVEY_MAX_TOKEN_LENGTH,
   SURVEY_MAX_TOKENS,
@@ -102,7 +103,8 @@ export function createSurveyor(options: SurveyorOptions): Surveyor {
   const add = (prefix: string, name: string): void => {
     if (stopped || name === '' || name.length >= SURVEY_MAX_TOKEN_LENGTH) return;
     const token = prefix + (options.quirks ? name.toLowerCase() : name);
-    if (seen.has(token)) return;
+    // В таблице нет составных селекторов и имён, требующих CSS-экранирования.
+    if (seen.has(token) || !isSimpleSelector(token)) return;
     if (seen.size >= SURVEY_MAX_SEEN) seen.clear();
     seen.add(token);
     pending.push(token);

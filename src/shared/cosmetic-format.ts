@@ -99,6 +99,8 @@ export function matchSimple(
 }
 
 export interface CosmeticListMeta {
+  /** Фильтр Блума для ключей всех шардов. Точное совпадение проверяем в самом шарде. */
+  readonly domainIndex: readonly number[];
   /** Путь к CSS с непростыми общими селекторами без исключений или null, если их нет. */
   readonly genericFile: string | null;
   /**
@@ -139,14 +141,42 @@ export interface ShardEntry {
 /** Ключ — hostname (punycode), entity-ключ вида «google.*» или выражение «/…/». */
 export type Shard = Readonly<Record<string, ShardEntry>>;
 
-/** FNV-1a (32 бита) — быстрый детерминированный хеш для распределения доменов по шардам. */
-export function shardIndex(key: string, shardCount = COSMETIC_SHARD_COUNT): number {
+/** FNV-1a (32 бита). Один хеш на ключ для всех списков и для выбора шарда. */
+export function cosmeticHash(key: string): number {
   let hash = 0x811c9dc5;
   for (let i = 0; i < key.length; i++) {
     hash ^= key.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
-  return (hash >>> 0) % shardCount;
+  return hash >>> 0;
+}
+
+export function shardIndex(key: string, shardCount = COSMETIC_SHARD_COUNT): number {
+  return cosmeticHash(key) % shardCount;
+}
+
+// Каждый ключ выставляет три бита в одном 32-битном слове. Слово выбираем по остатку
+// от деления, позиции битов — по трём группам из пяти старших битов хеша.
+function domainBits(hash: number): number {
+  return (1 << (hash >>> 27)) | (1 << ((hash >>> 22) & 31)) | (1 << ((hash >>> 17) & 31));
+}
+
+export function buildDomainIndex(keys: readonly string[]): number[] {
+  // В среднем два ключа на слово. Пустому списку не нужны ни индекс, ни запросы к шардам.
+  const words = Array<number>(Math.ceil(keys.length / 2)).fill(0);
+  for (const key of keys) {
+    const hash = cosmeticHash(key);
+    const i = hash % words.length;
+    words[i] = (words[i] ?? 0) | domainBits(hash);
+  }
+  return words;
+}
+
+/** false гарантирует отсутствие ключа. Коллизия стоит лишь одного лишнего чтения. */
+export function mayHaveDomain(words: readonly number[], hash: number): boolean {
+  if (!words.length) return false;
+  const mask = domainBits(hash);
+  return ((words[hash % words.length] ?? 0) & mask) === mask;
 }
 
 export function shardPath(listId: FilterListId, index: number): string {

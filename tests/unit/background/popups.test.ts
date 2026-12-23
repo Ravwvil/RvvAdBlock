@@ -90,6 +90,42 @@ afterEach(() => {
 });
 
 describe('handleTabCreated', () => {
+  it.each([
+    { enabled: false },
+    { popups: false },
+    { allowlist: ['site.com'] },
+    { allowlist: ['ad.example'] },
+    { rulesets: { ...defaultSettings().rulesets, easylist: false } },
+  ])('повторно проверяет настройки перед закрытием отложенного окна %j', async (patch) => {
+    await setup();
+    setTimeout(() => {
+      void mock.chrome.storage.local.set({
+        [SETTINGS_KEY]: { ...defaultSettings(), mode: 'all', ...patch },
+      });
+    }, 500);
+    navigates(1000, { pendingUrl: AD });
+    expect(await opened({ url: 'about:blank' })).toBe(false);
+    expect(mock.chrome.tabs.remove).not.toHaveBeenCalled();
+    expect(mock.state.session.closedPopups).toBeUndefined();
+  });
+
+  it('смена посторонней настройки не отменяет фильтр всплывающего окна', async () => {
+    await setup();
+    setTimeout(() => {
+      void mock.chrome.storage.local.set({
+        [SETTINGS_KEY]: { ...defaultSettings(), mode: 'all', youtubeAds: false },
+      });
+    }, 500);
+    navigates(1000, { pendingUrl: AD });
+    expect(await opened({ url: 'about:blank' })).toBe(true);
+  });
+
+  it('вкладка-источник успела закрыться до чтения адреса', async () => {
+    await setup();
+    mock.state.tabs.delete(OPENER);
+    expect(await opened({ pendingUrl: AD })).toBe(false);
+  });
+
   it('закрывает вкладку, открытую страницей на адрес из фильтров $popup', async () => {
     await setup();
     expect(await opened({ pendingUrl: AD })).toBe(true);

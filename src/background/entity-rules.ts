@@ -18,13 +18,14 @@ import { addHostPairs } from '../shared/host-pairs.ts';
 import { enabledLists, type Settings } from '../shared/settings.ts';
 import { isSiteProtected } from '../shared/site-scope.ts';
 import { stableStringify } from '../shared/stable-json.ts';
-import { loadHostPairs, rememberHostPairs } from './host-store.ts';
+import { hostStore } from './host-store.ts';
 import { packageFiles } from './package-files.ts';
 import { loadSuffixList } from './psl.ts';
 import type { Schedule } from './queue.ts';
 import { senderDocument } from './sender.ts';
 import { loadSettings } from './settings-store.ts';
 
+const hosts = hostStore(ENTITY_HOSTS_KEY);
 const load = packageFiles((file: EntityRulesFile) => ({
   file,
   /** Все entity из шаблонов — чтобы быстро понять, нужен ли хост вообще. */
@@ -39,7 +40,7 @@ type Rule = chrome.declarativeNetRequest.Rule;
  * Трогает только свои правила (id от ENTITY_RULE_ID_BASE) и только те, что изменились.
  */
 export async function reconcileEntityRules(settings: Settings): Promise<void> {
-  const known = settings.enabled ? await loadHostPairs(ENTITY_HOSTS_KEY) : [];
+  const known = settings.enabled ? await hosts.load() : [];
   let desired: Rule[] = [];
   if (known.length > 0) {
     const [{ file }, suffixes] = await Promise.all([loadEntityRules(), loadSuffixList()]);
@@ -85,12 +86,13 @@ export async function handleEntityHost(
   const pairs = matchEntities(doc.own, prepared.entities, suffixes);
   if (pairs.length === 0) return;
   // Чаще всего хост уже запомнен — тогда очередь не нужна.
-  const known = await loadHostPairs(ENTITY_HOSTS_KEY);
+  const known = await hosts.load();
   if (addHostPairs(known, pairs) === known) return;
 
   await schedule(async () => {
-    if (await rememberHostPairs(ENTITY_HOSTS_KEY, pairs)) {
-      await reconcileEntityRules(await loadSettings());
+    const current = await loadSettings();
+    if (isSiteProtected(current, doc.top) && (await hosts.remember(pairs))) {
+      await reconcileEntityRules(current);
     }
   });
 }

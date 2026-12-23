@@ -11,6 +11,7 @@
 //   загружал только нужную часть данных.
 // Исключения #@# действуют между списками (как в ABP): они только отменяют скрытие.
 import {
+  buildDomainIndex,
   COSMETIC_SHARD_COUNT,
   genericCssPath,
   genericWithoutPath,
@@ -133,7 +134,7 @@ export function buildCosmetic(inputs: readonly CosmeticInput[]): CosmeticOutput 
 
   // 2. Каждый список отдельно — так его можно выключить. Исключения других списков при этом
   //    применяются к его селекторам на сборке (см. ниже), поэтому выключение списка с
-  //    исключением не возвращает скрытие (README, «Исключения запекаются при сборке»).
+  //    исключением не возвращает скрытие (docs/REFERENCE.md).
   for (const [inputIndex, input] of inputs.entries()) {
     const generic = new Set<string>();
     const conditional = new Set<string>();
@@ -166,19 +167,8 @@ export function buildCosmetic(inputs: readonly CosmeticInput[]): CosmeticOutput 
       }
       for (const domain of f.exclude) addTo(except, domain, f.selector);
     }
-    // Селектор может быть одновременно безусловным (из одного фильтра) и условным (из другого).
-    // Условие может быть двух видов: «~dom##sel» — на dom его скрывать нельзя, поэтому селектор
-    // уходит из безусловных в условные; «#@#sel» из другого списка — исключение ставит тот список,
-    // и безусловный вариант остаётся (у uBO общий фильтр без доменов тоже не действует там, где
-    // есть исключение, — это даёт ownSelectors ниже).
-    for (const selector of conditional) {
-      if (exceptedSelectors.has(selector)) continue;
-      if ([...except.values()].some((set) => set.has(selector))) {
-        generic.delete(selector);
-      } else {
-        conditional.delete(selector);
-      }
-    }
+    // Условный вариант уже учитывает исключения. Дубликат из общего CSS их обошёл бы.
+    for (const selector of conditional) generic.delete(selector);
 
     // Исключения других списков нужны только для селекторов этого списка.
     const ownSelectors = new Set<string>(conditional);
@@ -204,7 +194,7 @@ export function buildCosmetic(inputs: readonly CosmeticInput[]): CosmeticOutput 
     let styleEntries = 0;
     let proceduralEntries = 0;
     const byKey = <T>(map: Map<string, T> | undefined): [string, T][] =>
-      [...(map ?? new Map<string, T>())].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+      map ? [...map].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)) : [];
     for (const domain of domains) {
       if (isPatternKey(domain)) patterns.add(domain);
       const entry: {
@@ -259,6 +249,7 @@ export function buildCosmetic(inputs: readonly CosmeticInput[]): CosmeticOutput 
     genericOfEarlier.push([input.id, generic]);
 
     lists[input.id] = {
+      domainIndex: buildDomainIndex(domains),
       genericFile: genericSorted.length > 0 ? genericCssPath(input.id) : null,
       conditional: [...conditional].sort(),
       ...(shared

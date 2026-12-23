@@ -273,6 +273,22 @@ describe('импорт настроек', () => {
 });
 
 describe('сбой сверки при изменении настроек', () => {
+  it('ставит метку до записи и снимает после обновления правил Chrome', async () => {
+    await handle({ type: 'allowSite', host: 'example.com' });
+    const { session, local } = mock.chrome.storage;
+    expect(session.set).toHaveBeenCalledWith({ [RECONCILE_PENDING_KEY]: true });
+    expect(session.set).toHaveBeenCalledBefore(local.set);
+    const apply = mock.chrome.declarativeNetRequest.updateDynamicRules;
+    expect(local.set).toHaveBeenCalledBefore(apply);
+    expect(apply).toHaveBeenCalledBefore(session.remove);
+    expect(mock.state.session[RECONCILE_PENDING_KEY]).toBeUndefined();
+  });
+
+  it('отклонённый запрос не оставляет метку незавершённой сверки', async () => {
+    await handle({ type: 'allowSite', host: 'bad host' });
+    expect(mock.chrome.storage.session.set).not.toHaveBeenCalled();
+  });
+
   it('настройки сохранены и возвращены с pending; метка в storage.session', async () => {
     // Файл шаблонов правил для entity не читается — шаг сверки с ним падает.
     mock.state.storage[ENTITY_HOSTS_KEY] = [['site.*', 'site.com']];

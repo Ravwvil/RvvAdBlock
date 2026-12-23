@@ -1,10 +1,11 @@
 // Сборка расширения в dist/ (или dist-e2e/ для профиля e2e).
-//   node scripts/build.ts [--profile=prod|e2e]
+//   node scripts/build.ts [--profile=prod|e2e] [--test-output]
 import { build } from 'esbuild';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 import { runConversion } from './lib/convert-lists.ts';
+import { buildDirectory } from './lib/build-directory.ts';
 import {
   buildManifest,
   referencedFiles,
@@ -20,13 +21,18 @@ import { SCRIPTLETS_META_PATH, type ScriptletsMeta } from '../src/shared/scriptl
 const { values } = parseArgs({
   options: {
     profile: { type: 'string', default: 'prod' },
+    'test-output': { type: 'boolean', default: false },
   },
 });
 const profile = values.profile;
 if (profile !== 'prod' && profile !== 'e2e') {
   throw new Error(`Неизвестный профиль сборки: ${profile}`);
 }
-const outDir = join(ROOT, profile === 'e2e' ? 'dist-e2e' : 'dist');
+// Playwright не должен удалять сборку, подключённую в пользовательском Chrome.
+const destination = join(
+  ROOT,
+  profile === 'e2e' ? 'dist-e2e' : values['test-output'] ? 'build/e2e-prod' : 'dist',
+);
 
 /** Точки входа TypeScript → файлы в dist. */
 const ENTRIES: readonly { src: string; out: string; format: 'esm' | 'iife' }[] = [
@@ -50,26 +56,33 @@ const DEFINE: Record<string, string> = {
 /** Расширения статических файлов из src/, которые копируются как есть. */
 const STATIC_EXT = new Set(['.html', '.css', '.png']);
 
-async function bundle(): Promise<void> {
-  for (const entry of ENTRIES) {
-    await build({
-      entryPoints: [join(SRC_DIR, entry.src)],
-      outfile: join(outDir, entry.out),
-      bundle: true,
-      format: entry.format,
-      platform: 'browser',
-      target: ESBUILD_TARGET,
-      charset: 'utf8',
-      define: DEFINE,
-      // Без минификации: код в Chrome Web Store должен быть читаемым для проверки.
-      minify: false,
-      sourcemap: false,
-      logLevel: 'warning',
-    });
-  }
+async function bundle(outDir: string): Promise<void> {
+  // При ошибке одного файла остальные должны закончить запись до очистки временной папки.
+  const results = await Promise.allSettled(
+    ENTRIES.map((entry) =>
+      build({
+        entryPoints: [join(SRC_DIR, entry.src)],
+        outfile: join(outDir, entry.out),
+        bundle: true,
+        format: entry.format,
+        platform: 'browser',
+        target: ESBUILD_TARGET,
+        charset: 'utf8',
+        define: DEFINE,
+        // Без минификации: код в Chrome Web Store должен быть читаемым для проверки.
+        minify: false,
+        sourcemap: false,
+        logLevel: 'warning',
+      }),
+    ),
+  );
+  const errors = results.flatMap((result) =>
+    result.status === 'rejected' ? [result.reason as unknown] : [],
+  );
+  if (errors.length) throw new AggregateError(errors, 'Не удалось собрать скрипты расширения');
 }
 
-function copyStatic(): void {
+function copyStatic(outDir: string): void {
   for (const file of listFiles(SRC_DIR)) {
     if (!STATIC_EXT.has(extname(file))) continue;
     const target = join(outDir, relative(SRC_DIR, file));
@@ -86,6 +99,7 @@ function copyStatic(): void {
 }
 
 function writeManifest(
+  outDir: string,
   rulesets: readonly RulesetResource[],
   redirectFiles: readonly string[],
 ): Manifest {
@@ -100,7 +114,7 @@ function writeManifest(
  * Файлы, на которые ссылается код расширения, а не манифест: service worker читает их по путям из
  * cosmetic/meta.json и scriptlets/meta.json, и рассинхрон имени дал бы ошибку в рантайме.
  */
-function dataFiles(): string[] {
+function dataFiles(outDir: string): string[] {
   const cosmetic = JSON.parse(
     readFileSync(join(outDir, COSMETIC_META_PATH), 'utf8'),
   ) as CosmeticMeta;
@@ -117,9 +131,9 @@ function dataFiles(): string[] {
   return [...files];
 }
 
-function verify(manifest: Manifest): void {
+function verify(outDir: string, manifest: Manifest): void {
   // Скрипт YouTube регистрируется из кода, а не манифестом, поэтому проверяем его отдельно.
-  const files = [...referencedFiles(manifest), YOUTUBE_SCRIPT_FILE, ...dataFiles()];
+  const files = [...referencedFiles(manifest), YOUTUBE_SCRIPT_FILE, ...dataFiles(outDir)];
   const missing = files.filter((f) => !existsSync(join(outDir, f)));
   if (missing.length > 0) {
     throw new Error(`В сборке нет файлов, на которые ссылается манифест: ${missing.join(', ')}`);
@@ -127,13 +141,12 @@ function verify(manifest: Manifest): void {
 }
 
 const started = performance.now();
-rmSync(outDir, { recursive: true, force: true });
-mkdirSync(outDir, { recursive: true });
-// Конвертация списков печатает отчёт и падает при нарушении лимитов DNR.
-const { rulesets, redirectFiles } = await runConversion({ profile, outDir });
-await bundle();
-copyStatic();
-verify(writeManifest(rulesets, redirectFiles));
+await buildDirectory(destination, join(ROOT, 'build'), async (outDir) => {
+  const { rulesets, redirectFiles } = await runConversion({ profile, outDir });
+  await bundle(outDir);
+  copyStatic(outDir);
+  verify(outDir, writeManifest(outDir, rulesets, redirectFiles));
+});
 console.log(
-  `Сборка (${profile}) готова: ${relative(ROOT, outDir)}/ за ${Math.round(performance.now() - started)} мс`,
+  `Сборка (${profile}) готова: ${relative(ROOT, destination)}/ за ${Math.round(performance.now() - started)} мс`,
 );

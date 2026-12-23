@@ -73,6 +73,16 @@ describe('handleDynamicScriptlets', () => {
       url,
     }) as chrome.runtime.MessageSender;
 
+  it('не запоминает хост, если сайт попал в белый список за время ожидания', async () => {
+    const { handleDynamicScriptlets } = await import('../../../src/background/scriptlets.ts');
+    await handleDynamicScriptlets(sender('https://fmovies.to/'), async (task) => {
+      await mock.chrome.storage.local.set({ settings: settings({ allowlist: ['fmovies.to'] }) });
+      return task();
+    });
+    expect(mock.state.storage.scriptletHosts).toBeUndefined();
+    expect(mock.state.contentScripts).toEqual([]);
+  });
+
   it('внедряет бандл entity, запоминает хост и регистрирует бандл на нём', async () => {
     const { handleDynamicScriptlets } = await import('../../../src/background/scriptlets.ts');
     await handleDynamicScriptlets(sender('https://www.fmovies.to/film'), runNow);

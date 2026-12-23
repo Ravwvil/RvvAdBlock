@@ -31,7 +31,7 @@ import {
   preparePopupList,
   type PreparedPopupList,
 } from '../shared/popups.ts';
-import { enabledLists } from '../shared/settings.ts';
+import { enabledLists, type Settings } from '../shared/settings.ts';
 import {
   addClosedPopup,
   CLOSED_POPUPS_KEY,
@@ -73,6 +73,8 @@ const POLL_DELAYS_MS = [5, 10, 20, 40, 80, 150];
 const POLL_INTERVAL_MS = 300;
 
 const loadPopupList = packageFiles(preparePopupList);
+const popupListsFor = (settings: Settings) =>
+  Promise.all(enabledLists(settings).map((id) => loadPopupList(popupListPath(id))));
 
 interface FrameClick {
   readonly time: number;
@@ -126,8 +128,7 @@ interface Opener {
   readonly trustedUrl: string;
   readonly lists: readonly PreparedPopupList[];
   readonly suffixes: SuffixList;
-  /** Режим «all»: вкладки сайтов из белого списка не закрываются. */
-  readonly allowlist: readonly string[];
+  readonly settings: Settings;
 }
 
 /**
@@ -137,10 +138,12 @@ interface Opener {
 async function openerContext(openerTabId: number, created: number): Promise<Opener | null> {
   const settings = await loadSettings();
   if (!settings.enabled || !settings.popups) return null;
-  const topHost = httpHostOf((await chrome.tabs.get(openerTabId)).url);
+  // Вкладка-источник могла закрыться сразу после открытия новой.
+  const tab = await chrome.tabs.get(openerTabId).catch(() => undefined);
+  const topHost = httpHostOf(tab?.url);
   if (!topHost || !isSiteProtected(settings, topHost)) return null;
   const [lists, suffixes, click] = await Promise.all([
-    Promise.all(enabledLists(settings).map((id) => loadPopupList(popupListPath(id)))),
+    popupListsFor(settings),
     loadSuffixList(),
     lastClick(openerTabId),
   ]);
@@ -151,7 +154,7 @@ async function openerContext(openerTabId: number, created: number): Promise<Open
     trustedUrl: click.href,
     lists,
     suffixes,
-    allowlist: settings.mode === 'all' ? settings.allowlist : [],
+    settings,
   };
 }
 
@@ -164,8 +167,17 @@ function sameAddress(a: string, b: string): boolean {
 function shouldClose(opener: Opener, url: string): boolean {
   const host = httpHostOf(url);
   if (!host || sameAddress(url, opener.trustedUrl)) return false;
-  if (findAllowlistEntry(host, opener.allowlist) !== null) return false;
+  const { mode, allowlist } = opener.settings;
+  if (mode === 'all' && findAllowlistEntry(host, allowlist) !== null) return false;
   return matchPopup(opener.lists, { url, host, sourceHost: opener.sourceHost }, opener.suffixes);
+}
+
+/** За время наблюдения пользователь мог выключить защиту или изменить исключения. */
+async function stillMatches(opener: Opener, url: string): Promise<boolean> {
+  const settings = await loadSettings();
+  if (settings === opener.settings) return true;
+  if (!settings.popups || !isSiteProtected(settings, opener.topHost)) return false;
+  return shouldClose({ ...opener, settings, lists: await popupListsFor(settings) }, url);
 }
 
 /**
@@ -244,6 +256,7 @@ export async function handleTabCreated(tab: chrome.tabs.Tab, schedule: Schedule)
       // котором нажали: адрес из фильтров в этот момент обычно ещё только загружается.
       const clicked = await withTimeout(lastClick(tabId), CANDIDATE_CLICK_TIMEOUT_MS, null);
       if (clicked === null || clicked.time < created + CANDIDATE_CLICK_MIN_AGE_MS) {
+        if (!(await stillMatches(opener, matched))) break;
         // Вкладку могли закрыть за это время — это не ошибка, но и в журнал такое окно не идёт.
         const closed = await chrome.tabs.remove(tabId).then(
           () => true,

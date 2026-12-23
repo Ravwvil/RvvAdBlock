@@ -1,6 +1,67 @@
 import { displayOf, expect, test } from './helpers/extension.ts';
 
 test.describe('процедурная косметика и стили', () => {
+  test(':watch-attr() без списка замечает установку и удаление атрибута', async ({
+    extension,
+    server,
+  }) => {
+    const page = await extension.context.newPage();
+    await page.goto(`${server.origin('watch.localhost')}/procedural.html`);
+    // Дожидаемся последней вставки элементов, после неё меняется только сам атрибут.
+    await page.locator('#late').waitFor({ state: 'attached' });
+    const card = page.locator('#card-ok');
+    await card.evaluate((node) => node.setAttribute('data-sponsor', ''));
+    await expect(card).toHaveCSS('display', 'none');
+    await card.evaluate((node) => node.removeAttribute('data-sponsor'));
+    await expect(card).not.toHaveCSS('display', 'none');
+  });
+
+  test('общий маркер остаётся, пока элемент скрывает хотя бы один фильтр', async ({
+    extension,
+    server,
+  }) => {
+    const page = await extension.context.newPage();
+    await page.goto(`${server.origin('procedural.localhost')}/procedural.html`);
+    await expect(page.locator('#late')).toHaveCSS('display', 'none');
+    await page.evaluate(() => {
+      const card = document.createElement('div');
+      card.id = 'both';
+      card.className = 'card late';
+      card.textContent = 'Реклама';
+      document.body.append(card);
+    });
+    await expect.poll(() => displayOf(page, '#both')).toBe('none');
+    // Вторая карточка подтверждает, что наблюдатель уже обработал эту пачку изменений.
+    await page.evaluate(() => {
+      document.querySelector('#both')!.classList.remove('late');
+      document.querySelector('#card-ok')!.textContent = 'Реклама';
+    });
+    await expect.poll(() => displayOf(page, '#card-ok')).toBe('none');
+    expect(await displayOf(page, '#both')).toBe('none');
+    await page.locator('#both').evaluate((node) => {
+      node.textContent = 'Новость';
+    });
+    await expect.poll(() => displayOf(page, '#both')).not.toBe('none');
+  });
+
+  test('изменение существующего текстового узла запускает фильтр по тексту', async ({
+    extension,
+    server,
+  }) => {
+    const page = await extension.context.newPage();
+    await page.goto(`${server.origin('procedural.localhost')}/procedural.html`);
+    await expect(page.locator('#late')).toHaveCSS('display', 'none');
+    const card = page.locator('#card-ad');
+    await card.evaluate((node) => {
+      node.firstChild!.nodeValue = 'Новость';
+    });
+    await expect.poll(() => displayOf(page, '#card-ad')).not.toBe('none');
+    await card.evaluate((node) => {
+      node.firstChild!.nodeValue = 'Реклама';
+    });
+    await expect.poll(() => displayOf(page, '#card-ad')).toBe('none');
+  });
+
   test('скрытие по тексту, :upward, :remove, :xpath, вложенный :has, стили, AdGuard', async ({
     extension,
     server,
