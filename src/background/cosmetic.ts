@@ -49,6 +49,8 @@ interface PreparedMeta {
   readonly meta: CosmeticMeta;
   readonly elemhide: ReadonlySet<string>;
   readonly generichide: ReadonlySet<string>;
+  /** Общий CSS без доменных поправок, только для последнего набора списков. */
+  genericCss?: { lists: string; css: string };
 }
 
 const loadMetaFile = packageFiles((meta: CosmeticMeta): PreparedMeta => ({
@@ -117,14 +119,23 @@ function exceptionsOf(entries: readonly ShardEntry[]): ReadonlySet<string> {
 /** Доменные селекторы, общие селекторы с исключениями, стили и процедурные фильтры хоста. */
 async function specificData(scope: CosmeticScope): Promise<Omit<CosmeticPlan, 'files'>> {
   const { meta } = scope.prepared;
-  const selectors = new Set<string>();
-  const specific = new Set<string>();
-  const styles = new Map<string, string>();
-  const procedural = new Map<string, ProceduralFilter>();
   // Начинаем чтение сразу для всех списков. Объединяем в исходном порядке приоритетов.
   const byList = await Promise.all(
     scope.lists.map(async (id) => [id, await listEntries(scope, id)] as const),
   );
+  // Без доменных записей и исключений одни и те же сотни селекторов можно собрать
+  // и отсортировать один раз для всех документов. Хосты в кэш не попадают.
+  const cacheKey =
+    scope.allowGeneric && byList.every(([, entries]) => entries.length === 0)
+      ? scope.lists.join(',')
+      : null;
+  const cached = scope.prepared.genericCss;
+  if (cached?.lists === cacheKey) return { css: cached.css, procedural: [], specific: 0 };
+
+  const selectors = new Set<string>();
+  const specific = new Set<string>();
+  const styles = new Map<string, string>();
+  const procedural = new Map<string, ProceduralFilter>();
   for (const [id, entries] of byList) {
     const listMeta = meta.lists[id];
     if (!listMeta) continue;
@@ -142,8 +153,10 @@ async function specificData(scope: CosmeticScope): Promise<Omit<CosmeticPlan, 'f
     .sort()
     .map((k) => `${styles.get(k) ?? ''}\n`)
     .join('');
+  const css = hideCss([...new Set([...selectors, ...specific])].sort()) + styleCss;
+  if (cacheKey !== null) scope.prepared.genericCss = { lists: cacheKey, css };
   return {
-    css: hideCss([...new Set([...selectors, ...specific])].sort()) + styleCss,
+    css,
     procedural: [...procedural.keys()].sort().map((k) => procedural.get(k) as ProceduralFilter),
     specific: specific.size + styles.size + procedural.size,
   };

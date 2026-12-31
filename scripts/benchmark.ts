@@ -1,4 +1,4 @@
-// Микротест подбора шаблонов по реальным метаданным сборки. Только локальные файлы.
+// Микротесты регистраций и подбора стилей по данным сборки. Только локальные файлы.
 // Время загрузки страницы и вызовов API браузера сюда не входит.
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -115,3 +115,47 @@ function measureCosmetics() {
   };
 }
 console.table([measureCosmetics()]);
+
+// Прогретый worker. Подменяем только источники данных в этом процессе Node:
+// загрузчик читает dist/ вместо chrome-extension://, подписка на настройки не нужна.
+async function measurePlans() {
+  Object.assign(globalThis, {
+    chrome: {
+      runtime: { getURL: (file: string) => file },
+      storage: { onChanged: { addListener() {} } },
+    },
+    fetch: (file: string) => Promise.resolve({ ok: true, json: () => read(file) }),
+  });
+  const { planCosmetics } = await import('../src/background/cosmetic.ts');
+  const lists = enabledLists(defaults);
+  const plain = Array.from({ length: 100 }, (_, i) => `local-${i}.example.test`);
+  const mixed = plain.flatMap((host, i) => [host, sample[i % sample.length]!]);
+  const rows = [];
+  for (const [name, hosts] of [
+    ['без доменных записей', plain],
+    ['контрольные хосты', sample],
+    ['смешанные 50/50', mixed],
+  ] as const) {
+    const calls = 1200;
+    const times = [];
+    // Хешируем полные планы вне измерения, включая исключения и процедурные фильтры.
+    const plans = [];
+    for (const host of hosts) plans.push(await planCosmetics(host, host, lists));
+    for (let round = 0; round < 11; round++) {
+      const start = performance.now();
+      for (let i = 0; i < calls; i++) {
+        const host = hosts[i % hosts.length]!;
+        await planCosmetics(host, host, lists);
+      }
+      if (round >= 2) times.push(performance.now() - start);
+    }
+    rows.push({
+      сценарий: name,
+      вызовов: calls,
+      'медиана, мс': times.sort((a, b) => a - b)[4]?.toFixed(2),
+      'SHA-256 результата': sha256(Buffer.from(JSON.stringify(plans))).slice(0, 16),
+    });
+  }
+  return rows;
+}
+console.table(await measurePlans());

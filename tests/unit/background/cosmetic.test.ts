@@ -73,6 +73,27 @@ describe('planCosmetics', () => {
     expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/cosmetic/adguardbase/'));
   });
 
+  it('собирает общий CSS один раз для разных хостов без доменных правил', async () => {
+    const format = await import('../../../src/shared/cosmetic-format.ts');
+    const hideCss = vi.spyOn(format, 'hideCss');
+    try {
+      const first = await cosmetic.planCosmetics('one.test', null, ALL);
+      expect(first?.css).toBe('a[href*="adclick"]{display:none!important}\n');
+      expect(await cosmetic.planCosmetics('two.test', null, [...ALL])).toEqual(first);
+      expect(hideCss).toHaveBeenCalledTimes(1);
+    } finally {
+      hideCss.mockRestore();
+    }
+  });
+
+  it('не применяет сохранённый CSS при исключении, $generichide или смене списков', async () => {
+    const first = await cosmetic.planCosmetics('one.test', null, ALL);
+    expect((await cosmetic.planCosmetics('nice.com', null, ALL))?.css).toBe('');
+    expect((await cosmetic.planCosmetics('one.test', 'nogeneric.com', ALL))?.css).toBe('');
+    expect((await cosmetic.planCosmetics('one.test', null, ['ruadlist']))?.css).toBe('');
+    expect(await cosmetic.planCosmetics('one.test', null, ALL)).toEqual(first);
+  });
+
   it('общие файлы списков и доменные селекторы', async () => {
     const plan = await cosmetic.planCosmetics('www.example.com', 'www.example.com', ALL);
     expect(plan?.files).toEqual([
