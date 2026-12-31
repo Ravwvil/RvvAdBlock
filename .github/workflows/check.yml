@@ -21,7 +21,17 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ${{ inputs.os || 'ubuntu-latest' }}
+    # Полная матрица по запросу в последнем коммите отправки в main.
+    # Текст коммита только проверяется на метку и не попадает в команды.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: >-
+          ${{ fromJSON(github.event_name == 'push' && contains(github.event.head_commit.message, '[check-all-os]')
+            && '["ubuntu-latest","windows-latest","macos-latest"]'
+            || format('["{0}"]', inputs.os || 'ubuntu-latest')) }}
+    name: ${{ matrix.os == 'ubuntu-latest' && 'check' || format('check ({0})', matrix.os) }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
