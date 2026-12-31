@@ -8,6 +8,7 @@ export default defineConfig({
   globalSetup: './tests/e2e/global-setup.ts',
   // Каждый тест запускает собственный браузер с чистым профилем.
   workers: 1,
+  forbidOnly: !!process.env.CI,
   timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: [['list']],
