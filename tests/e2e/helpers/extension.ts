@@ -2,7 +2,7 @@
 import { test as base, chromium, expect, type BrowserContext, type Page } from '@playwright/test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import type { UiRequest, UiResponse } from '../../../src/shared/messages.ts';
 import { RECONCILE_PENDING_KEY, SETTINGS_KEY } from '../../../src/shared/settings.ts';
 import { startServer, type TestServer } from './server.ts';
@@ -64,11 +64,18 @@ export async function launchExtension(
   userDataDir: string,
   options: LaunchOptions = {},
 ): Promise<ExtensionHandle> {
+  const executablePath = process.env.RVV_TEST_CHROME;
+  if (executablePath !== undefined && !isAbsolute(executablePath)) {
+    throw new Error('В RVV_TEST_CHROME нужен абсолютный путь к Chrome for Testing');
+  }
   const context = await chromium.launchPersistentContext(userDataDir, {
-    channel: 'chromium',
-    headless: true,
+    // У Chrome 128 старый headless не поддерживает расширения. Указываем новый режим явно.
+    ...(executablePath
+      ? { executablePath, chromiumSandbox: true, headless: false }
+      : { channel: 'chromium', headless: true }),
     ...(options.backForwardCache ? { ignoreDefaultArgs: ['--disable-back-forward-cache'] } : {}),
     args: [
+      ...(executablePath ? ['--headless=new', '--disable-background-networking'] : []),
       `--disable-extensions-except=${extensionPath}`,
       `--load-extension=${extensionPath}`,
       // Все хосты — на локальный сервер, без системного прокси: тесты не ходят в интернет.

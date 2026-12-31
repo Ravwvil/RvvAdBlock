@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
-// E2E-тесты загружают распакованное расширение в Chromium из Playwright (channel: 'chromium',
-// headless) и работают только с локальным сервером на *.localhost — реальные сайты не используются.
+// E2E работают только с локальным сервером на *.localhost. По умолчанию запускается
+// Chromium из Playwright, для проверки совместимости можно указать RVV_TEST_CHROME.
 export default defineConfig({
   testDir: 'tests/e2e',
   testMatch: '**/*.spec.ts',

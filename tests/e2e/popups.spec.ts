@@ -1,26 +1,33 @@
 // Всплывающие окна: вкладка, открытая страницей, закрывается по фильтрам $popup встроенных списков
 // (фикстуры ublock.txt и easylist.txt, страница /popups.html локального сервера).
 import type { Page } from '@playwright/test';
+import { KEEP_POPUP } from '../../src/shared/popup-click.ts';
 import { expect, test, type ExtensionHandle } from './helpers/extension.ts';
 import type { TestServer } from './helpers/server.ts';
 
+interface CreatedTab {
+  readonly id: number;
+  readonly opener: number | null;
+  readonly status: string | null;
+}
+
 interface TabLog {
-  readonly created: number[];
+  readonly created: CreatedTab[];
   readonly removed: number[];
 }
 type LogWindow = Window & { __tabLog?: TabLog };
 
 /**
- * Нажимает на странице и возвращает id вкладки, которую она открыла. За вкладками следит страница
+ * Нажимает на странице и возвращает данные события создания вкладки. За вкладками следит страница
  * расширения: Playwright может не успеть сообщить о вкладке, закрытой через несколько миллисекунд.
  * Страница выводится вперёд, как у пользователя: источником новой вкладки Chrome считает активную.
  */
-async function openBy(
+async function observeOpening(
   extension: ExtensionHandle,
   page: Page,
   selector: string,
   button: 'left' | 'middle' = 'left',
-): Promise<number> {
+): Promise<CreatedTab> {
   const click = async (): Promise<void> => {
     await page.bringToFront();
     if (!selector.startsWith('frame:')) {
@@ -47,15 +54,29 @@ async function openBy(
     }
     const log: TabLog = (w.__tabLog = { created: [], removed: [] });
     chrome.tabs.onCreated.addListener((tab) => {
-      if (tab.id !== undefined) log.created.push(tab.id);
+      if (tab.id !== undefined)
+        log.created.push({
+          id: tab.id,
+          opener: tab.openerTabId ?? null,
+          status: tab.status ?? null,
+        });
     });
     chrome.tabs.onRemoved.addListener((tabId) => log.removed.push(tabId));
   }, undefined);
   await click();
-  const created = (): Promise<number[]> =>
+  const created = (): Promise<CreatedTab[]> =>
     extension.evaluate(() => (window as LogWindow).__tabLog?.created ?? [], undefined);
   await expect.poll(async () => (await created()).length).toBe(1);
   return (await created())[0]!;
+}
+
+async function openBy(
+  extension: ExtensionHandle,
+  page: Page,
+  selector: string,
+  button: 'left' | 'middle' = 'left',
+): Promise<number> {
+  return (await observeOpening(extension, page, selector, button)).id;
 }
 
 const isClosed = (extension: ExtensionHandle, tabId: number): Promise<boolean> =>
@@ -142,16 +163,26 @@ test.describe('всплывающие окна', () => {
     await expect(other.locator('#site-details-list li')).toHaveText([`${cosmeticLabel}1`]);
   });
 
-  test('отдельное окно, noopener и about:blank с переходом на рекламу — закрываются', async ({
-    extension,
-    server,
-  }) => {
-    const page = await openPopupsPage(extension, server);
-    for (const button of ['#open-window', '#open-noopener', '#open-blank']) {
-      const tabId = await openBy(extension, page, button);
-      await expectClosed(extension, tabId);
-    }
-  });
+  for (const button of ['#open-window', '#open-noopener', '#open-blank']) {
+    test(`рекламное окно ${button} — закрытие только при известном источнике`, async ({
+      extension,
+      server,
+    }) => {
+      const page = await openPopupsPage(extension, server);
+      const source = await extension.tabIdOf(page);
+      const tab = await observeOpening(extension, page, button);
+      const event = `${button} status=${tab.status}, openerTabId=${tab.opener ?? 'нет'}`;
+      console.log(event);
+      // В некоторых сборках Chrome у отдельного окна нет openerTabId. Как и для
+      // закладок, в этом случае источник нельзя угадывать по активной вкладке.
+      if (button === '#open-window' && tab.opener === null) {
+        await expectOpen(extension, tab.id, AD);
+        return;
+      }
+      expect(tab.opener, event).toBe(source);
+      await expectClosed(extension, tab.id);
+    });
+  }
 
   test('адрес рекламной сети, который сразу перенаправляет на другой сайт, — закрывается', async ({
     extension,
@@ -268,17 +299,54 @@ test.describe('всплывающие окна', () => {
     server,
   }) => {
     const page = await openPopupsPage(extension, server);
+    const worker = extension.context.serviceWorkers()[0];
+    if (!worker) throw new Error('Service worker расширения не запущен');
+    // Удерживаем ответ о вставке стилей до смены документа. Проверка нажатия
+    // не должна зависеть от скорости подготовки косметики.
+    const gate = await worker.evaluateHandle(() => {
+      const insert = chrome.scripting.insertCSS.bind(chrome.scripting);
+      let release!: () => void;
+      const resume = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const waiting = new Set<number>();
+      chrome.scripting.insertCSS = async (request) => {
+        await insert(request);
+        waiting.add(request.target.tabId);
+        await resume;
+      };
+      return {
+        waiting: (id: number) => waiting.has(id),
+        resume: () => {
+          chrome.scripting.insertCSS = insert;
+          release();
+        },
+      };
+    });
     // Сайт открыл обычную вкладку; в первые секунды пользователь нажимает в ней партнёрскую
     // ссылку, которая идёт через хост из фильтров $popup.
-    const [opened] = await Promise.all([
+    const [opened, tabId] = await Promise.all([
       extension.context.waitForEvent('page'),
       openBy(extension, page, '#open-plain'),
     ]);
+    await expect.poll(() => gate.evaluate((g, id) => g.waiting(id), tabId)).toBe(true);
+    const signals = await worker.evaluateHandle(
+      ({ type, id }) => {
+        let received = 0;
+        chrome.runtime.onMessage.addListener((message: unknown, sender) => {
+          if (message === type && sender.tab?.id === id) received++;
+        });
+        return () => received;
+      },
+      { type: KEEP_POPUP, id: tabId },
+    );
     // Не мгновенно: щелчок в первую секунду считается вторым из двойного нажатия по сайту.
     await opened.locator('#go-partner').waitFor();
     await opened.waitForTimeout(1300);
     await opened.locator('#go-partner').click();
     await opened.waitForURL(/\/landing-ad\.html$/);
+    await gate.evaluate((g) => g.resume());
+    await expect.poll(() => signals.evaluate((read) => read())).toBe(1);
     await opened.waitForTimeout(1000);
     expect(opened.isClosed()).toBe(false);
     expect(server.requested('popad.localhost', '/redirect')).toBe(true);

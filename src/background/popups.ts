@@ -24,7 +24,7 @@
 // Состояние живёт только на время проверки одной вкладки: если service worker остановят раньше,
 // вкладка просто не закроется.
 import { httpHostOf } from '../shared/domain.ts';
-import { CLICK_RECORD_KEY } from '../shared/popup-click.ts';
+import { CLICK_RECORD_KEY, type PopupWatch } from '../shared/popup-click.ts';
 import {
   matchPopup,
   popupListPath,
@@ -59,7 +59,7 @@ const CLICK_WINDOW_MS = 5000;
 /**
  * Нажатие в новой вкладке считается переходом пользователя, только если случилось не раньше
  * этого срока после её создания: второй щелчок двойного нажатия приходится уже в открывшееся
- * окно, а перейти по ссылке на новой странице за секунду нельзя.
+ * окно. В первую секунду пользовательский переход ещё можно принять за такой щелчок.
  */
 const CANDIDATE_CLICK_MIN_AGE_MS = 1000;
 /**
@@ -71,6 +71,30 @@ const CANDIDATE_CLICK_TIMEOUT_MS = 400;
 const POLL_DELAYS_MS = [5, 10, 20, 40, 80, 150];
 /** Дальше — реже: так ловятся переходы уже загруженной вкладки (about:blank → реклама). */
 const POLL_INTERVAL_MS = 300;
+
+// Только на время опроса. Никаких адресов и записей в storage.
+const watching = new Map<number, PopupWatch>();
+
+export function popupWatch(sender: chrome.runtime.MessageSender): PopupWatch | undefined {
+  if (sender.id !== chrome.runtime.id || !sender.documentId || sender.tab?.id === undefined) return;
+  return watching.get(sender.tab.id);
+}
+
+/** Уведомляем только обратившийся документ и не ждём вставки CSS. */
+export function notifyPopupWatch(sender: chrome.runtime.MessageSender): Promise<void> | undefined {
+  const watch = popupWatch(sender);
+  if (!watch || !sender.documentId || sender.tab?.id === undefined) return;
+  return chrome.tabs
+    .sendMessage<PopupWatch, void>(sender.tab.id, watch, { documentId: sender.documentId })
+    .catch(() => undefined); // Документ уже сменился.
+}
+
+/** Сигнал успевает пережить смену документа, в котором пользователь нажал ссылку. */
+export function keepPopup(sender: chrome.runtime.MessageSender): void {
+  const watch = popupWatch(sender);
+  if (watch && sender.tab?.id !== undefined && Date.now() >= watch.from)
+    watching.delete(sender.tab.id);
+}
 
 const loadPopupList = packageFiles(preparePopupList);
 const popupListsFor = (settings: Settings) =>
@@ -218,7 +242,25 @@ export async function handleTabCreated(tab: chrome.tabs.Tab, schedule: Schedule)
   // Вкладку, которая уже загружается, открыл сам браузер (см. заголовок файла).
   if (tab.status !== 'complete') return;
   const created = Date.now();
+  watching.set(tabId, {
+    type: 'popup:watch',
+    from: created + CANDIDATE_CLICK_MIN_AGE_MS,
+    until: created + POPUP_WINDOW_MS,
+  });
+  try {
+    await watchTab(tabId, openerTabId, tab.incognito, created, schedule);
+  } finally {
+    watching.delete(tabId);
+  }
+}
 
+async function watchTab(
+  tabId: number,
+  openerTabId: number,
+  incognito: boolean,
+  created: number,
+  schedule: Schedule,
+): Promise<void> {
   // Сведения об источнике (настройки, таблицы, нажатие) готовятся параллельно с опросом: исходный
   // адрес вкладки виден считаные миллисекунды, пока его не сменило перенаправление.
   const source: { opener?: Opener | null } = {};
@@ -246,7 +288,7 @@ export async function handleTabCreated(tab: chrome.tabs.Tab, schedule: Schedule)
       unchecked.push(url);
     }
     const { opener } = source;
-    if (opener === null) break;
+    if (opener === null || !watching.has(tabId)) break;
     const matched = opener
       ? unchecked.splice(0).find((url) => shouldClose(opener, url))
       : undefined;
@@ -256,7 +298,7 @@ export async function handleTabCreated(tab: chrome.tabs.Tab, schedule: Schedule)
       // котором нажали: адрес из фильтров в этот момент обычно ещё только загружается.
       const clicked = await withTimeout(lastClick(tabId), CANDIDATE_CLICK_TIMEOUT_MS, null);
       if (clicked === null || clicked.time < created + CANDIDATE_CLICK_MIN_AGE_MS) {
-        if (!(await stillMatches(opener, matched))) break;
+        if (!(await stillMatches(opener, matched)) || !watching.has(tabId)) break;
         // Вкладку могли закрыть за это время — это не ошибка, но и в журнал такое окно не идёт.
         const closed = await chrome.tabs.remove(tabId).then(
           () => true,
@@ -264,7 +306,7 @@ export async function handleTabCreated(tab: chrome.tabs.Tab, schedule: Schedule)
         );
         const host = httpHostOf(matched);
         // Окна инкогнито в журнал не попадают: он пережил бы закрытие такого окна.
-        if (closed && host && !tab.incognito) {
+        if (closed && host && !incognito) {
           await recordClosed(schedule, { tabId: openerTabId, source: opener.topHost, host });
         }
       }

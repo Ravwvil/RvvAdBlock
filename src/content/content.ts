@@ -10,7 +10,13 @@
 // сменить значок вкладки (src/content/action.ts).
 //
 // Ещё он запоминает последнее нажатие во фрейме — для закрытия всплывающих окон.
-import { CLICK_RECORD_KEY, type ClickRecord } from '../shared/popup-click.ts';
+import {
+  CLICK_RECORD_KEY,
+  KEEP_POPUP,
+  isPopupWatch,
+  type ClickRecord,
+  type PopupWatch,
+} from '../shared/popup-click.ts';
 import { isSiteProtected, type SiteScope } from '../shared/site-scope.ts';
 import { httpHostOf } from '../shared/domain.ts';
 import type {
@@ -59,7 +65,8 @@ function scopeOf(raw: unknown): SiteScope {
  * и не совпадает ли её адрес со ссылкой, на которую нажал пользователь, — такую вкладку закрывать
  * нельзя. Запись лежит в изолированном мире расширения: странице она недоступна.
  */
-function trackClicks(): void {
+function trackClicks(): (watch: PopupWatch) => void {
+  let candidate: PopupWatch | undefined;
   const remember = (event: Event): void => {
     if (!event.isTrusted) return;
     // Весь путь события, а не closest(): ссылка может быть снаружи shadow root, в котором нажали.
@@ -71,11 +78,23 @@ function trackClicks(): void {
       );
     const record: ClickRecord = { time: Date.now(), href: link?.href ?? '' };
     (globalThis as Record<string, unknown>)[CLICK_RECORD_KEY] = record;
+    // Уведомляем только для проверяемой вкладки, один раз и без адреса ссылки.
+    // После навигации запись из прежнего документа уже может быть недоступна.
+    if (candidate && record.time >= candidate.from) {
+      const { until } = candidate;
+      candidate = undefined;
+      if (record.time <= until && chrome.runtime?.id) {
+        chrome.runtime.sendMessage(KEEP_POPUP).catch(() => undefined);
+      }
+    }
   };
   // mousedown — любая кнопка мыши (средняя, правая с меню «Открыть в новой вкладке»),
   // click — ещё и нажатие с клавиатуры.
   addEventListener('mousedown', remember, true);
   addEventListener('click', remember, true);
+  return (watch) => {
+    candidate = watch;
+  };
 }
 
 /** Просит service worker обновить значок вкладки (когда — см. src/content/action.ts). */
@@ -163,7 +182,10 @@ async function start(): Promise<void> {
   }
   if (isTabDocument) watchAction(false, refreshAction, document, window);
   const token = randomToken();
-  if ((stored.settings as { popups?: unknown } | undefined)?.popups !== false) trackClicks();
+  const watchClicks =
+    (stored.settings as { popups?: unknown } | undefined)?.popups !== false
+      ? trackClicks()
+      : undefined;
   // Сайт страницы сообщают только фреймы: service worker использует его для фреймов страниц,
   // которые Chrome загружает заранее (см. src/background/sender.ts).
   const fromFrame = isTabDocument ? {} : { top };
@@ -182,16 +204,18 @@ async function start(): Promise<void> {
   // Подписываемся до запроса и сразу снимаем подписку, если она не нужна.
   const parent: TopState = {};
   const receive = (message: unknown, sender: chrome.runtime.MessageSender) => {
-    if (sender.id !== chrome.runtime.id || sender.tab || !isPathMessage(message)) return;
-    if (!('host' in message) || message.host !== top) return;
+    if (sender.id !== chrome.runtime.id || sender.tab) return;
+    if (isPopupWatch(message)) return watchClicks?.(message);
+    if (isTabDocument || !isPathMessage(message) || !('host' in message) || message.host !== top)
+      return;
     parent.mode = message.mode;
     parent.update?.();
   };
-  if (!isTabDocument) chrome.runtime.onMessage.addListener(receive);
+  if (!isTabDocument || watchClicks) chrome.runtime.onMessage.addListener(receive);
   const response = await chrome.runtime.sendMessage<CosmeticRequest, CosmeticResponse | undefined>(
     request,
   );
-  if (!isTabDocument && !response?.paths?.top) {
+  if (isTabDocument || !response?.paths?.top) {
     chrome.runtime.onMessage.removeListener(receive);
     delete parent.mode;
   }

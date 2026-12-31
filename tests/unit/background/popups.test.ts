@@ -183,6 +183,43 @@ describe('handleTabCreated', () => {
     expect(await opened({ pendingUrl: AD })).toBe(true);
   });
 
+  it('сигнал о нажатии сохраняет вкладку, даже если исходный документ уже исчез', async () => {
+    await setup();
+    const sender = {
+      id: chrome.runtime.id,
+      tab: { id: POPUP } as chrome.tabs.Tab,
+      documentId: 'old',
+    };
+    setTimeout(() => {
+      expect(popups.popupWatch(sender)).toBeDefined();
+      popups.keepPopup(sender);
+    }, 1400);
+    // У нового документа нет записи о нажатии. Остаётся только сигнал старого.
+    navigates(1401, { url: AD });
+    expect(await opened({ url: 'https://shop.example/' })).toBe(false);
+    expect(mock.chrome.tabs.remove).not.toHaveBeenCalled();
+    expect(mock.state.session.closedPopups).toBeUndefined();
+    expect(popups.popupWatch(sender)).toBeUndefined();
+  });
+
+  it('игнорирует ранний сигнал, другую вкладку, сообщение без документа и чужое расширение', async () => {
+    await setup();
+    const sender = {
+      id: chrome.runtime.id,
+      tab: { id: POPUP } as chrome.tabs.Tab,
+      documentId: 'old',
+    };
+    setTimeout(() => popups.keepPopup(sender), 150);
+    setTimeout(() => {
+      popups.keepPopup({ ...sender, id: 'other' });
+      popups.keepPopup({ ...sender, tab: { id: OPENER } as chrome.tabs.Tab });
+      popups.keepPopup({ id: sender.id, tab: sender.tab });
+    }, 1350);
+    navigates(1400, { url: AD });
+    expect(await opened({ url: 'https://shop.example/' })).toBe(true);
+    expect(popups.popupWatch(sender)).toBeUndefined();
+  });
+
   it('щелчок сразу после открытия (второй из двойного нажатия) закрытию не мешает', async () => {
     await setup();
     // Окно открылось под указателем, и второй щелчок пришёлся уже в него.

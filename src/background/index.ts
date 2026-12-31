@@ -1,12 +1,13 @@
 // Service worker расширения.
 // Все обработчики событий регистрируются синхронно на верхнем уровне модуля, чтобы Chrome
-// мог «разбудить» остановленный service worker по событию. Состояние в памяти не хранится.
+// мог «разбудить» остановленный service worker по событию. Настройки хранятся в storage.
 import { refreshTabAction } from './action.ts';
 import { handleCommand } from './commands.ts';
 import { forwardPathMode, handleCosmeticRequest, handleSurveyRequest } from './cosmetic.ts';
 import { isPathMessage } from '../shared/cosmetic-path.ts';
 import { handleEntityHost } from './entity-rules.ts';
-import { handleTabCreated } from './popups.ts';
+import { handleTabCreated, keepPopup, notifyPopupWatch } from './popups.ts';
+import { KEEP_POPUP } from '../shared/popup-click.ts';
 import { createSerialQueue } from './queue.ts';
 import { reconcile } from './reconcile.ts';
 import {
@@ -80,6 +81,10 @@ function refreshAction(sender: chrome.runtime.MessageSender): void {
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   resumePendingReconcile();
+  if (message === KEEP_POPUP) {
+    keepPopup(sender);
+    return false;
+  }
   if (isActionRefresh(message)) {
     // Страница показана без новой загрузки документа или защита на ней не работает (см.
     // src/content/action.ts). Ответа отправитель не ждёт.
@@ -102,8 +107,9 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
   }
   if (isCosmeticRequest(message)) {
     // Косметика, скриптлеты entity / «host>>» и сетевые правила для entity — параллельно, каждое
-    // со своей обработкой ошибок. Ответ (процедурные фильтры) зависит только от косметики и
-    // остального не ждёт: запоминание хостов идёт через общую очередь и может задержаться.
+    // со своей обработкой ошибок. Запоминание хостов идёт через общую очередь и может
+    // задержаться, поэтому его не ждём.
+    const watch = notifyPopupWatch(sender);
     // Запрос главного фрейма — заодно и повод показать на значке вкладки, что защита работает.
     refreshAction(sender);
     handleDynamicScriptlets(sender, schedule, message.top).catch((error: unknown) =>
@@ -117,7 +123,14 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
         console.error('Ошибка косметической фильтрации:', error);
         return { procedural: [] };
       })
-      .then(sendResponse, () => undefined);
+      .then(
+        async (response) => {
+          // После ответа документ может снять временную подписку на popup:watch.
+          if (watch) await watch;
+          sendResponse(response);
+        },
+        () => undefined,
+      );
     return true;
   }
   if (isSiteInfoRequest(message)) {
