@@ -330,7 +330,8 @@ input.addEventListener('input', () => showInputError(null));
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   allowlistStatus.textContent = '';
-  const parsed = parseAllowlistInput(input.value);
+  const submitted = input.value;
+  const parsed = parseAllowlistInput(submitted);
   if (!parsed.ok) {
     showInputError(INPUT_ERRORS[parsed.error]);
     input.focus();
@@ -346,6 +347,9 @@ form.addEventListener('submit', (event) => {
   void apply({ type: add, host: parsed.host }, allowlistStatus).then((result) => {
     if (result === 'error') return;
     applied(result, allowlistStatus, listText('added', label));
+    // Список обновляется через storage.onChanged ещё до ответа worker. Пользователь
+    // уже мог начать вводить следующий адрес, пока применялись правила.
+    if (input.value !== submitted) return;
     input.value = '';
     input.focus();
   });

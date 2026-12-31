@@ -55,25 +55,54 @@ test.describe('сохранение состояния', () => {
 
   test('настройки переживают перезапуск браузера', async ({ server }) => {
     const profile = tempProfileDir();
-    const first = await launchExtension(DIST_E2E, profile);
-    await first.rpc({ type: 'setEnabled', enabled: false });
-    await first.rpc({ type: 'allowSite', host: 'shop.localhost' });
-    await first.context.close();
-
-    const second = await launchExtension(DIST_E2E, profile);
+    const launch = () => launchExtension(DIST_E2E, profile, { mode: 'preserve' });
     try {
-      await expect.poll(() => second.enabledRulesets()).toEqual([]);
-      expect(
-        await second.evaluate(async () => (await chrome.storage.local.get('settings')).settings, 0),
-      ).toMatchObject({ enabled: false, allowlist: ['shop.localhost'] });
+      const first = await launch();
+      try {
+        await first.rpc({ type: 'enableSite', host: 'site.localhost' });
+        await first.rpc({ type: 'allowSite', host: 'shop.localhost' });
+        await first.rpc({ type: 'setEnabled', enabled: false });
+        // Имитируем рассинхронизацию. После старта правило должно вернуться само,
+        // без изменения настроек тестовой фикстурой.
+        await first.evaluate(
+          () => chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [1] }),
+          undefined,
+        );
+        expect(await first.dynamicRules()).toEqual([]);
+      } finally {
+        await first.context.close();
+      }
 
-      server.reset();
-      const page = await openTestPage(second.context, server);
-      expect(server.requested('ads.localhost', '/ad.js')).toBe(true);
-      await page.waitForTimeout(700);
-      expect(await displayOf(page, '#generic-ad')).toBe('block');
+      const second = await launch();
+      try {
+        await expect
+          .poll(() => second.dynamicRules())
+          .toMatchObject([{ id: 1, condition: { excludedRequestDomains: ['site.localhost'] } }]);
+        expect(await second.enabledRulesets()).toEqual([]);
+        expect(await second.rpc({ type: 'getSettings' })).toMatchObject({
+          ok: true,
+          settings: {
+            enabled: false,
+            mode: 'selected',
+            sites: ['site.localhost'],
+            allowlist: ['shop.localhost'],
+          },
+        });
+
+        server.reset();
+        const page = await openTestPage(second.context, server);
+        expect(server.requested('ads.localhost', '/ad.js')).toBe(true);
+
+        // После включения сохранённый сайт снова получает и сетевую защиту, и CSS.
+        await second.rpc({ type: 'setEnabled', enabled: true });
+        server.reset();
+        await page.reload();
+        expect(server.requested('ads.localhost', '/ad.js')).toBe(false);
+        await expect.poll(() => displayOf(page, '#generic-ad')).toBe('none');
+      } finally {
+        await second.context.close();
+      }
     } finally {
-      await second.context.close();
       removeProfileDir(profile);
     }
   });

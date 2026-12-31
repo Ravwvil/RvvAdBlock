@@ -81,6 +81,8 @@ test.describe('popup: что заблокировано на странице', 
       const tabId = await extension.tabIdOf(site);
       const popup = await extension.context.newPage();
       await popup.goto(extension.popupUrl(tabId));
+      await expect(popup.getByRole('main')).toHaveAttribute('aria-busy', 'false');
+      await expect(popup.locator('#error')).toBeHidden();
       return popup;
     };
 

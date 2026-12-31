@@ -59,6 +59,26 @@ test.describe('белый список', () => {
     expect(await extension.dynamicRules()).toEqual([]);
   });
 
+  test('ответ на добавление сайта сохраняет следующий введённый адрес', async ({ extension }) => {
+    const options = await extension.extensionPage();
+    await expect(options.locator('#mode-all')).toBeChecked();
+    const input = options.locator('#allowlist-input');
+    await input.fill('first.localhost');
+    // В одном такте вводим второй адрес до ответа worker, независимо от скорости машины.
+    await input.evaluate((field: HTMLInputElement) => {
+      if (!field.form) throw new Error('Нет формы добавления сайта');
+      field.form.requestSubmit();
+      field.value = 'second.localhost';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await expect(options.locator('#allowlist-status')).toContainText('first.localhost');
+    await expect(input).toHaveValue('second.localhost');
+    await input.press('Enter');
+    await expect(options.locator('#allowlist-status')).toContainText('second.localhost');
+    await expect(input).toHaveValue('');
+    await expect(options.locator('#allowlist-items li')).toHaveCount(2);
+  });
+
   test('локальный сервер разработчика: localhost, поддомен и IPv6', async ({ extension }) => {
     const options = await extension.context.newPage();
     await options.goto(extension.optionsUrl());

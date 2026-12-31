@@ -248,19 +248,24 @@ byId('open-options').addEventListener('click', () => {
   void chrome.runtime.openOptionsPage().then(() => window.close());
 });
 
-async function init(): Promise<void> {
-  applyI18n();
-  [tab, settings] = await Promise.all([currentTab(), call({ type: 'getSettings' })]);
-  render();
-  void showShortcut();
-  void loadFrameHosts();
-  void showSiteDetails();
+async function showFilterStats(): Promise<void> {
   filtersMeta = await loadFiltersMeta();
   renderListsAge();
   await showBlockedCount(filtersMeta);
 }
 
-init().catch((error: unknown) => {
-  errorEl.textContent = t(errorCode(error));
-  errorEl.hidden = false;
-});
+async function init(): Promise<void> {
+  applyI18n();
+  [tab, settings] = await Promise.all([currentTab(), call({ type: 'getSettings' })]);
+  render();
+  // Разделы заполняются независимо. Готовый счётчик ещё не означает, что известны
+  // хосты фреймов и сведения о сайте.
+  await Promise.all([showShortcut(), loadFrameHosts(), showSiteDetails(), showFilterStats()]);
+}
+
+void init()
+  .catch((error: unknown) => {
+    errorEl.textContent = t(errorCode(error));
+    errorEl.hidden = false;
+  })
+  .finally(() => document.querySelector('main')?.setAttribute('aria-busy', 'false'));

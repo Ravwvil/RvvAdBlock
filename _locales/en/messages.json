@@ -166,7 +166,7 @@
 
   "listsTitle": { "message": "Filter lists" },
   "listsHelp": {
-    "message": "The lists are built into the extension and only update together with it — the extension doesn't download anything."
+    "message": "Filter lists are bundled with the extension and updated only when it updates. The extension never downloads lists in the background."
   },
   "listsModified": {
     "message": "modified $DATE$",

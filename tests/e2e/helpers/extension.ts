@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { UiRequest, UiResponse } from '../../../src/shared/messages.ts';
+import { RECONCILE_PENDING_KEY, SETTINGS_KEY } from '../../../src/shared/settings.ts';
 import { startServer, type TestServer } from './server.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
@@ -47,10 +48,10 @@ export interface ExtensionHandle {
 
 export interface LaunchOptions {
   /**
-   * Режим после запуска. По умолчанию «all» (везде, кроме белого списка): так написаны почти
-   * все тесты. «selected» — как у только что установленного расширения: защита нигде не включена.
+   * По умолчанию включаем «all». «preserve» оставляет исходные настройки профиля
+   * без записи и принудительной сверки (первый запуск или перезапуск браузера).
    */
-  readonly mode?: 'all' | 'selected';
+  readonly mode?: 'all' | 'preserve';
   /**
    * Включить кэш переходов «назад/вперёд»: Playwright по умолчанию запускает Chromium с
    * --disable-back-forward-cache.
@@ -149,11 +150,24 @@ export async function launchExtension(
     },
   };
 
-  // Дожидаемся, пока onInstalled запишет настройки и применит их к DNR.
-  await expect
-    .poll(() => handle.evaluate(() => chrome.storage.local.get('settings'), undefined))
-    .toHaveProperty('settings');
-  if ((options.mode ?? 'all') === 'all') await handle.rpc({ type: 'setMode', mode: 'all' });
+  try {
+    // Запись настроек предшествует применению DNR. RPC в той же очереди дождётся
+    // уже начатой сверки. При её сбое метка останется даже после getSettings.
+    await expect
+      .poll(() => handle.evaluate((key) => chrome.storage.local.get(key), SETTINGS_KEY))
+      .toHaveProperty(SETTINGS_KEY);
+    const response = await handle.rpc(
+      options.mode === 'preserve' ? { type: 'getSettings' } : { type: 'setMode', mode: 'all' },
+    );
+    expect(response).toMatchObject({ ok: true });
+    expect(response).not.toHaveProperty('pending');
+    expect(
+      await handle.evaluate((key) => chrome.storage.session.get(key), RECONCILE_PENDING_KEY),
+    ).toEqual({});
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
   return handle;
 }
 
@@ -167,8 +181,11 @@ async function withExtension(
   const profile = tempProfileDir();
   try {
     const extension = await launchExtension(DIST_E2E, profile, options);
-    await use(extension);
-    await extension.context.close();
+    try {
+      await use(extension);
+    } finally {
+      await extension.context.close();
+    }
   } finally {
     removeProfileDir(profile);
   }
@@ -196,7 +213,7 @@ export const test = base.extend<
   ],
   launch: [{}, { option: true }],
   extension: ({ server, launch }, use) => withExtension(server, launch, use),
-  fresh: ({ server, launch }, use) => withExtension(server, { ...launch, mode: 'selected' }, use),
+  fresh: ({ server, launch }, use) => withExtension(server, { ...launch, mode: 'preserve' }, use),
 });
 
 export { expect };

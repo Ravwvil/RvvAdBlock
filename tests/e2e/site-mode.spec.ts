@@ -19,6 +19,8 @@ async function openPopup(extension: ExtensionHandle, site: Page): Promise<Page> 
   const tabId = await extension.tabIdOf(site);
   const popup = await extension.context.newPage();
   await popup.goto(extension.popupUrl(tabId));
+  await expect(popup.getByRole('main')).toHaveAttribute('aria-busy', 'false');
+  await expect(popup.locator('#error')).toBeHidden();
   return popup;
 }
 
@@ -160,9 +162,8 @@ test.describe('режим «только на выбранных сайтах»'
     const site = await fresh.context.newPage();
     await site.goto(`${server.origin('site.localhost')}/quiet.html`);
 
-    // Без плеера подсказки нет. Счётчик появляется после остальных запросов popup.
+    // Без плеера подсказки нет.
     const before = await openPopup(fresh, site);
-    await expect(before.locator('#blocked-count')).not.toHaveText('…');
     await expect(before.locator('#youtube-hint')).toBeHidden();
     // В подсказке показываем именно то сочетание, которое назначил браузер.
     const title = await before.evaluate(async () => {
@@ -194,7 +195,6 @@ test.describe('режим «только на выбранных сайтах»'
     await other.goto(`${server.origin('other.localhost')}/quiet.html`);
     await embedPlayer(other);
     const otherPopup = await openPopup(fresh, other);
-    await expect(otherPopup.locator('#blocked-count')).not.toHaveText('…');
     await expect(otherPopup.locator('#site-status')).toHaveAttribute('data-state', 'off');
     await expect(otherPopup.locator('#youtube-hint')).toBeHidden();
   });
