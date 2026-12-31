@@ -9,7 +9,8 @@ import {
   type NetworkConversionOptions,
 } from './network.ts';
 import type { PopupFilter } from './popup.ts';
-import { preprocessLines } from './preprocess.ts';
+import { classifyLines } from './preprocess.ts';
+import type { ListTrace } from './trace.ts';
 import { isSkip, skip, skipKey, type Skip } from './reasons.ts';
 import {
   parseScriptletFilter,
@@ -50,6 +51,7 @@ export interface CompiledList {
 }
 
 export interface CompileOptions extends NetworkConversionOptions {
+  readonly trace?: ListTrace;
   /** $badfilter из всех встроенных списков (они отменяют фильтры и в других списках). */
   readonly badfilters?: BadfilterIndex;
   /** Без таблицы скриптлетов uBO скриптлеты пропускаются как косметика. */
@@ -61,13 +63,6 @@ const emptyCategory = (): CategoryStats => ({ total: 0, converted: 0, skipped: {
 function countSkip(category: CategoryStats, s: Skip): void {
   const key = skipKey(s);
   category.skipped[key] = (category.skipped[key] ?? 0) + 1;
-}
-
-/** Строки списка, которые нужно разобрать: активные ветви !#if, без комментариев и заголовка. */
-function filterLines(text: string): { lines: string[]; total: number; excluded: number } {
-  const allLines = text.split(/\r?\n/);
-  const { lines, excluded } = preprocessLines(allLines);
-  return { lines, total: allLines.length, excluded };
 }
 
 /** Комментарий «!» или заголовок «[Adblock Plus 2.0]». Строки «[$…]» — модификаторы AdGuard. */
@@ -91,14 +86,16 @@ export function compileList(text: string, options: CompileOptions = {}): Compile
     scriptlet: emptyCategory(),
   };
 
-  const { lines, total, excluded } = filterLines(text);
-  stats.lines = total;
-  stats.conditionalExcluded = excluded;
-  // Сами директивы !#if / !#else / !#endif считаются служебными строками.
-  stats.ignored = total - lines.length - excluded;
-
-  for (const rawLine of lines) {
+  const lines = text.split(/\r?\n/);
+  const kinds = classifyLines(lines);
+  stats.lines = lines.length;
+  for (const [index, rawLine] of lines.entries()) {
     const line = rawLine.trim();
+    if (kinds[index] === 'excluded') {
+      stats.conditionalExcluded++;
+      if (!isCommentLine(line)) options.trace?.record(index + 1, rawLine, 'conditional');
+      continue;
+    }
     if (isCommentLine(line)) {
       stats.ignored++;
       continue;
@@ -111,8 +108,10 @@ export function compileList(text: string, options: CompileOptions = {}): Compile
       stats.scriptlet.total++;
       if (isSkip(scriptletResult)) {
         countSkip(stats.scriptlet, scriptletResult);
+        options.trace?.record(index + 1, rawLine, 'scriptlet', scriptletResult);
       } else {
         stats.scriptlet.converted++;
+        options.trace?.record(index + 1, rawLine, 'scriptlet');
         scriptlets.push(scriptletResult);
       }
       continue;
@@ -123,8 +122,10 @@ export function compileList(text: string, options: CompileOptions = {}): Compile
       stats.cosmetic.total++;
       if (isSkip(cosmeticResult)) {
         countSkip(stats.cosmetic, cosmeticResult);
+        options.trace?.record(index + 1, rawLine, 'cosmetic', cosmeticResult);
       } else {
         stats.cosmetic.converted++;
+        options.trace?.record(index + 1, rawLine, 'cosmetic');
         cosmetic.push(cosmeticResult);
       }
       continue;
@@ -133,10 +134,13 @@ export function compileList(text: string, options: CompileOptions = {}): Compile
     stats.network.total++;
     const verdict = options.badfilters?.resolve(line) ?? null;
     if (verdict && 'cancel' in verdict) {
-      countSkip(stats.network, skip('badfilter-cancelled'));
+      const reason = skip('badfilter-cancelled');
+      countSkip(stats.network, reason);
+      options.trace?.record(index + 1, rawLine, 'network', reason, verdict);
       continue;
     }
     const networkResult = convertNetworkFilter(verdict ? verdict.rewrite : line, options);
+    options.trace?.record(index + 1, rawLine, 'network', networkResult, verdict);
     if (isSkip(networkResult)) {
       countSkip(stats.network, networkResult);
     } else {
@@ -151,9 +155,12 @@ export function compileList(text: string, options: CompileOptions = {}): Compile
 }
 
 /** Собирает $badfilter из текста списка в общий индекс (первый проход сборки). */
-export function collectBadfilters(text: string, index: BadfilterIndex): void {
-  for (const rawLine of filterLines(text).lines) {
+export function collectBadfilters(text: string, index: BadfilterIndex, rulesetId?: string): void {
+  const lines = text.split(/\r?\n/);
+  const kinds = classifyLines(lines);
+  for (const [position, rawLine] of lines.entries()) {
+    if (kinds[position] !== 'active') continue;
     const line = rawLine.trim();
-    if (!isCommentLine(line)) index.add(line);
+    if (!isCommentLine(line)) index.add(line, rulesetId, position + 1);
   }
 }

@@ -43,7 +43,7 @@ const COSMETIC_SEPARATOR_RE = /#@?(?:\$\?|\?|\$|%)?#/;
  * (site.de/page/#@#…) — тоже косметика, а не сетевой фильтр: тогда левая часть — всё до первого
  * разделителя.
  */
-function splitLine(line: string): readonly [string, string, string] | null {
+export function splitCosmeticLine(line: string): readonly [string, string, string] | null {
   const m = COSMETIC_RE.exec(line);
   if (m) return [m[1] ?? '', m[2] ?? '', m[3] ?? ''];
   const loose = COSMETIC_SEPARATOR_RE.exec(line);
@@ -53,7 +53,7 @@ function splitLine(line: string): readonly [string, string, string] | null {
 
 /** Возвращает null, если строка не является косметическим фильтром. */
 export function parseCosmeticFilter(line: string): CosmeticFilter | Skip | null {
-  const parts = splitLine(line);
+  const parts = splitCosmeticLine(line);
   if (!parts) return line.startsWith('[$') ? skip('adguard-modifier') : null;
   const [left, separator, rest] = parts;
   const expression = rest.trim();

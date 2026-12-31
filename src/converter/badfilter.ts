@@ -51,20 +51,35 @@ function normalize(line: string): NormalizedFilter {
   return { key, domains: [...new Set(domains)].sort(), badfilter };
 }
 
+export interface BadfilterSource {
+  readonly rulesetId: string;
+  readonly line: number;
+}
+
 /** Что сделать с фильтром: отменить целиком, переписать с другими доменами или оставить. */
-export type BadfilterVerdict = { readonly cancel: true } | { readonly rewrite: string } | null;
+export type BadfilterVerdict =
+  | (({ readonly cancel: true } | { readonly rewrite: string }) & {
+      readonly sources?: readonly BadfilterSource[];
+    })
+  | null;
 
 export class BadfilterIndex {
   /** key → наборы доменов из $badfilter (пустой набор — фильтр без $domain=). */
-  private readonly entries = new Map<string, (readonly string[])[]>();
+  private readonly entries = new Map<
+    string,
+    { domains: readonly string[]; source?: BadfilterSource }[]
+  >();
 
   /** Запоминает строку, если это $badfilter. */
-  add(line: string): void {
+  add(line: string, rulesetId?: string, position?: number): void {
     if (!/badfilter/i.test(line)) return;
     const filter = normalize(line);
     if (!filter.badfilter) return;
     const list = this.entries.get(filter.key) ?? [];
-    list.push(filter.domains);
+    list.push({
+      domains: filter.domains,
+      ...(rulesetId && position ? { source: { rulesetId, line: position } } : {}),
+    });
     this.entries.set(filter.key, list);
   }
 
@@ -76,20 +91,23 @@ export class BadfilterIndex {
     if (!list) return null;
     let domains = filter.domains;
     let changed = false;
-    for (const bad of list) {
+    const matched: { sources?: BadfilterSource[] } = {};
+    for (const { domains: bad, source } of list) {
       if (bad.length === domains.length && bad.every((d, i) => d === domains[i])) {
-        return { cancel: true };
+        if (source) (matched.sources ??= []).push(source);
+        return { cancel: true, ...matched };
       }
       // Частичная отмена: все домены $badfilter есть в фильтре.
       if (bad.length > 0 && bad.every((d) => domains.includes(d))) {
+        if (source) (matched.sources ??= []).push(source);
         domains = domains.filter((d) => !bad.includes(d));
         changed = true;
       }
     }
     if (!changed) return null;
     // Без положительных доменов фильтр стал бы общим — такого uBO не допускает.
-    if (!domains.some((d) => !d.startsWith('~'))) return { cancel: true };
-    return { rewrite: withDomains(line, domains) };
+    if (!domains.some((d) => !d.startsWith('~'))) return { cancel: true, ...matched };
+    return { rewrite: withDomains(line, domains), ...matched };
   }
 }
 

@@ -7,6 +7,7 @@ import { BadfilterIndex } from '../../src/converter/badfilter.ts';
 import { collectBadfilters, compileList } from '../../src/converter/compile.ts';
 import { buildCosmetic, type CosmeticOutput } from '../../src/converter/cosmetic-build.ts';
 import type { DnrRule } from '../../src/converter/dnr-types.ts';
+import type { ListTrace } from '../../src/converter/trace.ts';
 import { buildEntityRules } from '../../src/converter/entity-rules.ts';
 import { checkStaticLimits, manifestEnabled } from '../../src/converter/limits.ts';
 import { formatReport, type ListReport } from '../../src/converter/report.ts';
@@ -113,55 +114,76 @@ function usedRedirectFiles(rulesets: readonly (readonly Pick<DnrRule, 'action'>[
   return [...files].sort();
 }
 
-export async function runConversion(options: ConversionOptions): Promise<ConversionResult> {
-  const rawDir = rawListsDir(options.profile);
+/** Одна и та же конвертация для сборки и диагностики, без записи файлов. */
+export async function convertStaticLists(
+  profile: BuildProfile,
+  traces?: ReadonlyMap<string, ListTrace>,
+) {
+  const rawDir = rawListsDir(profile);
   const verifyRegex = regexVerifierFromFile(rawDir);
   verifyUboVendor();
   verifyAdguardVendor();
   const redirects = await loadRedirectCatalog();
   const scriptletLibrary = withAdguardScriptlets(await loadScriptletLibrary());
-  const reports: ListReport[] = [];
   const raws = FILTER_LISTS.map((list) => ({ list, raw: readRawList(rawDir, list.id) }));
 
   // $badfilter и исключения модификаторов действуют на все списки сразу, как в uBO.
   const badfilters = new BadfilterIndex();
-  for (const { raw } of raws) collectBadfilters(raw.text, badfilters);
-  const compiledLists = raws.map(({ list, raw }) => ({
-    list,
-    raw,
-    compiled: compileList(raw.text, {
-      verifyRegex,
-      resolveRedirect: redirects.resolve,
-      badfilters,
-      scriptlets: {
-        catalog: scriptletLibrary.catalog,
-        trusted: list.trusted,
-      },
-    }),
-  }));
+  for (const { raw, list } of raws)
+    collectBadfilters(raw.text, badfilters, traces ? list.id : undefined);
+  const compiledLists = raws.map(({ list, raw }) => {
+    const trace = traces?.get(list.id);
+    return {
+      list,
+      raw,
+      trace,
+      compiled: compileList(raw.text, {
+        ...(trace ? { trace } : {}),
+        verifyRegex,
+        resolveRedirect: redirects.resolve,
+        badfilters,
+        scriptlets: {
+          catalog: scriptletLibrary.catalog,
+          trusted: list.trusted,
+        },
+      }),
+    };
+  });
 
-  // Скриптлеты: где они не нужны вовсе — @@…$document из списков.
-  const documentHosts = compiledLists.flatMap((c) =>
-    c.compiled.hostExceptions.filter((e) => e.document).flatMap((e) => e.domains),
-  );
-  const scriptlets = await writeScriptletBundles(
-    options.outDir,
-    compiledLists.map((c) => ({ id: c.list.id, filters: c.compiled.scriptlets })),
-    scriptletLibrary,
-    { excludedHosts: [...new Set(documentHosts)] },
-  );
   const modifierExceptions = compiledLists.flatMap((c) => c.compiled.modifierExceptions);
   // $redirect-rule («подменить, если заблокировано») остаётся только для хостов, которые
   // блокируются всегда — по фильтрам всех списков.
   const blocked = blockedHosts(compiledLists.map((c) => c.compiled.network));
   const built = compiledLists.map((c) => ({
     ...c,
-    ruleset: buildRuleset(c.compiled.network, { modifierExceptions, blockedHosts: blocked }),
     popups: buildPopupList(c.compiled.popups),
+    ruleset: buildRuleset(c.compiled.network, {
+      modifierExceptions,
+      blockedHosts: blocked,
+      ...(c.trace ? { trace: c.trace } : {}),
+    }),
   }));
+  return { built, scriptletLibrary, modifierExceptions, blocked };
+}
+
+export async function runConversion(options: ConversionOptions): Promise<ConversionResult> {
+  const reports: ListReport[] = [];
+  const { built, scriptletLibrary, modifierExceptions, blocked } = await convertStaticLists(
+    options.profile,
+  );
+  // Скриптлеты: где они не нужны вовсе — @@…$document из списков.
+  const documentHosts = built.flatMap((c) =>
+    c.compiled.hostExceptions.filter((e) => e.document).flatMap((e) => e.domains),
+  );
+  const scriptlets = await writeScriptletBundles(
+    options.outDir,
+    built.map((c) => ({ id: c.list.id, filters: c.compiled.scriptlets })),
+    scriptletLibrary,
+    { excludedHosts: [...new Set(documentHosts)] },
+  );
   // Фильтры с entity («site.*») в $domain= — шаблоны динамических правил, одним файлом на все списки.
   const entityRules = buildEntityRules(
-    compiledLists.map((c) => ({ id: c.list.id, rules: c.compiled.network })),
+    built.map((c) => ({ id: c.list.id, rules: c.compiled.network })),
     { modifierExceptions, blockedHosts: blocked },
   );
 

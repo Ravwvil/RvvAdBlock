@@ -6,6 +6,7 @@
 // Обратный случай один: исключение с $domain= у правила, где main_frame смешан с другими типами,
 // сужает правило по странице-источнику, поэтому при переходе на сам сайт модификатор остаётся.
 import type { DnrCondition } from './dnr-types.ts';
+import type { ListTrace } from './trace.ts';
 import { isSameOrSubdomain } from '../shared/domain.ts';
 import { patternHost, type ConvertedRule, type ModifierException } from './network.ts';
 
@@ -99,6 +100,7 @@ export function applyModifierExceptions(
   rules: readonly ConvertedRule[],
   exceptions: readonly ModifierException[],
   stats: ModifierExceptionStats = { dropped: 0, narrowed: 0 },
+  trace?: ListTrace,
 ): ConvertedRule[] {
   if (exceptions.length === 0) return [...rules];
   const byKind = new Map<string, ModifierException[]>();
@@ -133,7 +135,9 @@ export function applyModifierExceptions(
             },
           ]
         : [];
+    if (touched && rule.fallback) trace?.copy(rule.rule, rule.fallback);
     if (condition === null) {
+      trace?.drop(rule.rule, 'modifier-exception');
       stats.dropped++;
       out.push(...fallback);
       continue;
@@ -141,7 +145,9 @@ export function applyModifierExceptions(
     if (touched) {
       stats.narrowed++;
       // Суженное правило больше не «||host^» без условий — сливать его нельзя.
-      out.push({ ...rule, rule: { ...rule.rule, condition }, mergeHost: null }, ...fallback);
+      const narrowed = { ...rule.rule, condition };
+      trace?.copy(rule.rule, narrowed);
+      out.push({ ...rule, rule: narrowed, mergeHost: null }, ...fallback);
     } else {
       out.push(rule);
     }
