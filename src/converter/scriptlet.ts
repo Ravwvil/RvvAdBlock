@@ -162,9 +162,22 @@ export function parseScriptletFilter(
   const name = adg ? rawName.replace(/^ubo-/, '') : rawName;
   const scriptlet = options.catalog.resolve(name);
   if (!scriptlet) return skip('scriptlet-unknown', name.replace(/\.js$/, ''));
-  if (!exception && injectsCode(scriptlet.name, args)) return skip('js-injection');
-  if (scriptlet.requiresTrust && !options.trusted && !exception) {
-    return skip('scriptlet-untrusted', scriptlet.name.replace(/\.js$/, ''));
+  if (!exception) {
+    if (injectsCode(scriptlet.name, args)) return skip('js-injection');
+    if (scriptlet.requiresTrust && !options.trusted) {
+      return skip('scriptlet-untrusted', scriptlet.name.replace(/\.js$/, ''));
+    }
+    // У DAI есть собственный сетевой запрос с параметрами плеера. Обычный IMA остаётся.
+    if (scriptlet.name === 'google-ima-dai.js') return skip('scriptlet-external-stream');
+    // Два известных признака имитации просмотра. Проверяем только подстановку:
+    // тот же текст в образце поиска может служить для удаления вызова.
+    if (
+      scriptlet.name === 'trusted-replace-node-text.js' &&
+      args[0]?.toLowerCase() === 'script' &&
+      /\/rewarded\/complete\b|\bAIP_REWARDEDCOMPLETE\s*\(/i.test(args[2] ?? '')
+    ) {
+      return skip('scriptlet-rewarded-completion');
+    }
   }
   return {
     exception,

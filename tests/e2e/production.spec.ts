@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DnrRule } from '../../src/converter/dnr-types.ts';
+import type { ScriptletTable } from '../../src/scriptlets/runner.ts';
 import type { CosmeticMeta, Shard } from '../../src/shared/cosmetic-format.ts';
 import {
   COSMETIC_SIMPLE_PATH,
@@ -173,9 +174,25 @@ test.describe('продакшен-сборка', () => {
       const text = readFileSync(join(DIST_PROD, bundle.file), 'utf8');
       expect(text, bundle.file).toContain('runScriptlets');
       // Таблица аргументов — данные (в них бывает текст «eval(»), проверяется только код.
-      const code = text.replace(/JSON\.parse\("(?:[^"\\]|\\.)*"\)\);\s*\}\)\(\);\s*$/, '');
-      expect(code.length, bundle.file).toBeLessThan(text.length);
+      const literal = /JSON\.parse\(("(?:[^"\\]|\\.)*")\)\);\s*\}\)\(\);\s*$/.exec(text);
+      if (!literal?.[1]) throw new Error('Нет таблицы вызовов в ' + bundle.file);
+      const code = text.slice(0, literal.index);
       expect(/\beval\s*\(|\bnew\s+Function\b/.test(code), bundle.file).toBe(false);
+      // Проверяем и общие бандлы, где в метаданных нет имени скриптлета.
+      expect(bundle.scriptlet, bundle.file).not.toBe('google-ima-dai');
+      expect(code.includes('uboResource_google_ima_dai_js'), bundle.file).toBe(false);
+      if (bundle.scriptlet === 'trusted-replace-node-text') {
+        const table = JSON.parse(JSON.parse(literal[1]) as string) as ScriptletTable;
+        // Только замена в script. Образец поиска может содержать те же строки.
+        const forbidden = table.calls.some(([, ...indices]) => {
+          const [tag, , replacement = ''] = indices.map((i) => table.args[i]);
+          return (
+            tag?.toLowerCase() === 'script' &&
+            /\/rewarded\/complete\b|\bAIP_REWARDEDCOMPLETE\s*\(/i.test(replacement)
+          );
+        });
+        expect(forbidden, bundle.file).toBe(false);
+      }
     }
   });
 
@@ -219,6 +236,9 @@ test.describe('продакшен-сборка', () => {
     const [war] = manifest.web_accessible_resources;
     expect(war).toMatchObject({ matches: ['<all_urls>'], use_dynamic_url: true });
     const declared = new Set(war?.resources);
+    expect(existsSync(join(DIST_PROD, 'web_accessible_resources', 'google-ima-dai.js'))).toBe(
+      false,
+    );
 
     const targets = new Set<string>();
     const rules = [

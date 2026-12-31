@@ -7,7 +7,11 @@ import {
   type ScriptletParseOptions,
 } from '../../../src/converter/scriptlet.ts';
 import { withAdguardScriptlets } from '../../../scripts/lib/adguard-vendor.ts';
-import { loadScriptletLibrary, type ScriptletLibrary } from '../../../scripts/lib/ubo-vendor.ts';
+import {
+  loadRedirectCatalog,
+  loadScriptletLibrary,
+  type ScriptletLibrary,
+} from '../../../scripts/lib/ubo-vendor.ts';
 
 let library: ScriptletLibrary;
 let options: ScriptletParseOptions;
@@ -74,6 +78,45 @@ describe('разбор скриптлетов', () => {
       requiresTrust: false,
     });
     expect(parse("a.com#%#//scriptlet('google-ima3')").scriptlet?.name).toBe('google-ima.js');
+  });
+
+  it('Google IMA DAI не попадает ни в скриптлеты, ни в заглушки $redirect', async () => {
+    const redirects = await loadRedirectCatalog();
+    for (const name of ['google-ima3-dai', 'google-ima-dai.js']) {
+      expect(skipOf(`example.test#%#//scriptlet('${name}')`)).toEqual({
+        skip: 'scriptlet-external-stream',
+      });
+      expect(redirects.resolve(name)).toBeNull();
+    }
+    expect(skipOf('example.test##+js(google-ima-dai)')).toEqual({
+      skip: 'scriptlet-external-stream',
+    });
+    expect(parse('example.test#@#+js(google-ima3-dai)').exception).toBe(true);
+    expect(redirects.resolve('google-ima3')?.path).toBe('/web_accessible_resources/google-ima.js');
+  });
+
+  it('замены в script с имитацией завершения рекламы отбрасываются для всех псевдонимов', () => {
+    for (const name of [
+      'trusted-rpnt',
+      'rpnt',
+      'replace-node-text',
+      'trusted-replace-node-text.js',
+    ]) {
+      for (const replacement of ['/rewarded/complete', 'player.AIP_REWARDEDCOMPLETE()']) {
+        expect(skipOf(`example.*##+js(${name}, SCRIPT, marker, ${replacement})`)).toEqual({
+          skip: 'scriptlet-rewarded-completion',
+        });
+      }
+    }
+    // Удаление такого фрагмента, обычная замена и исключение по-прежнему допустимы.
+    expect(parse('example.test##+js(rpnt, script, /rewarded/complete, removed)').args[2]).toBe(
+      'removed',
+    );
+    expect(parse('example.test##+js(rpnt, script, flag, false)').args[2]).toBe('false');
+    expect(parse('example.test##+js(rpnt, p, marker, /rewarded/complete)').args[0]).toBe('p');
+    expect(parse('example.test#@#+js(rpnt, script, marker, /rewarded/complete)').exception).toBe(
+      true,
+    );
   });
 
   it('домены: entity, «>>», общий «*», IDN в punycode', () => {

@@ -25,13 +25,15 @@ export const SKIP_REASONS = {
   'regex-invalid': 'некорректное регулярное выражение',
   'regex-unverified': 'regex не проверен в Chromium (выполните npm run filters:update)',
   'cosmetic-option-in-block': '$elemhide/$generichide допустимы только в исключениях @@',
-  'unsupported-elemhide-pattern': 'для $elemhide/$generichide не удалось выделить домен',
+  'unsupported-elemhide-pattern': 'неподдерживаемый шаблон исключения $elemhide/$generichide',
   // Скриптлеты
   scriptlet: 'скриптлет: сборка без таблицы скриптлетов uBO (vendor/ubo)',
   'js-injection':
     'произвольный JavaScript из списка не выполняется: #%# без //scriptlet, trusted-create-element и trusted-create-html со <script> или обработчиком события',
   'scriptlet-unknown': 'такого скриптлета нет ни в uBlock Origin, ни в AdGuard Scriptlets',
   'scriptlet-untrusted': 'trusted-скриптлет разрешён только в списках uBO и AdGuard',
+  'scriptlet-external-stream': 'Google IMA DAI может отправить параметры плеера внешнему сервису',
+  'scriptlet-rewarded-completion': 'подстановка в script имитирует завершение просмотра рекламы',
   'invalid-scriptlet': 'некорректная запись скриптлета',
   // Косметические фильтры
   snippet: 'сниппеты #$# (вне рамок проекта)',
