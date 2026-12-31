@@ -13,6 +13,7 @@ import { applyModifierExceptions } from './modifier-exceptions.ts';
 import { ENTITY_PLACEHOLDER, type ConvertedRule, type ModifierException } from './network.ts';
 import { stableStringify } from '../shared/stable-json.ts';
 import { resolveRedirectRules, type BlockedHosts } from './ruleset.ts';
+import type { ListTrace } from './trace.ts';
 
 export interface EntityRulesInput {
   readonly id: FilterListId;
@@ -22,6 +23,7 @@ export interface EntityRulesInput {
 export interface EntityRulesOptions {
   readonly modifierExceptions?: readonly ModifierException[];
   readonly blockedHosts?: BlockedHosts;
+  readonly traces?: ReadonlyMap<string, ListTrace>;
 }
 
 /** Правила-шаблоны для entity: в статический ruleset они не входят. */
@@ -56,17 +58,27 @@ export function buildEntityRules(
   const blocking: EntityRuleTemplate[] = [];
   const other: EntityRuleTemplate[] = [];
   for (const { id, rules } of lists) {
+    const trace = options.traces?.get(id);
     const resolved = resolveRedirectRules(
       rules.filter(isEntityRule),
       options.blockedHosts ?? new Map(),
+      trace,
     );
-    const seen = new Set<string>();
-    for (const item of applyModifierExceptions(resolved.rules, options.modifierExceptions ?? [])) {
+    const seen = new Map<string, EntityRuleTemplate>();
+    const filtered = applyModifierExceptions(
+      resolved.rules,
+      options.modifierExceptions ?? [],
+      undefined,
+      trace,
+    );
+    for (const item of filtered) {
       const template = toTemplate(id, item);
       if (template === null) continue;
       const key = stableStringify(template);
-      if (seen.has(key)) continue;
-      seen.add(key);
+      const previous = seen.get(key);
+      trace?.assignTemplate(item.rule, previous ?? template);
+      if (previous) continue;
+      seen.set(key, template);
       (isBlockingRule(item.rule) ? blocking : other).push(template);
     }
   }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { tracePredicate } from '../../../scripts/lib/trace-filters.ts';
+import { traceDynamicFilters, tracePredicate } from '../../../scripts/lib/trace-filters.ts';
 import { BadfilterIndex } from '../../../src/converter/badfilter.ts';
 import { collectBadfilters, compileList } from '../../../src/converter/compile.ts';
+import { buildEntityRules } from '../../../src/converter/entity-rules.ts';
 import { blockedHosts, buildRuleset } from '../../../src/converter/ruleset.ts';
 import { ListTrace } from '../../../src/converter/trace.ts';
 import { resolveRedirect } from '../helpers/convert.ts';
@@ -132,5 +133,83 @@ describe('локальная диагностика конвертации', () 
     expect(() => find({ resource: 'https://cdn.test/' })).toThrow(/домен/);
     expect(() => find({ rule: 1 })).toThrow(/--list/);
     expect(() => find({ list: 'other' })).toThrow(/список/);
+  });
+});
+
+describe('диагностика site.*', () => {
+  it('сохраняет источники дублей, разбиения и запасной блокировки после сортировки', () => {
+    const trace = new ListTrace('ublock');
+    const text = [
+      "$csp=script-src 'none',domain=site.*",
+      '||ads.test^$script,domain=site.*|kino.*',
+      '||ads.test^$script,domain=kino.*|site.*',
+      '||cdn.test/ad.js$script,redirect=noopjs,domain=site.*',
+      '@@||cdn.test/ad.js$redirect',
+      '||free.test^$script,redirect-rule=noopjs,domain=site.*',
+    ].join('\n');
+    const { network, modifierExceptions } = compileList(text, { trace, resolveRedirect });
+    const input = [{ id: 'ublock' as const, rules: network }];
+    const file = buildEntityRules(input, {
+      modifierExceptions,
+      traces: new Map([['ublock', trace]]),
+    });
+    expect(file).toEqual(buildEntityRules(input, { modifierExceptions }));
+    expect(
+      file.templates.map((template) => [
+        template.field,
+        template.rule.action,
+        [...(trace.templates.get(template) ?? [])].map(({ line }) => line),
+      ]),
+    ).toMatchObject([
+      ['initiatorDomains', { type: 'block' }, [2, 3]],
+      ['initiatorDomains', { type: 'block' }, [4]],
+      ['requestDomains', { type: 'modifyHeaders' }, [1]],
+      ['initiatorDomains', { type: 'modifyHeaders' }, [1]],
+    ]);
+  });
+
+  it('сводит визиты к доменам по PSL и исключает чужой поддомен', async () => {
+    const visits = [
+      'WWW.entitysite.platform.localhost.',
+      'entitysite.company.localhost',
+      'entitysite.localhost',
+    ];
+    const entries = await traceDynamicFilters('e2e', visits, { list: 'ublock', rule: 1000 });
+    expect(entries).toMatchObject([
+      {
+        rulesetId: '_dynamic',
+        ruleId: 1000,
+        templateIndex: 0,
+        list: 'ublock',
+        enabledByDefault: true,
+        entities: ['entitysite.*'],
+        field: 'initiatorDomains',
+        hosts: [
+          {
+            host: 'www.entitysite.platform.localhost',
+            entity: 'entitysite.*',
+            domain: 'entitysite.platform.localhost',
+          },
+          { host: 'entitysite.localhost', entity: 'entitysite.*', domain: 'entitysite.localhost' },
+        ],
+        rule: {
+          id: 1000,
+          condition: {
+            initiatorDomains: ['entitysite.localhost', 'entitysite.platform.localhost'],
+          },
+        },
+      },
+    ]);
+    expect(await traceDynamicFilters('e2e', visits, { list: 'easylist' })).toEqual([]);
+    expect(await traceDynamicFilters('e2e', visits, { rule: 1001 })).toEqual([]);
+  });
+
+  it('не смешивает правило области защиты и параметры поиска статических правил с шаблонами', async () => {
+    const hosts = ['entitysite.localhost'] as const;
+    await expect(traceDynamicFilters('e2e', hosts, { rule: 1 })).rejects.toThrow(/--rule/);
+    await expect(traceDynamicFilters('e2e', hosts, { page: hosts[0] })).rejects.toThrow(
+      /--dynamic/,
+    );
+    await expect(traceDynamicFilters('e2e', ['https://site.test/path'])).rejects.toThrow(/домен/);
   });
 });

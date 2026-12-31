@@ -115,10 +115,7 @@ function usedRedirectFiles(rulesets: readonly (readonly Pick<DnrRule, 'action'>[
 }
 
 /** Одна и та же конвертация для сборки и диагностики, без записи файлов. */
-export async function convertStaticLists(
-  profile: BuildProfile,
-  traces?: ReadonlyMap<string, ListTrace>,
-) {
+export async function convertLists(profile: BuildProfile, traces?: ReadonlyMap<string, ListTrace>) {
   const rawDir = rawListsDir(profile);
   const verifyRegex = regexVerifierFromFile(rawDir);
   verifyUboVendor();
@@ -163,14 +160,17 @@ export async function convertStaticLists(
       ...(c.trace ? { trace: c.trace } : {}),
     }),
   }));
-  return { built, scriptletLibrary, modifierExceptions, blocked };
+  // Индекс шаблона общий для всех списков, в том числе выключенных.
+  const entityRules = buildEntityRules(
+    built.map((c) => ({ id: c.list.id, rules: c.compiled.network })),
+    { modifierExceptions, blockedHosts: blocked, ...(traces ? { traces } : {}) },
+  );
+  return { built, scriptletLibrary, entityRules };
 }
 
 export async function runConversion(options: ConversionOptions): Promise<ConversionResult> {
   const reports: ListReport[] = [];
-  const { built, scriptletLibrary, modifierExceptions, blocked } = await convertStaticLists(
-    options.profile,
-  );
+  const { built, scriptletLibrary, entityRules } = await convertLists(options.profile);
   // Скриптлеты: где они не нужны вовсе — @@…$document из списков.
   const documentHosts = built.flatMap((c) =>
     c.compiled.hostExceptions.filter((e) => e.document).flatMap((e) => e.domains),
@@ -181,12 +181,6 @@ export async function runConversion(options: ConversionOptions): Promise<Convers
     scriptletLibrary,
     { excludedHosts: [...new Set(documentHosts)] },
   );
-  // Фильтры с entity («site.*») в $domain= — шаблоны динамических правил, одним файлом на все списки.
-  const entityRules = buildEntityRules(
-    built.map((c) => ({ id: c.list.id, rules: c.compiled.network })),
-    { modifierExceptions, blockedHosts: blocked },
-  );
-
   const cosmetic = buildCosmetic(
     built.map((b) => ({
       id: b.list.id,

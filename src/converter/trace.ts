@@ -1,8 +1,9 @@
-// Карта происхождения статических правил только для локального отчёта разработчика.
+// Карта происхождения статических правил и шаблонов только для локального отчёта разработчика.
 // Ключи — сами черновики DNR. В сериализуемые объекты сборки ничего не добавляется.
 import type { BadfilterSource, BadfilterVerdict } from './badfilter.ts';
 import type { DnrRuleDraft } from './dnr-types.ts';
 import type { NetworkConversion } from './network.ts';
+import type { EntityRuleTemplate } from '../shared/entity-rules.ts';
 import { isSkip, skipKey, type Skip } from './reasons.ts';
 
 interface RuleLink {
@@ -30,6 +31,7 @@ export interface TraceEntry {
 
 export class ListTrace {
   readonly entries: TraceEntry[] = [];
+  readonly templates = new WeakMap<EntityRuleTemplate, Set<TraceEntry>>();
   private readonly rulesetId: string;
   private readonly sources = new WeakMap<DnrRuleDraft, TraceEntry[]>();
   private readonly merges = new WeakMap<DnrRuleDraft, RuleLink['mergedBy']>();
@@ -57,9 +59,16 @@ export class ListTrace {
       if (result.popups.length) entry.popups = result.popups;
       for (const item of result.rules) {
         if (item.entities) entry.entities = item.entities;
-        else this.sources.set(item.rule, [entry]);
+        this.sources.set(item.rule, [entry]);
       }
     }
+  }
+
+  /** До сортировки шаблонов номер ещё неизвестен. У дублей общий объект шаблона. */
+  assignTemplate(draft: DnrRuleDraft, template: EntityRuleTemplate): void {
+    const sources = this.templates.get(template) ?? new Set<TraceEntry>();
+    for (const entry of this.get(draft)) sources.add(entry);
+    this.templates.set(template, sources);
   }
 
   /** Сужение, подмена черновика или дополнительная блокировка вместо перенаправления. */
