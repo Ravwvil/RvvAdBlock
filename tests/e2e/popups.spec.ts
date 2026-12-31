@@ -23,10 +23,21 @@ async function openBy(
 ): Promise<number> {
   const click = async (): Promise<void> => {
     await page.bringToFront();
-    const frame = selector.startsWith('frame:');
-    await (frame
-      ? page.frameLocator('#popframe').locator(selector.slice('frame:'.length)).click()
-      : page.click(selector, { button }));
+    if (!selector.startsWith('frame:')) {
+      await page.click(selector, { button });
+      return;
+    }
+    const target = page.frameLocator('#popframe').locator(selector.slice('frame:'.length));
+    // Проверяем, что движение мыши дошло до кнопки во фрейме. Сам клик
+    // выполняем один раз. Отдельно проверяем вызов window.open до события tabs.
+    await expect
+      .poll(async () => {
+        await target.hover();
+        return target.evaluate((node) => node.matches(':hover'));
+      })
+      .toBe(true);
+    await target.click({ button });
+    await expect(target).toHaveAttribute('data-opened', 'yes');
   };
   await extension.evaluate(() => {
     const w = window as LogWindow;

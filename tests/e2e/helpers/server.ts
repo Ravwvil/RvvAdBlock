@@ -147,8 +147,10 @@ function popupFramePage(o: (host: string) => string): string {
 <html><head><meta charset="utf-8"></head><body>
 <button id="frame-open">frame-open</button>
 <script>
-document.getElementById('frame-open').onclick = () => {
-  window.open('${o('plain.localhost')}/landing.html');
+const trigger = document.getElementById('frame-open');
+trigger.onclick = (event) => {
+  const popup = window.open('${o('plain.localhost')}/landing.html');
+  trigger.dataset.opened = event.isTrusted && popup ? 'yes' : 'blocked';
 };
 </script>
 </body></html>`;
