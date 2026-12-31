@@ -159,6 +159,17 @@ describe('исключения @@', () => {
     expect(skipped('@@||yandex.*/search$generichide').skip).toBe('unsupported-elemhide-pattern');
   });
 
+  it('простой путь ограничивает косметику без создания сетевых правил', () => {
+    for (const kind of ['generichide', 'elemhide']) {
+      const result = convert('@@||Example.com/Shop/$' + kind);
+      expect(result.rules).toEqual([]);
+      expect(result.hostExceptions).toEqual([{ kind, domains: ['example.com'], path: '/shop/' }]);
+    }
+    for (const suffix of ['/*/a$elemhide', '/page?q=$generichide', '/page$elemhide,match-case']) {
+      expect(skipped('@@||example.com' + suffix).skip).toBe('unsupported-elemhide-pattern');
+    }
+  });
+
   it('$elemhide в блокирующем фильтре пропускается', () => {
     expect(skipped('||example.com^$elemhide').skip).toBe('cosmetic-option-in-block');
   });

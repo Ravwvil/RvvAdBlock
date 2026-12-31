@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as CosmeticModule from '../../../src/background/cosmetic.ts';
 import { COSMETIC_SIMPLE_PATH } from '../../../src/shared/cosmetic-format.ts';
+import { hideMode, isPathMessage } from '../../../src/shared/cosmetic-path.ts';
 import { FILTER_LIST_IDS, type FilterListId } from '../../../src/shared/filter-lists.ts';
 import { defaultSettings, SETTINGS_KEY, type Settings } from '../../../src/shared/settings.ts';
 import { installChromeMock, servePackageFiles, type ChromeMock } from '../helpers/chrome-mock.ts';
@@ -211,6 +212,43 @@ describe('handleCosmeticRequest', () => {
   function setSettings(patch: Partial<Settings>): void {
     mock.state.storage[SETTINGS_KEY] = { ...defaultSettings(), mode: 'all', ...patch };
   }
+
+  it('учитывает только префиксы включённых списков, приоритет у полного исключения', async () => {
+    servePackageFiles(
+      cosmeticFiles({
+        easylist: '@@||example.com/shop/$generichide',
+        ruadlist: '@@||example.com/shop/private/$elemhide',
+      }),
+    );
+    const token = 'rvv12345678';
+    const { paths } = await cosmetic.handleCosmeticRequest(sender(), token);
+    const rules = paths!.own;
+    expect(hideMode(rules, '/Shop/example')).toBe('specific');
+    expect(hideMode(rules, '/shop/private/1')).toBe('none');
+    expect(hideMode(rules, '/shopper/')).toBe('all');
+    expect(hideMode(rules, '/shop/', 'none')).toBe('none');
+    expect(hideMode(rules, '/news/', 'specific')).toBe('specific');
+    const { saveSettings } = await import('../../../src/background/settings-store.ts');
+    await saveSettings({
+      ...defaultSettings(),
+      mode: 'all',
+      rulesets: { ...defaultSettings().rulesets, easylist: false, ruadlist: false },
+    });
+    expect((await cosmetic.handleCosmeticRequest(sender(), token)).paths).toBeUndefined();
+  });
+
+  it('игнорирует подмену CSS-маркера и неизвестный режим', async () => {
+    servePackageFiles(cosmeticFiles({ easylist: '@@||example.com/shop/$elemhide\n##.ad' }));
+    const token = 'invalid]{}';
+    await cosmetic.handleCosmeticRequest(sender(), token);
+    expect(await cosmetic.handleSurveyRequest(sender(), ['.ad'], false, undefined, token)).toEqual({
+      stop: true,
+    });
+    expect(mock.chrome.scripting.insertCSS).not.toHaveBeenCalled();
+    expect(isPathMessage({ type: 'cosmetic:path', mode: 'specific' })).toBe(true);
+    expect(isPathMessage({ type: 'cosmetic:path', mode: 'unknown' })).toBe(false);
+    expect(isPathMessage({ type: 'cosmetic:survey', mode: 'none' })).toBe(false);
+  });
 
   it('вставляет общий файл и доменный CSS с origin USER в документ-отправитель', async () => {
     await cosmetic.handleCosmeticRequest(sender());

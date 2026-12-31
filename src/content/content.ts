@@ -23,6 +23,7 @@ import type {
 import { watchAction } from './action.ts';
 import { startProcedural } from './procedural.ts';
 import { startSurvey } from './survey.ts';
+import { hideMode, isPathMessage, type HideMode } from '../shared/cosmetic-path.ts';
 
 /** Случайное имя атрибута-маркера для процедурных фильтров этого документа. */
 function randomToken(): string {
@@ -85,6 +86,65 @@ function refreshAction(): void {
   });
 }
 
+interface TopState {
+  mode?: HideMode;
+  update?: () => void;
+}
+
+/** Смена пути не перезапускает скриптлеты и не требует повторной вставки стилей. */
+function applyCosmetics(response: CosmeticResponse, token: string, parent?: TopState): void {
+  const { paths, procedural } = response;
+  if (!paths) {
+    if (procedural.length) startProcedural(procedural, token);
+    return;
+  }
+  const current = () => hideMode(paths.own, location.pathname, parent?.mode ?? paths.top);
+  let mode = current();
+  const attribute = token + '-path';
+  const mark = (): void => {
+    const root = document.documentElement;
+    if (!root) return;
+    if (mode === 'none') root.removeAttribute(attribute);
+    else if (root.getAttribute(attribute) !== mode) root.setAttribute(attribute, mode);
+  };
+  // В document_start корневой элемент может ещё отсутствовать. При гидратации
+  // страница может заменить его или удалить незнакомый атрибут.
+  const observer = new MutationObserver(mark);
+  const watchRoot = () => {
+    observer.disconnect();
+    const root = document.documentElement;
+    if (root) observer.observe(root, { attributeFilter: [attribute] });
+    mark();
+  };
+  watchRoot();
+  new MutationObserver(watchRoot).observe(document, { childList: true });
+  const refresh = procedural.length
+    ? startProcedural(procedural, token, () => mode !== 'none')
+    : undefined;
+  const publish = () => {
+    chrome.runtime.sendMessage({ type: 'cosmetic:path', mode }).catch(() => undefined);
+  };
+  const update = (): void => {
+    const next = current();
+    if (next === mode) return;
+    const changed = mode === 'none' || next === 'none';
+    mode = next;
+    mark();
+    if (changed) refresh?.();
+    if (!parent) publish();
+  };
+  if (parent) parent.update = update;
+  else {
+    publish();
+    document.addEventListener('prerenderingchange', publish, { once: true });
+  }
+  window.navigation.addEventListener('currententrychange', update);
+  window.addEventListener('pageshow', (event) => {
+    update();
+    if (!parent && event.persisted) publish();
+  });
+}
+
 async function start(): Promise<void> {
   // Ключ совпадает с SETTINGS_KEY (src/shared/settings.ts); сам модуль сюда не подключается,
   // чтобы content script оставался маленьким.
@@ -111,16 +171,31 @@ async function start(): Promise<void> {
   startSurvey((tokens, quirks) => {
     const survey: SurveyRequest = {
       type: 'cosmetic:survey',
+      token,
       tokens,
       ...(quirks ? { quirks } : {}),
       ...fromFrame,
     };
     return chrome.runtime.sendMessage<SurveyRequest, SurveyResponse | undefined>(survey);
   });
+  // Главный документ мог успеть сменить путь во время чтения шардов.
+  // Подписываемся до запроса и сразу снимаем подписку, если она не нужна.
+  const parent: TopState = {};
+  const receive = (message: unknown, sender: chrome.runtime.MessageSender) => {
+    if (sender.id !== chrome.runtime.id || sender.tab || !isPathMessage(message)) return;
+    if (!('host' in message) || message.host !== top) return;
+    parent.mode = message.mode;
+    parent.update?.();
+  };
+  if (!isTabDocument) chrome.runtime.onMessage.addListener(receive);
   const response = await chrome.runtime.sendMessage<CosmeticRequest, CosmeticResponse | undefined>(
     request,
   );
-  if (response && response.procedural.length > 0) startProcedural(response.procedural, token);
+  if (!isTabDocument && !response?.paths?.top) {
+    chrome.runtime.onMessage.removeListener(receive);
+    delete parent.mode;
+  }
+  if (response) applyCosmetics(response, token, isTabDocument ? undefined : parent);
 }
 
 start().catch(() => {

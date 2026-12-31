@@ -30,6 +30,8 @@ export type HostExceptionKind = 'elemhide' | 'generichide';
 export interface HostException {
   readonly kind: HostExceptionKind;
   readonly domains: readonly string[];
+  /** Только для простого префикса пути без других модификаторов. */
+  readonly path?: string;
   /** Из @@…$document: на странице не работают и скриптлеты. */
   readonly document?: true;
 }
@@ -496,6 +498,18 @@ export function convertNetworkFilter(
   const { exception, pattern, options: optionList } = splitNetworkFilter(line);
   const parsed = parseOptions(optionList);
   if ('skip' in parsed) return parsed;
+  if (exception && (parsed.generichide || parsed.elemhide)) {
+    // Не расширять исключение до домена. Сложные шаблоны и комбинации опций
+    // проходят прежнюю проверку ниже, в том числе для сетевых исключений.
+    const match = /^@@\|\|([a-z0-9.-]+)(\/[a-z0-9_./-]+)\$(generichide|elemhide)$/i.exec(line);
+    if (match?.[1] && match[2] && isValidHostname(match[1].toLowerCase())) {
+      const kind = parsed.elemhide ? 'elemhide' : 'generichide';
+      return {
+        ...empty(),
+        hostExceptions: [{ kind, domains: [match[1].toLowerCase()], path: match[2].toLowerCase() }],
+      };
+    }
+  }
   const options = parsed;
   const modifier = modifierOf(options);
 

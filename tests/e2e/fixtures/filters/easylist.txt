@@ -25,3 +25,9 @@ site.localhost##.site-only-ad
 @@||popad.localhost^*/allowed.html$popup
 ! trusted-скриптлет в недоверенном списке не выполняется.
 scriptlets.localhost##+js(trusted-set, trustedFlag, {"value": "yes"})
+! Исключения по пути не должны переходить на соседний раздел или на другой хост.
+paths.localhost,near.localhost##.site-only-ad
+@@||paths.localhost/shop/$generichide
+@@||paths.localhost/plain/$elemhide
+paths.localhost##.path-card:has-text(sponsor)
+frame.localhost##.frame-special

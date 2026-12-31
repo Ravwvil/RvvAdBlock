@@ -4,7 +4,6 @@ import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { MAX_ALLOWLIST_ENTRIES } from '../src/shared/allowlist.ts';
 import {
-  chainIntersects,
   cosmeticHash,
   COSMETIC_META_PATH,
   lookupKeys,
@@ -90,8 +89,9 @@ function measureCosmetics() {
   const rows = [...hosts].map((host) => {
     const all = new Set([COSMETIC_META_PATH, PSL_PATH]);
     const indexed = new Set(all);
-    if (!chainIntersects(host, excluded, suffixes)) {
-      for (const key of lookupKeys(host, suffixes, data.patterns)) {
+    const keys = lookupKeys(host, suffixes, data.patterns);
+    if (!keys.some((key) => excluded.has(key))) {
+      for (const key of keys) {
         const hash = cosmeticHash(key);
         for (const id of lists) {
           const path = shardPath(id, hash % data.shardCount);

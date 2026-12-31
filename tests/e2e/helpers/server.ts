@@ -536,7 +536,9 @@ export async function startServer(): Promise<TestServer> {
     } else if (path === '/beacon') {
       res.statusCode = 204;
       res.end();
-    } else if (path === '/page.html') {
+    } else if (
+      ['/page.html', '/shop/page.html', '/plain/page.html', '/news/page.html'].includes(path)
+    ) {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(page(origin));
     } else if (path === '/quirks.html') {

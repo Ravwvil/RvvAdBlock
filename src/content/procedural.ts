@@ -215,7 +215,11 @@ function removeMatching(names: readonly string[], pattern: string, remove: (name
  * Запускает фильтры в документе: сразу после построения DOM и затем при его изменениях.
  * Помеченные элементы, которые перестали подходить, освобождаются от маркера.
  */
-export function startProcedural(filters: readonly ProceduralFilter[], token: string): void {
+export function startProcedural(
+  filters: readonly ProceduralFilter[],
+  token: string,
+  enabled: () => boolean = () => true,
+): () => void {
   let styleIndex = 0;
   // Все скрывающие фильтры используют один маркер. Снимать его можно только после
   // проверки всех фильтров, иначе один отменит скрытие другого на том же элементе.
@@ -229,6 +233,7 @@ export function startProcedural(filters: readonly ProceduralFilter[], token: str
   }));
 
   const runAll = (): void => {
+    if (!enabled()) return;
     const nextHidden = new Set<Element>();
     for (const item of prepared) {
       let found: Element[];
@@ -268,7 +273,7 @@ export function startProcedural(filters: readonly ProceduralFilter[], token: str
 
   let timer: ReturnType<typeof setTimeout> | null = null;
   const schedule = (): void => {
-    if (timer !== null) return;
+    if (timer !== null || !enabled()) return;
     timer = setTimeout(() => {
       timer = null;
       runAll();
@@ -312,4 +317,19 @@ export function startProcedural(filters: readonly ProceduralFilter[], token: str
   } else {
     start();
   }
+  return () => {
+    if (enabled()) {
+      if (document.readyState !== 'loading') runAll();
+      return;
+    }
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    for (const element of hidden) setMark(element, token, HIDE_MARK, false);
+    hidden.clear();
+    for (const { style } of prepared) {
+      if (!style) continue;
+      for (const element of style.marked) setMark(element, token, style.mark, false);
+      style.marked.clear();
+    }
+  };
 }

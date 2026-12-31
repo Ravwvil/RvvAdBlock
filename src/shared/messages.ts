@@ -1,6 +1,7 @@
 // Сообщения между страницами расширения (popup, настройки), content script и service worker.
 import type { FilterListId } from './filter-lists.ts';
 import type { ProceduralFilter } from './procedural.ts';
+import type { PathException, HideMode } from './cosmetic-path.ts';
 import type { Settings } from './settings.ts';
 import type { SiteMode } from './site-scope.ts';
 
@@ -52,6 +53,8 @@ export interface CosmeticRequest {
 /** Ответ на cosmetic:request: процедурные фильтры, которые выполняет content script. */
 export interface CosmeticResponse {
   readonly procedural: readonly ProceduralFilter[];
+  /** Только для документов с исключениями по пути. top задаётся во фреймах с такими исключениями у страницы. */
+  readonly paths?: { readonly own: readonly PathException[]; readonly top?: HideMode };
 }
 
 /** Сколько class и id content script отправляет в одном сообщении. */
@@ -65,6 +68,7 @@ export const SURVEY_MAX_TOKEN_LENGTH = 100;
  */
 export interface SurveyRequest {
   readonly type: 'cosmetic:survey';
+  readonly token?: string;
   /** «.class» и «#id» со страницы; в режиме совместимости — в нижнем регистре. */
   readonly tokens: readonly string[];
   /** Страница в режиме совместимости: class и id сравниваются без учёта регистра. */

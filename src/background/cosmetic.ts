@@ -7,7 +7,6 @@
 //
 // Данные (cosmetic/*) лежат в пакете расширения и подгружаются лениво, по шардам.
 import {
-  chainIntersects,
   cosmeticHash,
   COSMETIC_META_PATH,
   COSMETIC_SIMPLE_PATH,
@@ -24,11 +23,13 @@ import {
   type SimpleIndex,
 } from '../shared/cosmetic-format.ts';
 import type { FilterListId } from '../shared/filter-lists.ts';
+import { hideMode, type PathException, type PathMessage } from '../shared/cosmetic-path.ts';
+import { hostnameChain, httpHostOf } from '../shared/domain.ts';
 import type { CosmeticResponse, SurveyResponse } from '../shared/messages.ts';
 import { markerCss, PROCEDURAL_TOKEN_RE, type ProceduralFilter } from '../shared/procedural.ts';
 import { enabledLists } from '../shared/settings.ts';
 import { isSiteProtected } from '../shared/site-scope.ts';
-import type { SuffixList } from '../shared/psl.ts';
+import { hostKeys, type SuffixList } from '../shared/psl.ts';
 import { loadSuffixList } from './psl.ts';
 import { packageFiles } from './package-files.ts';
 import { senderDocument } from './sender.ts';
@@ -62,6 +63,7 @@ const loadMeta = (): Promise<PreparedMeta> => loadMetaFile(COSMETIC_META_PATH);
 const loadSimpleFile = packageFiles(prepareSimpleIndex);
 const loadSimple = (): Promise<SimpleIndex> => loadSimpleFile(COSMETIC_SIMPLE_PATH);
 const loadShard = packageFiles((shard: Shard) => shard);
+const loadCss = packageFiles((css: string) => css, 'text');
 
 interface CosmeticScope {
   readonly prepared: PreparedMeta;
@@ -70,6 +72,22 @@ interface CosmeticScope {
   readonly lists: readonly FilterListId[];
   /** false — на хосте $generichide: общие селекторы не применяются. */
   readonly allowGeneric: boolean;
+  readonly paths?: { own: PathException[]; top: PathException[] };
+}
+
+function pathRules(
+  meta: CosmeticMeta,
+  keys: readonly string[],
+  lists: readonly FilterListId[],
+): PathException[] {
+  const result: PathException[] = [];
+  if (meta.paths) {
+    for (const key of keys) {
+      if (!Object.hasOwn(meta.paths, key)) continue;
+      for (const rule of meta.paths[key] ?? []) if (lists.includes(rule.list)) result.push(rule);
+    }
+  }
+  return result;
 }
 
 /** null — косметика на этой странице не применяется ($elemhide, $document). */
@@ -80,14 +98,27 @@ function scopeFor(
   topHost: string | null,
   lists: readonly FilterListId[],
 ): CosmeticScope | null {
-  const hosts = topHost && topHost !== frameHost ? [frameHost, topHost] : [frameHost];
-  if (hosts.some((host) => chainIntersects(host, prepared.elemhide, suffixes))) return null;
-  const allowGeneric = !hosts.some((host) => chainIntersects(host, prepared.generichide, suffixes));
-  const keys = lookupKeys(frameHost, suffixes, prepared.meta.patterns).map((key) => ({
+  // Одно вычисление цепочки доменов и entity на хост для всех видов исключений и шардов.
+  const frame = lookupKeys(frameHost, suffixes, prepared.meta.patterns);
+  const page = topHost && topHost !== frameHost ? hostKeys(topHost, suffixes) : frame;
+  const matches = (domains: ReadonlySet<string>) =>
+    frame.some((key) => domains.has(key)) ||
+    (page !== frame && page.some((key) => domains.has(key)));
+  if (matches(prepared.elemhide)) return null;
+  const allowGeneric = !matches(prepared.generichide);
+  const keys = frame.map((key) => ({
     key,
     hash: cosmeticHash(key),
   }));
-  return { prepared, keys, lists, allowGeneric };
+  const own = pathRules(prepared.meta, frame, lists);
+  const top = page === frame ? own : pathRules(prepared.meta, page, lists);
+  return {
+    prepared,
+    keys,
+    lists,
+    allowGeneric,
+    ...(own.length || top.length ? { paths: { own, top } } : {}),
+  };
 }
 
 /** Файлы с общими селекторами — известны сразу, без загрузки шардов. */
@@ -117,7 +148,10 @@ function exceptionsOf(entries: readonly ShardEntry[]): ReadonlySet<string> {
 }
 
 /** Доменные селекторы, общие селекторы с исключениями, стили и процедурные фильтры хоста. */
-async function specificData(scope: CosmeticScope): Promise<Omit<CosmeticPlan, 'files'>> {
+async function specificData(
+  scope: CosmeticScope,
+  separate = false,
+): Promise<Omit<CosmeticPlan, 'files'> & { conditional?: string }> {
   const { meta } = scope.prepared;
   // Начинаем чтение сразу для всех списков. Объединяем в исходном порядке приоритетов.
   const byList = await Promise.all(
@@ -126,7 +160,7 @@ async function specificData(scope: CosmeticScope): Promise<Omit<CosmeticPlan, 'f
   // Без доменных записей и исключений одни и те же сотни селекторов можно собрать
   // и отсортировать один раз для всех документов. Хосты в кэш не попадают.
   const cacheKey =
-    scope.allowGeneric && byList.every(([, entries]) => entries.length === 0)
+    !separate && scope.allowGeneric && byList.every(([, entries]) => entries.length === 0)
       ? scope.lists.join(',')
       : null;
   const cached = scope.prepared.genericCss;
@@ -153,10 +187,13 @@ async function specificData(scope: CosmeticScope): Promise<Omit<CosmeticPlan, 'f
     .sort()
     .map((k) => `${styles.get(k) ?? ''}\n`)
     .join('');
-  const css = hideCss([...new Set([...selectors, ...specific])].sort()) + styleCss;
+  const css =
+    hideCss(separate ? [...specific].sort() : [...new Set([...selectors, ...specific])].sort()) +
+    styleCss;
   if (cacheKey !== null) scope.prepared.genericCss = { lists: cacheKey, css };
   return {
     css,
+    ...(separate ? { conditional: hideCss([...selectors].sort()) } : {}),
     procedural: [...procedural.keys()].sort().map((k) => procedural.get(k) as ProceduralFilter),
     specific: specific.size + styles.size + procedural.size,
   };
@@ -187,6 +224,32 @@ export async function planCosmetics(
 }
 
 const NOTHING: CosmeticResponse = { procedural: [] };
+
+/** Два уровня стилей для SPA. Только проверенное имя атрибута, ни одного адреса в CSS. */
+function scopedCss(token: string, generic: string, specific = ''): string {
+  const attr = `${token}-path`;
+  return (
+    (generic ? `@scope (:root[${attr}="all"]) {\n${generic}\n}\n` : '') +
+    (specific ? `@scope (:root[${attr}]) {\n${specific}\n}\n` : '')
+  );
+}
+
+/** Только главный документ защищённой вкладки может обновить режим её фреймов. */
+export async function forwardPathMode(
+  sender: chrome.runtime.MessageSender,
+  message: PathMessage,
+): Promise<void> {
+  if (sender.id !== chrome.runtime.id || sender.frameId !== 0) return;
+  const doc = senderDocument(sender);
+  if (!doc || doc.own !== httpHostOf(sender.tab?.url)) return;
+  const settings = await loadSettings();
+  if (!isSiteProtected(settings, doc.own)) return;
+  if (!pathRules((await loadMeta()).meta, hostnameChain(doc.own), enabledLists(settings)).length)
+    return;
+  await chrome.tabs
+    .sendMessage(doc.target.tabId, { type: 'cosmetic:path', mode: message.mode, host: doc.own })
+    .catch(() => undefined);
+}
 
 /**
  * Обрабатывает запрос content script: решает, нужна ли косметика, вставляет CSS и возвращает
@@ -219,10 +282,15 @@ export async function handleCosmeticRequest(
   const injections: Promise<void>[] = [];
   // Общий CSS вставляем сразу, не дожидаясь шардов с доменными селекторами.
   const files = genericFiles(scope);
-  if (files.length > 0) {
+  const paths = scope.paths;
+  if (paths && (!token || !PROCEDURAL_TOKEN_RE.test(token))) return NOTHING;
+  if (files.length > 0 && !paths) {
     injections.push(insertCss({ target, files }));
   }
-  const { css, procedural } = await specificData(scope);
+  const [{ css, procedural, conditional }, sheets] = await Promise.all([
+    specificData(scope, !!paths),
+    paths ? Promise.all(files.map(loadCss)) : [],
+  ]);
   const useProcedural = procedural.length > 0 && !!token && PROCEDURAL_TOKEN_RE.test(token);
   const markers = useProcedural
     ? markerCss(
@@ -230,6 +298,20 @@ export async function handleCosmeticRequest(
         procedural.flatMap((f) => (f.action[0] === 'style' ? [f.action[1]] : [])),
       )
     : '';
+  if (paths && token) {
+    const styles = scopedCss(token, sheets.join('\n') + (conditional ?? ''), css + markers);
+    if (styles) await insertCss({ target, css: styles });
+    const subframe = sender.frameId !== 0 && reportedTop !== undefined;
+    const url = sender.tab?.url;
+    // У пререндера tab.url относится к другой странице. Дождёмся режима при активации.
+    const top =
+      subframe && paths.top.length
+        ? sender.documentLifecycle !== 'prerender' && url && httpHostOf(url) === doc.top
+          ? hideMode(paths.top, new URL(url).pathname)
+          : 'none'
+        : undefined;
+    return { procedural, paths: { own: paths.own, ...(top ? { top } : {}) } };
+  }
   if (css || markers) {
     injections.push(insertCss({ target, css: css + markers }));
   }
@@ -252,6 +334,7 @@ export async function handleSurveyRequest(
   tokens: readonly string[],
   quirks: boolean,
   reportedTop?: string | null,
+  token?: string,
 ): Promise<SurveyResponse> {
   const doc = senderDocument(sender, reportedTop);
   if (!doc) return STOP;
@@ -261,6 +344,7 @@ export async function handleSurveyRequest(
   const [prepared, suffixes] = await Promise.all([loadMeta(), loadSuffixList()]);
   const scope = scopeFor(prepared, suffixes, doc.own, doc.top, enabledLists(settings));
   if (!scope?.allowGeneric) return STOP;
+  if (scope.paths && (!token || !PROCEDURAL_TOKEN_RE.test(token))) return STOP;
 
   const simple = await loadSimple();
   const matched = matchSimple(simple, tokens, scope.lists, quirks);
@@ -288,9 +372,10 @@ export async function handleSurveyRequest(
   }
   if (selectors.length === 0) return CONTINUE;
   try {
+    const css = hideCss(selectors.sort());
     await chrome.scripting.insertCSS({
       target: doc.target,
-      css: hideCss(selectors.sort()),
+      css: scope.paths && token ? scopedCss(token, css) : css,
       origin: 'USER',
     });
   } catch {

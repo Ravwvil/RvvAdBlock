@@ -1,11 +1,11 @@
-// Файлы данных из пакета расширения (JSON): таблицы скрытия, бандлов, всплывающих окон, список
+// Файлы данных из пакета расширения (JSON и CSS): таблицы скрытия, бандлов, всплывающих окон, список
 // публичных суффиксов. Кэш в памяти service worker — только оптимизация: после его остановки
 // файлы читаются заново.
 
-async function fetchJson(path: string): Promise<unknown> {
+async function fetchFile(path: string): Promise<Response> {
   const response = await fetch(chrome.runtime.getURL(path));
   if (!response.ok) throw new Error(`Не удалось загрузить ${path}: ${response.status}`);
-  return response.json();
+  return response;
 }
 
 /**
@@ -13,12 +13,17 @@ async function fetchJson(path: string): Promise<unknown> {
  * превращает его содержимое (формат известен: файл собран вместе с расширением) в рабочий вид.
  * Ошибка не запоминается — следующий вызов попробует снова.
  */
-export function packageFiles<F, T>(prepare: (file: F) => T): (path: string) => Promise<T> {
+export function packageFiles<F, T>(
+  prepare: (file: F) => T,
+  format: 'json' | 'text' = 'json',
+): (path: string) => Promise<T> {
   const cache = new Map<string, Promise<T>>();
   return (path) => {
     let loading = cache.get(path);
     if (!loading) {
-      loading = fetchJson(path).then((file) => prepare(file as F));
+      loading = fetchFile(path)
+        .then((response) => (format === 'text' ? response.text() : response.json()))
+        .then((file: unknown) => prepare(file as F));
       cache.set(path, loading);
       loading.catch(() => cache.delete(path));
     }

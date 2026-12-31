@@ -3,7 +3,8 @@
 // мог «разбудить» остановленный service worker по событию. Состояние в памяти не хранится.
 import { refreshTabAction } from './action.ts';
 import { handleCommand } from './commands.ts';
-import { handleCosmeticRequest, handleSurveyRequest } from './cosmetic.ts';
+import { forwardPathMode, handleCosmeticRequest, handleSurveyRequest } from './cosmetic.ts';
+import { isPathMessage } from '../shared/cosmetic-path.ts';
 import { handleEntityHost } from './entity-rules.ts';
 import { handleTabCreated } from './popups.ts';
 import { createSerialQueue } from './queue.ts';
@@ -23,6 +24,8 @@ import { siteInfo } from './site-info.ts';
 
 /** Общая очередь: изменения настроек, запоминание хостов, пересборка регистраций и правил. */
 const schedule = createSerialQueue();
+// Быстрые переходы SPA передаём во фреймы в том же порядке, независимо от сверки DNR.
+const schedulePath = createSerialQueue();
 
 function syncState(reason: string): void {
   schedule(async () => {
@@ -83,9 +86,13 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     refreshAction(sender);
     return false;
   }
+  if (isPathMessage(message)) {
+    schedulePath(() => forwardPathMode(sender, message)).then(sendResponse, () => sendResponse());
+    return true;
+  }
   if (isSurveyRequest(message)) {
     // Обзор страницы: какие class и id на ней появились — вставить общие селекторы для них.
-    handleSurveyRequest(sender, message.tokens, message.quirks === true, message.top)
+    handleSurveyRequest(sender, message.tokens, message.quirks === true, message.top, message.token)
       .catch((error: unknown) => {
         console.error('Ошибка обзора страницы:', error);
         return {};

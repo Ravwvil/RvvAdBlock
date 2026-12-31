@@ -41,6 +41,7 @@ export function isSurveyRequest(message: unknown): message is SurveyRequest {
   const m = fields(message);
   return (
     m?.type === 'cosmetic:survey' &&
+    (m.token === undefined || typeof m.token === 'string') &&
     Array.isArray(m.tokens) &&
     m.tokens.length <= SURVEY_MAX_TOKENS &&
     m.tokens.every((t) => typeof t === 'string' && t.length <= SURVEY_MAX_TOKEN_LENGTH) &&

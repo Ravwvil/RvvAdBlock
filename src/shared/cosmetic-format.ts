@@ -9,6 +9,7 @@
 // cosmetic/<list>/sNN.json        — Shard: доменные селекторы и исключения, разбитые по хешу домена
 import type { FilterListId } from './filter-lists.ts';
 import { SURVEY_MAX_TOKEN_LENGTH } from './messages.ts';
+import type { PathException } from './cosmetic-path.ts';
 import { hostKeys, type SuffixList } from './psl.ts';
 import type { ProceduralFilter } from './procedural.ts';
 import { matchesPattern } from './domain.ts';
@@ -122,6 +123,8 @@ export interface CosmeticMeta {
   readonly elemhide: readonly string[];
   /** Домены, где отключены только общие селекторы ($generichide). */
   readonly generichide: readonly string[];
+  /** Исключения по пути сгруппированы по домену. */
+  readonly paths?: Readonly<Record<string, readonly PathException[]>>;
   /** Ключи-выражения («/…/») из шардов: хостом их не вычислить, с каждым он сверяется. */
   readonly patterns: readonly string[];
   readonly lists: Readonly<Record<FilterListId, CosmeticListMeta>>;
@@ -219,15 +222,6 @@ export function lookupKeys(
   patterns: readonly string[],
 ): string[] {
   return [...hostKeys(host, suffixes), ...patterns.filter((key) => matchesPattern(key, host))];
-}
-
-/** true, если хост, один из его родительских доменов или его entity входит в набор. */
-export function chainIntersects(
-  host: string,
-  domains: ReadonlySet<string>,
-  suffixes: SuffixList,
-): boolean {
-  return hostKeys(host, suffixes).some((key) => domains.has(key));
 }
 
 /** CSS для списка селекторов: по правилу на селектор, чтобы один неудачный не отменял остальные. */

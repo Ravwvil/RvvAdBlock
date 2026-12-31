@@ -25,6 +25,7 @@ import {
   type ShardEntry,
 } from '../shared/cosmetic-format.ts';
 import type { FilterListId } from '../shared/filter-lists.ts';
+import type { PathException } from '../shared/cosmetic-path.ts';
 import type { ProceduralFilter } from '../shared/procedural.ts';
 import { isPatternKey } from '../shared/domain.ts';
 import type { CosmeticFilter } from './cosmetic.ts';
@@ -106,6 +107,7 @@ export function buildCosmetic(inputs: readonly CosmeticInput[]): CosmeticOutput 
   const exceptedSelectors = new Set<string>();
   const elemhide = new Set<string>();
   const generichide = new Set<string>();
+  const paths = new Map<string, PathException[]>();
   for (const input of inputs) {
     for (const f of input.filters) {
       if (!f.exception) continue;
@@ -116,7 +118,15 @@ export function buildCosmetic(inputs: readonly CosmeticInput[]): CosmeticOutput 
       }
     }
     for (const e of input.hostExceptions) {
-      for (const domain of e.domains) (e.kind === 'elemhide' ? elemhide : generichide).add(domain);
+      for (const domain of e.domains) {
+        if (e.path) {
+          const entries = paths.get(domain) ?? [];
+          entries.push({ list: input.id, path: e.path, kind: e.kind });
+          paths.set(domain, entries);
+        } else {
+          (e.kind === 'elemhide' ? elemhide : generichide).add(domain);
+        }
+      }
     }
   }
 
@@ -293,6 +303,7 @@ export function buildCosmetic(inputs: readonly CosmeticInput[]): CosmeticOutput 
       shardCount: COSMETIC_SHARD_COUNT,
       elemhide: [...elemhide].sort(),
       generichide: [...generichide].sort(),
+      ...(paths.size ? { paths: Object.fromEntries(paths) } : {}),
       patterns: [...patterns].sort(),
       lists,
     },
