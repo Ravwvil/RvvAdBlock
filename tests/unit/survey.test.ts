@@ -6,8 +6,9 @@ import {
   SURVEY_FIRST_DELAY_MS,
   SURVEY_MAX_FAILURES,
   SURVEY_MAX_SEEN,
-  SURVEY_WINDOW_MS,
+  SURVEY_RETRY_DELAY_MS,
   SURVEY_SLOW_DELAY_MS,
+  SURVEY_WINDOW_MS,
 } from '../../src/content/survey.ts';
 import {
   SURVEY_MAX_TOKEN_LENGTH,
@@ -44,6 +45,7 @@ function harness(quirks = false) {
   const fire = (): number => {
     expect(state.timers).toHaveLength(1);
     const timer = state.timers.shift();
+    state.now += timer?.ms ?? 0;
     timer?.run();
     return timer?.ms ?? -1;
   };
@@ -160,28 +162,47 @@ describe('обзор страницы: темп отправок', () => {
     }
   });
 
-  it('больше десяти за секунду — дальше с длинной паузой, в следующую секунду снова с короткой', async () => {
+  it('после первых восьми отправок держит ровный темп до перерыва в потоке', async () => {
     const { state, surveyor, fire, reply } = harness();
     const delays: number[] = [];
-    for (let i = 0; i < SURVEY_BURST + 3; i++) {
+    while (state.now < 3 * SURVEY_WINDOW_MS) {
+      const i = delays.length;
       surveyor.addClass(`c${i}`);
       delays.push(fire());
-      state.now += 30;
+      surveyor.addId(`id-${i}`);
       await reply({});
     }
     expect(delays[0]).toBe(SURVEY_FIRST_DELAY_MS);
     expect(delays.slice(1, SURVEY_BURST)).toEqual(
       Array<number>(SURVEY_BURST - 1).fill(SURVEY_DELAY_MS),
     );
-    expect(delays.slice(SURVEY_BURST)).toEqual([
-      SURVEY_SLOW_DELAY_MS,
-      SURVEY_SLOW_DELAY_MS,
-      SURVEY_SLOW_DELAY_MS,
-    ]);
+    expect(new Set(delays.slice(SURVEY_BURST))).toEqual(new Set([SURVEY_SLOW_DELAY_MS]));
+    expect(SURVEY_SLOW_DELAY_MS).toBeLessThan(SURVEY_RETRY_DELAY_MS);
+    expect(state.sent.length).toBeLessThanOrEqual(SURVEY_BURST + 3 * 8);
+    expect(state.sent.at(-1)).toEqual([`#id-${delays.length - 2}`, `.c${delays.length - 1}`]);
+    fire();
+    expect(state.sent.at(-1)).toEqual([`#id-${delays.length - 1}`]);
+    await reply({});
 
-    state.now += SURVEY_WINDOW_MS + 1;
+    state.now += SURVEY_SLOW_DELAY_MS + 1;
     surveyor.addClass('later');
     expect(fire()).toBe(SURVEY_DELAY_MS);
+  });
+
+  it('ожидание ответа worker не считается перерывом, если имена продолжают поступать', async () => {
+    const { state, surveyor, fire, reply } = harness();
+    for (let i = 0; i < SURVEY_BURST; i++) {
+      surveyor.addClass(`c${i}`);
+      fire();
+      await reply({});
+    }
+    surveyor.addId('early');
+    expect(fire()).toBe(SURVEY_SLOW_DELAY_MS);
+    state.now += SURVEY_WINDOW_MS;
+    surveyor.addClass('late');
+    await reply({});
+    expect(fire()).toBe(SURVEY_SLOW_DELAY_MS);
+    expect(state.sent.at(-1)).toEqual(['.late']);
   });
 });
 
@@ -217,7 +238,7 @@ describe('обзор страницы: остановка', () => {
     await fail();
     expect(state.stopped).toBe(0);
     // Повтор — с длинной паузой, прежняя пачка впереди новых имён.
-    expect(fire()).toBe(SURVEY_SLOW_DELAY_MS);
+    expect(fire()).toBe(SURVEY_RETRY_DELAY_MS);
     expect(state.sent).toEqual([['.a'], ['.a', '.b']]);
     await reply({});
     surveyor.addClass('c');

@@ -19,9 +19,11 @@ export const SURVEY_FIRST_DELAY_MS = 8;
 /** Пауза при последующих изменениях DOM. */
 export const SURVEY_DELAY_MS = 20;
 /** Пауза, когда страница без остановки порождает новые class и id (счётчики в id и т. п.). */
-export const SURVEY_SLOW_DELAY_MS = 250;
+export const SURVEY_SLOW_DELAY_MS = 125;
+/** Пауза перед повторной отправкой после ошибки. */
+export const SURVEY_RETRY_DELAY_MS = 250;
 /** Столько отправок за SURVEY_WINDOW_MS идут с короткой паузой, следующие — с длинной. */
-export const SURVEY_BURST = 10;
+export const SURVEY_BURST = 8;
 export const SURVEY_WINDOW_MS = 1000;
 /** После стольких неудачных отправок подряд обзор прекращается. */
 export const SURVEY_MAX_FAILURES = 3;
@@ -54,7 +56,7 @@ export function createSurveyor(options: SurveyorOptions): Surveyor {
   let stopped = false;
   let scheduled = false;
   let sending = false;
-  let windowStart = -Infinity;
+  let windowEnd = -Infinity;
   let windowSends = 0;
   let failures = 0;
 
@@ -84,6 +86,9 @@ export function createSurveyor(options: SurveyorOptions): Surveyor {
       else pending = batch.concat(pending);
     }
     sending = false;
+    // В длинной серии не начинаем каждую секунду с новой очереди быстрых отправок.
+    // Пауза в потоке отсчитывается от ответа: пока ждём worker, новые имена копятся.
+    if (windowSends >= SURVEY_BURST) windowEnd = options.now() + SURVEY_SLOW_DELAY_MS;
     schedule();
   };
 
@@ -91,15 +96,16 @@ export function createSurveyor(options: SurveyorOptions): Surveyor {
   function schedule(): void {
     if (stopped || scheduled || sending || pending.length === 0) return;
     const now = options.now();
-    const first = windowStart === -Infinity;
-    if (now - windowStart > SURVEY_WINDOW_MS) {
-      windowStart = now;
+    const first = windowEnd === -Infinity;
+    if (now > windowEnd) {
+      windowEnd = now + SURVEY_WINDOW_MS;
       windowSends = 0;
     }
     scheduled = true;
-    const delay = first ? SURVEY_FIRST_DELAY_MS : SURVEY_DELAY_MS;
-    const backoff = windowSends >= SURVEY_BURST || failures > 0;
-    options.setTimer(() => void flush(), backoff ? SURVEY_SLOW_DELAY_MS : delay);
+    let delay = first ? SURVEY_FIRST_DELAY_MS : SURVEY_DELAY_MS;
+    if (windowSends >= SURVEY_BURST) delay = SURVEY_SLOW_DELAY_MS;
+    if (failures > 0) delay = SURVEY_RETRY_DELAY_MS;
+    options.setTimer(() => void flush(), delay);
   }
 
   const add = (prefix: string, name: string): void => {
@@ -151,15 +157,21 @@ export function startSurvey(
   // Одинаковая разметка повторяется (карточки, строки списка): значение class, которое уже
   // разбирали, второй раз не разбирается.
   const classAttributes = new Set<string>();
-  const visit = (element: Element): void => {
+  const visitId = (element: Element): void => {
     const id = getAttribute.call(element, 'id');
     if (id) surveyor.addId(id);
+  };
+  const visitClasses = (element: Element): void => {
     const classes = getAttribute.call(element, 'class');
     if (!classes || classAttributes.has(classes)) return;
     if (classAttributes.size >= CLASS_ATTRIBUTE_CACHE) classAttributes.clear();
     classAttributes.add(classes);
     if (!HTML_SPACE.test(classes)) surveyor.addClass(classes);
     else for (const name of classes.split(HTML_SPACE)) surveyor.addClass(name);
+  };
+  const visit = (element: Element): void => {
+    visitId(element);
+    visitClasses(element);
   };
 
   // Узлы, чьё поддерево уже обойдено при разборе текущей пачки изменений. Парсер сообщает о
@@ -169,26 +181,40 @@ export function startSurvey(
   const covered = new Set<Node>();
   const visitTree = (root: Element): void => {
     visit(root);
+    if (!root.firstElementChild) return;
     const inside = querySelectorAll.call(root, '[id],[class]');
     for (let i = 0; i < inside.length; i++) visit(inside[i] as Element);
   };
 
+  // Несколько записей одного атрибута за такт дают одно и то же итоговое значение.
+  // Читаем его один раз, если элемент не попал в обзор при добавлении.
+  const changedIds = new Set<Element>();
+  const changedClasses = new Set<Element>();
   observer = new MutationObserver((records) => {
     for (const record of records) {
       if (record.type === 'attributes') {
-        visit(record.target as Element);
+        const changed = record.attributeName === 'id' ? changedIds : changedClasses;
+        changed.add(record.target as Element);
         continue;
       }
       const added = record.addedNodes;
       for (let i = 0; i < added.length; i++) {
         const node = added[i] as Node;
-        if (node.nodeType !== Node.ELEMENT_NODE) continue;
+        if (node.nodeType !== Node.ELEMENT_NODE || !node.isConnected || covered.has(node)) continue;
         // Родитель обойдён вместе с поддеревом — значит, и этот элемент уже учтён.
         const parent = node.parentNode;
         if (parent === null || !covered.has(parent)) visitTree(node as Element);
         covered.add(node);
       }
     }
+    for (const element of changedIds) {
+      if (element.isConnected && !covered.has(element)) visitId(element);
+    }
+    for (const element of changedClasses) {
+      if (element.isConnected && !covered.has(element)) visitClasses(element);
+    }
+    changedIds.clear();
+    changedClasses.clear();
     covered.clear();
   });
   observer.observe(document, {

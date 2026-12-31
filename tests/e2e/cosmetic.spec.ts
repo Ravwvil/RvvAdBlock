@@ -97,6 +97,48 @@ test.describe('косметическая фильтрация', () => {
     expect(await displayOf(page, '#content')).toBe('block');
   });
 
+  test('после серии изменений учитывает оба атрибута и возвращённое поддерево', async ({
+    extension,
+    server,
+  }) => {
+    const page = await openTestPage(extension.context, server);
+    await expect.poll(() => displayOf(page, '#generic-ad')).toBe('none');
+    await page.evaluate(async () => {
+      const byId = document.createElement('div');
+      const byClass = document.createElement('div');
+      const control = document.createElement('div');
+      control.id = 'stream-content';
+      document.body.append(byId, byClass, control);
+      for (let frame = 0; frame < 32; frame++) {
+        await new Promise(requestAnimationFrame);
+        for (let i = 0; i < 4; i++) {
+          byId.className = byClass.className = control.className = `card-${frame}-${i}`;
+          byId.id = `item-${frame}-${i}`;
+          byClass.id = `card-${frame}-${i}`;
+        }
+      }
+      // Оба атрибута меняются в одном такте, для каждого элемента совпадает только один.
+      byId.className = byClass.className = control.className = 'card';
+      byId.id = 'late-id';
+      byClass.id = 'stream-ad';
+      byClass.classList.add('late-ad');
+
+      const box = document.createElement('section');
+      document.body.append(box);
+      box.remove();
+      await Promise.resolve();
+      const nested = document.createElement('div');
+      nested.id = 'stream-nested';
+      nested.className = 'late-nested-ad';
+      box.append(nested);
+      document.body.append(box);
+    });
+    for (const id of ['#late-id', '#stream-ad', '#stream-nested']) {
+      await expect.poll(() => displayOf(page, id), id).toBe('none');
+    }
+    expect(await displayOf(page, '#stream-content')).toBe('block');
+  });
+
   test('обзор не ломается на форме с полями id, getAttribute, querySelectorAll', async ({
     extension,
     server,
