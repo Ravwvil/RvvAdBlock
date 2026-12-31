@@ -1,8 +1,8 @@
-! Checksum: 7UTSqgeHPexw1xcVoje+Xw
+! Checksum: DDl0FbbT54aAgLNXv9kBsQ
 ! Title: AdGuard Russian filter
 ! Description: Filter that enables ad blocking on websites in Russian language.
-! Version: 2.1.9.20
-! TimeUpdated: 2026-10-17T15:09:00+00:00
+! Version: 2.1.10.59
+! TimeUpdated: 2026-12-31T15:08:39+00:00
 ! Expires: 10 days (update frequency)
 ! Homepage: https://github.com/AdguardTeam/AdGuardFilters
 ! License: https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE
@@ -136,6 +136,7 @@
 /jquery-2.3.1.min.js?ref=*&pef=
 ! uCoz/Clan.su ads
 ! adb detect
+/.s/src/adv_scripts/*
 /.s/src/crit_image.js
 /.s/src/aw3bg1vw57wwpi.js
 /.s/src/5bs387qwpyw73.js
@@ -145,6 +146,7 @@
 ||ucoz.*/cgi/uutils.fcg?*&r=
 ! For popups. + scriptlet in 'general_extensions.txt'
 /\.s\/src\/[a-z0-9]*.js/$domain=plasma.3dn.ru
+/\.ucoz\.[a-z]+\/\?[a-zA-Z0-9%]+$/$script,subdocument,~third-party,domain=ucoz.net|ucoz.org|ucoz.ru|ucoz.com|ucoz.ua
 /ucoz\.(net|org|ru|com|ua)\/[A-Za-z0-9_%]{3,12}\?[A-Za-z0-9%]{70,100}$/$script,domain=ucoz.net|ucoz.org|ucoz.ru|ucoz.com|ucoz.ua
 /ucoz\.(net|org|ru|com|ua)\/[A-Za-z0-9_%]{3,12}\/.*\?[A-Za-z0-9%]{70,100}$/$script,domain=ucoz.net|ucoz.org|ucoz.ru|ucoz.com|ucoz.ua
 /usite\.(pro|org|ru|com|ua)\/[A-Za-z0-9_%]{3,12}\/.*\?[A-Za-z0-9%]{70,100}$/$script,domain=usite.pro
@@ -392,6 +394,11 @@ http://*.ru/leftunit.pl?
 ! Kadam ads
 /kadam.base.min.js?
 !
+/adfox/*/event?$xmlhttprequest
+/adfox/*/getCode?p1=$xmlhttprequest
+/adfox/*/getCode/?$xmlhttprequest
+/wp-content/plugins/kinobalancer/assets/front/*/otvetai*.mp4^$media
+/endpoints/materials/otvetai/*
 /ay/loader.js?
 /img/sadse/*$subdocument
 ||vst.*/*?subid=
@@ -977,14 +984,14 @@ ucoz.ru/informer/
 ###banner-top-2
 ###banner-top-3
 ###banner-top-4
-~flickr.com###banner-wrap
+~accuweather.com,~flickr.com###banner-wrap
 ###banner240
 ###banner300_250
 ###banner3_wraper
 ###banner_2
 ###banner_box
 ###banner_column
-~airpano.com,~airpano.ru###banner_container
+~lyyweb.top,~airpano.com,~airpano.ru###banner_container
 ###banner_container_bayru
 ###banner_container_ch
 ###banner_div
@@ -1466,6 +1473,12 @@ ucoz.ru/informer/
 ! Bad: /banner.jpg (should be in general_url.txt)
 ! Bad: ||adssubdomain.legitwebsite.com^ (should be in adservers_firstparty.txt)
 !
+||zhctrack.net^
+||studiodesigner.pro^
+||gammarock.com^
+||camelbigboss.com^
+||allroll.biz^
+||antonshipanov.org^
 ||poi.kinzazaza.org^
 ||beloboka.link^
 ||burunduksha.link^
@@ -1544,8 +1557,6 @@ ucoz.ru/informer/
 ||vipapi.me^
 ||veoapi.net^
 ||pressms.ru^$all
-||ruehofmdhvu.com^
-||solutionsin103.net^
 ||go2net.com.ua^
 ||vrglcmzgbj.com^
 ||placeholder.treeum.net^
@@ -1605,12 +1616,10 @@ ucoz.ru/informer/
 ||thagrechulo.com^
 ||vvdrhe.win^
 ||adwadvert.com.ua^
-||nanthou.life^
 ||video.agenteimmobiliare.info^
 ||wrapper.bracdn.online^
 ||bolayaros.com^
 ||adlook.tech^$third-party
-||showsclick.com^
 ||7kprtners.com^
 ||cdn-t.b5c1d2e8c9982e3b965a27ac72ru7284cc.com^
 ||cdn.dmtgvn.com^
@@ -1623,26 +1632,13 @@ ucoz.ru/informer/
 ||bmmwa.info^
 ||hfnuqljjnt.com^
 ||broredir*s.site^
-||hhbehcahhajfffciaaef.world^$third-party
 ||suprion.ru^
-||xjwzbo.com^
-||qgmwby.com^
-||irxybq.com^
 ||mediapays.info^
-||dotofverse.com^
-||trutheyesstab.com^
-||myroledance.com^
-||tifsuc.com^
 ||dyaconiconelino.com^
-||gocheewimtie.xyz^
 ||paintejuke.com^
 ||ipvertnet.com^
 ||cmcxmh.com^
 ||wisokykulas.bid^
-||yxhouwezb.site^
-||pwsviu.com^
-||pjkyxrd15e.ru^
-||umyeon.com^
 ||advscdn.com^
 ||socdem-enrich.getshop.tv^
 ||newton1.ru^$third-party
@@ -1653,17 +1649,14 @@ ucoz.ru/informer/
 ||fcepahafyq.com^
 ||6rn05mmbct.ru^
 ||adplay.ru^$third-party
-||lzbgeg.com^
 ||bestssrv.com^
 ||v.strosin.biz^
 ||audiotouch.info^
 ||videotouch88.info^
 ||ippunet.site^
 ||ssrv7.com^
-||zszhfffyd.ru^
 ||tracker.pushmeback.com^
 ||isrv07.com^
-||kyccmn.com^
 ||ads.people-group.net^
 ||cdn.sov.stream^
 ||adiam.tech^
@@ -1672,7 +1665,6 @@ ucoz.ru/informer/
 ||ads.go2net.com.ua^
 ||cdn.alfasense.net^
 ||luxcdn.com^$third-party
-||vqhrqt.com^
 ||marketer.lv^$third-party
 ||programmatica.com^$third-party
 ||ufouxbwn.com^
@@ -1684,8 +1676,6 @@ ucoz.ru/informer/
 ||proppellerads.ru^
 ||usesentry.com^
 ||fzgrpqktmq.com^
-||igbfwa.com^
-||ippstuet.com^
 ||vst.videolink.
 ||ippscriptbear.com^
 ||builthuosefor.com^
@@ -1693,15 +1683,12 @@ ucoz.ru/informer/
 ||ad2the.net^
 ||get2.fun^
 ||adtscriptshark.com^
-||maxrilla.com^
 ||stteeruptowind.com^
 ||s.cummerata.link^
 ||bngtrak.com^$all
 ||fnasmpygwa.com^
 ||fft.delovoemesto.ru^
 ||xhivjkfghj.com^$third-party
-||tlxjuj.com^$third-party
-||dpjrba.com^
 ||appcodedark.com^
 ||appcodepnik^
 ||flyroll.ru^$third-party
@@ -1709,13 +1696,11 @@ ucoz.ru/informer/
 ||videohead.tech^
 ||openssp.ru^
 ||079301eaff0975107716716fd1cb0dcd.com^
-||gimnsr.com^
 ||wensonk.com^
 ||smatr.net^
 ||tailstories.biz^
 ||givemelink.cc^
 ||mediabrama.com^$third-party
-||ehqaobjhna.com^$third-party
 ||istmvh.com^
 ||bzgmcqqfxd.com^
 ||all-audio.pro^$all
@@ -1723,7 +1708,6 @@ ucoz.ru/informer/
 ||nwhoxwpuj6.com^
 ||trackclicksplz.site^$third-party
 ||b.we-are-anon.com^$all
-||sofq.site^$document
 ||iceprogs.ru^$document
 ||voidnetwork.cloud^
 ||streetuptowind.com^
@@ -1731,25 +1715,21 @@ ucoz.ru/informer/
 ||newrotatormarch23.bid^
 ||rbfour.bid^
 ||prft1pub.com^
-||wishesen.com^
 ||hhooyivpxq.com^
 ||clicksfordsm.com^
 ||ynlfpyeifc.com^
 ||videoprodavec.ru^$third-party
 ||doprodavec.ru^$third-party
 ||mediametrics.ru^$third-party
-||dqwzhseasq.com^
 ||vst.dfn-network.pro^
 ||mediasystems.am^$third-party
 ||knowens.com^
-||m-setup.net^
 ||pheasantnt.com^
 ||cdn.smachnakittchen.com^
 ||snsv.ru^
 ||s2517.com^
 ||bvbypswhds.com^
 ||ads.digitalcaramel.com^
-||vasia.bluentated.racing^
 ||laimroll.ru^
 ||burningpushing.info^
 ||clicktroute.com^
@@ -1791,7 +1771,6 @@ ucoz.ru/informer/
 ||readto.ru^$third-party
 ||adwile.com^$third-party
 ||lentainform.com^$third-party
-||mpuls.ru^$third-party
 ||newseek.org^$third-party
 .infox.sg^$third-party
 ||sv-pr.ru^$third-party
@@ -1803,7 +1782,6 @@ ucoz.ru/informer/
 ||bngdyn.com^
 ||cnb.cnews.ru^
 ||dr5.biz^
-||kasfas.com^
 ||abqjst.com^
 ||servetraff.com^
 ||adwist.ru^$third-party
@@ -1812,14 +1790,8 @@ ucoz.ru/informer/
 ||ouqyid.com^
 ||adservob.com^$third-party
 ||adnitro.pro^$third-party
-||hunterers.com^
 ||dominantroute.com^
-||zpgetworker11.com^
-||fpzpmx.com^
-||nkstkp.com^
-||riseup-t-code.com^
 ||fartmoda.com^$third-party
-||kejasosy.com^
 ||cdn.neon.click^
 ||news.truth.delivery^
 ||brocode3s.com^
@@ -1830,36 +1802,20 @@ ucoz.ru/informer/
 ||weednewspro.com^
 ||setka.media^
 ||brocode1s.com^
-||zxwnlg.com^
 ||futureocto.com^
 ||newnns.com^$third-party
-||jlzbnl.com^
 ||w716eb02n9.ru^
-||esdykv.com^
 ||skcrtxr.com^
-||opnbwg.com^
-||ehmqlr.com^
 ||h5r2dzdwqk.com^
-||qdrmui.com^
 ||na0z0thlap.com^
 ||rqnvci.com^
-||llyvjs.com^
 ||dn3hksy6kf.com^
-||xvnitu.com^
 ||4mlhn1ocg4.com^
 ||aglurj.com^
 ||ndegj3peoh.com^
-||ijkcmm.com^
-||xveenk.com^
 ||hsgdyq.com^
 ||cdn.dsmstats.com^
 ||ouvyil.com^$third-party
-||stcvhf.com^$third-party
-||mxzijg.com^
-||fquqhe.com^
-||zbtlgd.com^$third-party
-||eozjqg.com^
-||rchkup.com^
 ||mobileadx.ru^$third-party
 ||bidvol.com^$third-party
 ||vk-ads.ru^
@@ -1870,11 +1826,8 @@ ucoz.ru/informer/
 ||pxpfnbe1t1.com^
 ||hdbcome.com^
 ||lenta.sparrow.ru^
-||stcvhf.com^
 ||pmi1yarhxx.com^
-||ztvzfq.com^
 ||go.zdos.ru^$all
-||ixcbqp.com^
 ||autous.ru^$third-party
 ||admile.ru^$third-party
 ||mrrvmp.com^
@@ -1884,8 +1837,6 @@ ucoz.ru/informer/
 ||tobaltoyon.com^
 ||chicgar.info^
 ||iwe.ktvgv.com^
-||vnrvss.com^
-||shvhse.com^
 ||n3owhe6qa4.com^
 ||jlxsgk.com^
 ||mikellli.com^
@@ -1893,38 +1844,27 @@ ucoz.ru/informer/
 ||markreptiloid.com^
 ||qprskl.com^
 ||ftylpm.com^
-||fuzvjy.com^
-||zslhmw.com^
 ||alsmdb.com^
 ||vjdciu.com^
 ||ulyvjty4rd.com^
 ||pushadv.biz^
-||mshues.com^
 ||3ez1ja1uq3.ru^
-||exfjpw.com^
 ||vkwaeo.com^
 ||pkoqeg.com^
 ||6c5xnntfvi.com^
 ||kapitalrus.ru^
-||portoteamo.com^
 ||r9ljguu1k4.ru^
 ||exaleprn.com^$third-party
-||o4svlxhjun.xyz^
 ||1p3opxwwet.ru^
 ||banganet.com^$third-party
-||jdmodr.com^
-||mibmcbm.com^
-||zykumw.com^
 ||realpush.digital^$third-party
 ||rbthre.work^
 ||catsnetwork.ru^$third-party
-||zzfoms.com^
 ||adghndou0sdh.ru^
 ||adblocksosal.ru^$third-party
 ||servw.bid^
 ||retharitus.com^
 ||2022welcome.com^
-||ipqolj.com^$third-party
 ||v.cdn4.life^
 ||kertzmann.com^
 ||6leaofqkh9.ru^$third-party
@@ -1934,15 +1874,9 @@ ucoz.ru/informer/
 ||killtarget.biz^$third-party
 ||killtarget.com^$third-party
 ||killtarget.pro^$third-party
-||tick-tock.net^$third-party
-||qdb6gd3nth.ru^$third-party
-||ofbjgf.com^$third-party
 ||powferads.com^$third-party
-||zkbkat.com^$third-party
-||j1oxqq05ry.ru^$third-party
 ||1qi.info^$all
 ||elonreptiloid.com^$third-party
-||q0mn5t187u.ru^$third-party
 ||rotarb.bid^$third-party
 ||bogrex.com^$third-party
 ||cozibaneco.com^$third-party
@@ -1953,50 +1887,35 @@ ucoz.ru/informer/
 ||brodmn.com^$third-party
 ||xcec.ru^$third-party
 ||rbtwo.bid^$third-party
-||kwgefe.com^$third-party
 ||contrivenus.com^$third-party
 ||g4news.biz^$third-party
-||pardompus.ru^$third-party
 ||banner.aismo.ru^$third-party
 ||aeowrb.com^$third-party
-||octonew.me^$third-party
 ||c153yb4hps.ru^$third-party
-||ljsiir.com^$third-party
 ||infomix.best^$third-party
 ||widjet.analnoe.tv^$third-party
-||qq86tbqodk.ru^$third-party
 ||sandelf.com^$third-party
-||rzqdqw.com^$third-party
 ||mobflow21.com^$third-party
 ||blaindgatum.com^$third-party
 ||cdn.yanews24.com^$third-party
-||kq6lwk3m9g.ru^$third-party
 ||2ad.wtf^
 ||nasrispit.com^$third-party
 ||ads2.pbxware.ru^
 ||nplxa.com^$third-party
 ||1xroom.com^$third-party
-||zbyynuew9g.ru^$third-party
-||main-ti-cod.com^$third-party
 ||big6q4y2oy.ru^$third-party
 ||afp.ai^$third-party
 ||bro1.biz^$third-party
 ||rdrctgoweb.com^$third-party
 ||refpahrwzjlv.top^$all
-||ybej5ohp0x.ru^$third-party
 ||ads-lot.ru^$third-party
 ||handred.ru^$third-party
-||quqizo.com^$third-party
 ||ad.vidver.to^$third-party
-||jqk2me2mzf.ru^$third-party
 ||goryachie-foto.net^$third-party
 ||the4.fun^$third-party
-||newrrb.bid^$third-party
 ||ece8c2alhz.ru^$third-party
 ||affpros.net^$third-party
 ||ihfxao.com^$third-party
-||leadgidads.ru^$third-party
-||vioturallis.com^$third-party
 ||flowpubdom.info^$third-party
 ||bvl5bziz9d.ru^$third-party
 ||ohgskf.com^$third-party
@@ -2008,7 +1927,6 @@ ucoz.ru/informer/
 ||randiul.com^$third-party
 ||ogtz5yn2u1.ru^$third-party
 ||kkmacsqsbf.info^$third-party
-||xxyolk.com^$third-party
 ||multibux.org^$third-party
 ||advmusic.com^$third-party
 ||rnldustal.com^$third-party
@@ -2019,12 +1937,10 @@ ucoz.ru/informer/
 ||boostingads.com^$third-party
 ||prod.html5-ads.vk-apps.com^
 ||betemolgar.com^$all
-||jrs2igoimq.ru^$third-party
 ||u7kgr54jr7.ru^$third-party
 ||hwmonitor-ru.ru^$third-party
 ||adrun.ru^$third-party
 ||pwwghcyzsn.info^$third-party
-||memtkh.com^$third-party
 ||gswtol.com^$third-party
 ||yxhstwzjbu.info$third-party
 ||traffer.biz^$third-party
@@ -2042,7 +1958,6 @@ ucoz.ru/informer/
 ||go.zdos.ru^$third-party
 ||tune-up.site^$third-party
 ||ad.letmeads.com^$third-party
-||yourclk.com^$third-party
 ||cdnkimg.com^$third-party
 ||adshunter.fra1.digitaloceanspaces.com^$third-party
 ||ndroip.com^$third-party
@@ -2055,56 +1970,37 @@ ucoz.ru/informer/
 ||vendigamus.com^$third-party
 ||theroswaf.com^$third-party
 ||pdvacde.com^$third-party
-||rkft2sdl8b.ru^$third-party
 ||lubowitz.biz^$third-party
 ||tarnifotum.com^$third-party
 ||all-cod.com^$third-party
 ||adlook.me^$third-party
 ||mstcs.info^$third-party
-||xksqb.com^$third-party
 ||jincodiks.com^$third-party
 ||safebrowsdv.com^$third-party
 ||advmedia.by^$third-party
 ||z.cdn.trafficdok.com^$all
-||enbpvt.com^$third-party
-||rnwbrm.com^$third-party
 ||sehtjv.com^$third-party
 ||budaicius.com^$third-party
-||honeenatrus.com^$third-party
-||haderilovas.com^$third-party
 ||tamerliqus.com^$third-party
 ||betsonsport.ru^$third-party
-||inoprosport.su^$third-party
 ||g52bxi1v1w.com^$third-party
 ||newscode.online^$third-party
 ||infocode.tech^$third-party
-||informer.link^$third-party
-||netflopin.com^$third-party
-||yxswtummev.info^$third-party
 ||quaruzon.com^$third-party
 ||kataprius.com^$third-party
 ||sereendipit.com^$third-party
 ||qfhzki.com^$third-party
 ||q*-publick.club^$third-party
 ||erandex.com^$third-party
-||exobafrgdf.com^$third-party
-||ynyy83za4i.ru^$third-party
 ||2gwzdkjrtb.ru^$third-party
-||mypagestats.online^$third-party
 ||striglusor.com^$third-party
-||rifflingo.com^$third-party
-||eqmx04n5s0.ru^$third-party
 ||qerusgreyt.com^$third-party
-||fast-hunter.com^$third-party
-||pt0zhwhc26.ru^$third-party
 ||tend-new.com^$third-party
 ||qakdki.com^$third-party
 ||franeski.net^$third-party
 ||z.cdn.trafficlide.com^$third-party
 ||trafficlide.com^$third-party
 ||mp3vizor.com^$third-party
-||mp3bars.com^$third-party
-||dzrs3yuexz.com^$third-party
 ||kvcd7w375h.ru^$third-party
 ||v.tzbox*.xyz^$third-party
 ||instreamatic.com^$third-party
@@ -2115,16 +2011,12 @@ ucoz.ru/informer/
 ||adv.pilseta24.lv^$third-party
 ||deeppquiz.ru^$popup
 ||dynaads.net^$third-party
-||qlnomb.com^$third-party
 ||dzubavstal.com^$third-party
 ||passtechusa.com^$third-party
 ||vastroll.ru^$third-party
 ||socgate.ru^$third-party
-||mstngh.com^$third-party
 ||tr6rfgjix6tlr8bp.info^$third-party
-||rzjirk.com^$third-party
 ||urchinflare.com^$third-party
-||earzow.com^$third-party
 ||spylees.com^$third-party
 ||reclame.io^$third-party
 ||brevandolius.com^$third-party
@@ -2132,53 +2024,41 @@ ucoz.ru/informer/
 ||prfctmney.com^$third-party
 ||ivhnnw.com^$third-party
 ||cycsfe.com^$third-party
-||ublrfs.com^$third-party
 ||uzmdfi.com^$third-party
 ||jux9ms4vc7.ru^$third-party
 ||ahaclub.ru^$third-party
 ||almasatten.com^$third-party
 ||bcnewltd.club^$third-party
 ||2track.info^
-||vast.videocdn.tv^
 ||adfinity.pro^$third-party
-||portakamus.com^$third-party
-||jmpmedia.club^$third-party
 ||bestdealfor1.life^$all
 ||click.zmctrack.net^$all
 ||denlorian.com^$third-party
-||vir70n.news^$third-party
 ||admitad-connect.com^$third-party
 ||banners.adfox.ru^$third-party
 ||banners.adfox.net^$third-party
 ||hdbcode.com^$third-party
 ||wwclickserv.club^$third-party
 ||welldanius.com^$third-party
-||wpnjrm.com^$third-party
 ||trafficdok.com^$third-party
 ||abeets.ru^$third-party
-||gxxcbj.com^$third-party
 ||ubar-pro4.ru^$third-party
 ||offergate.pro^$third-party
 ||ucurtatus.com^$third-party
 ||actpx.com^$third-party
-||fegortius.com^$third-party
 ||ec2-44-233-143-239.us-west-2.compute.amazonaws.com^$all
-||ssdbkv4qtq.xyz^$third-party
 ||clickbaza.com^$third-party
 ||debitcrebit669.com^$all
 ||cematuran.com^$third-party
 ||bergfi.com^$third-party
-||umwiba.com^$third-party
 ||digitaltarget.ru^$third-party
 ||tneduf.com^$third-party
 ||bs.commontools.net^$third-party
-||refractionius.com^$third-party
 ||sellaction.net^$third-party
 ||uezbshzpdcbb.info^$third-party
 ||adtech-digital.ru^$third-party
 ||oijkse.com^$third-party
 ||pqrtd9hhtu9x.info^$third-party
-||mnogodiva.ru^$third-party
 ||knkqjmjyxzev.info^$third-party
 ||wwgdwl.com^$third-party
 ||hdacode.com^$third-party
@@ -2209,7 +2089,6 @@ ucoz.ru/informer/
 ||fe4r7k22y68p.info^$third-party
 ||ogeri.ru^$third-party
 ||v1-c73e.kxcdn.com^$third-party
-||zrlcr.com^$third-party
 ||cdn*.swaxis.com^$third-party
 ||brekdok.com^$third-party
 ||bzrpvk.com^$third-party
@@ -2224,10 +2103,8 @@ ucoz.ru/informer/
 ||aj1913.online^$third-party
 ||ad.1k3.com^$third-party
 ||cdn.debitcrebit669.com^
-||sminewsnet.ru^$third-party
 ||comin.co^$third-party
 ||rezhiv.ru^$third-party
-||s.newsportalssl1.top^$third-party
 ||selectroduced.com^$third-party
 ||itrigra.ru^$third-party
 ||hunterdelivery.com^$third-party
@@ -2235,21 +2112,16 @@ ucoz.ru/informer/
 ||plyfoni.ru^$third-party
 ||69v.club^$third-party
 ||content.mql5.com^$third-party
-||mibmcbm.com^$third-party
 ||cdn.movieads.ru^$third-party
 ||devtizer.ru^$third-party
-||fat1domain1.com^$third-party
 ||vyborexperta.ru^$third-party
-||mpau.biz^$third-party
 ||hottopnow.com^$third-party
 ||fqwgi.com^$third-party
 ||admediator.ru^$third-party
 ||cdn.hunteryvely.com^$third-party
 ||skwstat.ru^
 ||kinoaction.ru^$third-party
-||onemontay.ru^$third-party
 ||xyz0k4gfs.xyz^$third-party
-||sm-ini.ru^$third-party
 ||kipyn.com^$third-party
 ||gold-mir.com^$third-party
 ||xoor.ru^$third-party
@@ -2633,12 +2505,9 @@ http://w7.ru^$third-party
 ||domertb.com^$third-party
 ||dommio.ru/partner_*.php$third-party
 ||doortrade.ru^$third-party
-||doptik.ru^$third-party
-||dosugcz.info^$third-party
 ||download.mediaplay.ru^$third-party
 ||drivenetwork.online^$third-party
 ||drivenetwork.ru^$third-party
-||drtraff.ru^$third-party
 ||dt00.net^$domain=~marketgid.com|~mgid.com|~thechive.com
 ||dt07.net^$domain=~marketgid.com|~mgid.com|~thechive.com
 ||e-links.ru/pr/?
@@ -2646,26 +2515,22 @@ http://w7.ru^$third-party
 ||e-place.ru/v/
 ||eberalofe.pro$third-party
 ||econrus.ru^$third-party
-||edge-dl.andomedia.com^$third-party
 ||edirect.efind.ru^$third-party
 ||effad.ru^$third-party
 ||effectfree.net^$third-party
 ||ejevika.com^
 ||elephant.fotostrana.ru^$third-party
-||enfreine.com^
 ||engine.*.medialand.ru/
 ||enot.k-yroky.ru^$third-party
 ||erahost.ru/partner/$third-party
 ||ergs4.com^$third-party
 ||eroksen.ru^$third-party
 ||estiques.com^
-||et-cod.com^$third-party
 ||et-code.ru
 ||etarg.ru^$third-party
 ||ettalhap.com^$third-party
 ||eu.market-place.su^$third-party
 ||eurostyle-express.com/$third-party
-||evaff.com^$third-party
 ||evsembu.com^$third-party
 ||exaccess.ru^$third-party
 ||exoticads.com^$third-party
@@ -2675,7 +2540,6 @@ http://w7.ru^$third-party
 ||fairlink.ru^$third-party
 ||falcoware.com^$third-party
 ||fast2load.ru^$third-party
-||fastsex.ru^$third-party
 ||fdsur.com^$third-party
 ||fermasosedi.biz/reflink/$third-party
 ||fialet.com^$third-party
@@ -2683,7 +2547,6 @@ http://w7.ru^$third-party
 ||file-bit.net/images/banners$third-party
 ||filmplus.ru^$third-party
 ||firelove.ru^$third-party
-||firsttrack.ru^$third-party
 ||fkehg.com^$third-party
 ||flapoint.ru^$third-party
 ||flasher.ru/data/images/swf/
@@ -2716,22 +2579,18 @@ http://w7.ru^$third-party
 ||gde-luchshe.ru/widget/$third-party
 ||gdeslon.ru^$third-party
 ||get-ads.ru^$third-party
-||get-click.ru^$third-party
 ||get35.com^$third-party
 ||getb.7ya.ru^
-||getfon.ru^$third-party
 ||gethit.ru^$third-party
 ||gettopup.com^$third-party
 ||gfstrck.com^$third-party
 ||gigamega.ru^$third-party
 ||gigapeta.com/reg?r=
 ||ginads.com^$third-party
-||gingardo.com^$third-party
 ||giosany.com^$third-party
 ||giotyo.com^$third-party
 ||giraff.io^$third-party,domain=~echo.msk.ru
 ||giveawayoftheday.com/ticker/
-||glamurka.net^$third-party
 ||globalstars.ru^$third-party
 ||globalteaser.com^$third-party
 ||globalteaser.ru$third-party
@@ -2759,21 +2618,16 @@ http://w7.ru^$third-party
 ||grattis.ru/promo/$third-party
 ||grebibablo.com^$third-party
 ||gredinatib.org^
-||greeentea.ru^$third-party
 ||grteab.com^$third-party
 ||gsmonitor.ru^$third-party
-||gvapp.ru^$third-party
 ||gws.ru/gwscnt/?
-||gynax.com^$third-party
 ||h12.ru/images/
 ||hdat.xyz^$third-party
 ||hdtracker.ru^$third-party
 ||hellywood.ru^$third-party
-||her-ber.top^$third-party
 ||heroeswm.ru^$object,third-party
 ||hhit.xyz^$third-party
 ||hid24.com^$third-party
-||hiopdi.com^$third-party
 ||hit-star.ru^$third-party
 ||hitlist.ru^$third-party
 ||hitter.ru^$third-party
@@ -2787,7 +2641,6 @@ http://w7.ru^$third-party
 ||i.j2j.ru^
 ||iadvert.net^$third-party
 ||ice-media.ru^$third-party
-||iclckk.com^$third-party
 ||icq-window.$third-party
 ||icqwindow.$third-party
 ||idvd.su^$third-party
@@ -2808,11 +2661,9 @@ http://w7.ru^$third-party
 ||imrk.net^$third-party
 ||inetlog.ru^$third-party
 ||inetrek.com/cgi-bin/
-||inextlink.com^$third-party
 ||inf.wqa.ru^$third-party
 ||infiplay.ru/*a=$third-party
 ||info.tm/$third-party
-||infocentro.ru^$third-party
 ||informers.ukr.net^$third-party
 ||inskinmedia.com^$third-party
 ||instantcash.ru^$third-party
@@ -2829,10 +2680,8 @@ http://w7.ru^$third-party
 ||ipgold.ru^$third-party
 ||iphone-caviar.ru*entranceId$third-party
 ||iqok.ru^$third-party
-||iredirr.com^$third-party
 ||islamclick.ru^$third-party
 ||iso100.ru^$third-party
-||isonlynews.net^$third-party
 ||ispeakvideo.ru^$third-party
 ||istcs.top^$third-party
 ||it-pearl.com^$third-party
@@ -2860,29 +2709,22 @@ http://w7.ru^$third-party
 ||keyti.ru^$third-party
 ||kinder.ru/buttons/*.asp?
 ||kinotraff.ru^$third-party
-||kinott.com^$third-party
 ||kioskas.lt/rex/pop.php?
 ||kissmyads.biz^$third-party
-||kistured.com^$third-party
-||kitopr.com^$third-party
 ||kleo.ru/cgi-bin/
-||klivz.com^$third-party
 ||klonedaset.org^
 ||knewy.com^$third-party
-||kokos.click^$third-party
 ||kolobok.us/button/
 ||komisite.ru/images/ban*.gif
 ||kont-news.com^$third-party
 ||kontera.com^$third-party
 ||korenizsemi.net^$third-party
-||koreniztreh.net^$third-party
 ||kost.tv^$third-party
 ||krasisa.info^$third-party
 ||kreepo.com/sys/js/$third-party
 ||krolikplatit.ru^$third-party
 ||krutilka.net^$third-party
 ||krutomaiki.ru*/?rid=$third-party
-||krytilka.ru^$third-party
 ||kupibonus.ru/*partner=$third-party
 ||kuveres.com^$third-party
 ||kv.by/img/$object
@@ -2901,16 +2743,12 @@ http://w7.ru^$third-party
 ||ledhatbet.com^$third-party
 ||ledinika.ru^$third-party
 ||leforma.com^$third-party
-||legandruk.com^$third-party
 ||lenty.ru^$third-party
-||letimsnami.ru^$third-party
 ||letitbit.net/skymonk$third-party
-||letitsoft.com^$third-party
 ||letssex.$third-party
 ||levelpay.ru^$third-party
 ||libo.ru/rat/img/
 ||liex.ru^$third-party
-||lifemeet.biz^$third-party
 ||likondok.com^$third-party
 ||limonads.net^$third-party
 ||lineoflife.ru^$third-party
@@ -2935,7 +2773,6 @@ http://w7.ru^$third-party
 ||loneday.com
 ||lookszone.ru^$third-party
 ||lordofads.com^$third-party
-||loveadvert.ru^$third-party
 ||lovn.ru^$third-party
 ||ltcraft.ru^$third-party
 ||luisardo.com^$third-party
@@ -2949,7 +2786,6 @@ http://w7.ru^$third-party
 ||lycosu.com^$third-party
 ||lydiz.com^
 ||m81jmqmn.ru^
-||ma-static.ru^$third-party
 ||madnet.ru^$third-party
 ||magicintim.ru^$third-party
 ||magna.ru^$third-party
@@ -2965,8 +2801,6 @@ http://w7.ru^$third-party
 ||maxtrust.ru^$third-party
 ||mayka.kz/co/js/$third-party
 ||mchost.ru/?referer=$third-party
-||mctqu.com^$third-party
-||mdeih.com^$third-party
 ||mecash.ru^$third-party
 ||media-active.ru^$third-party
 ||media.kahoxa.ru^$third-party
@@ -2983,11 +2817,9 @@ http://w7.ru^$third-party
 ||mediawayss.com^$third-party
 ||medigaly.com^$third-party
 ||medrol.ru^$third-party
-||meelba.com^$third-party
 ||meendo.ru^$third-party
 ||meendocash.com^$third-party
 ||megabestnews.net^$third-party
-||megafingroup.com^$third-party
 ||megaopen.ru^$third-party
 ||megaweb.su/softblok^$third-party
 ||mestkom.ru^$third-party
@@ -2998,7 +2830,6 @@ http://w7.ru^$third-party
 ||mg.yadro.ru^$third-party
 ||mglsk.com^$third-party
 ||mgtz.ru/key/$third-party
-||micro-win.com^$third-party
 ||minidoc.ru^$third-party
 ||minitds-*.info^$third-party
 ||mipagerank.com^$third-party
@@ -3009,8 +2840,6 @@ http://w7.ru^$third-party
 ||mlgame.ru/?ref=$third-party
 ||mlgame.ru/images/banners
 ||mmcispartners.com^$third-party
-||mobi-bobi.info^$third-party
-||mobi-mobi.info^$third-party
 ||mobiads.ru^$third-party
 ||mobioffers.ru^$third-party
 ||modastro.ee^$third-party
@@ -3021,16 +2850,12 @@ http://w7.ru^$third-party
 ||money.loveplanet.ru/nb/
 ||moneymaiker.ru
 ||moneysyst.biz$third-party
-||moneytrap.ru^$third-party
 ||moogle.ru^$third-party
 ||moovy.ru/b*.php?
 ||mostinfo.net/img/top/
 ||moviead55.ru^$third-party
-||mp-b.info^$third-party
 ||mp-https.info^$third-party
-||mpay1.info^$third-party
 ||mpay69.biz^$third-party
-||mpay69.com^$third-party
 ||mptri.net$third-party
 ||mrbasic.com^
 ||multonly.ru^$third-party
@@ -3041,7 +2866,6 @@ http://w7.ru^$third-party
 ||my.electricbalance.com^$third-party
 ||myads.ru^$third-party
 ||myanimetop.com/button.php?
-||mybasilsoup.com^$third-party
 ||mycdn4.ru^$third-party
 ||mycpm.ru^$third-party
 ||mydirtyhobby.com/getmdhlink.$third-party
@@ -3051,8 +2875,6 @@ http://w7.ru^$third-party
 ||mytraf.info^$third-party
 ||mytraf.ru^$third-party
 ||n.adonweb.ru/
-||n1307adserv.xyz^
-||n161adserv.com^$third-party
 ||nadavi.net^$third-party
 ||nanofantiki.edigest.ru^$third-party
 ||nasimke.ru^$third-party
@@ -3061,7 +2883,6 @@ http://w7.ru^$third-party
 ||nenrk.us^$third-party
 ||neosap.ru^$third-party
 ||nepalon.com^$third-party
-||new.traffic.ru^$third-party
 ||new4.me^$third-party
 ||newsprom.ru/img/
 ||nfscharts.nfshome.com/track.php?id=
@@ -3076,7 +2897,6 @@ http://w7.ru^$third-party
 ||nostalgia.onego.ru^
 ||noteru.com/tizer/$third-party
 ||novem.pl^$third-party
-||num-link.ru^$third-party
 ||numbers.md^$third-party
 ||numen.ru/button/?
 ||nvjqm.com^$third-party
@@ -3095,12 +2915,10 @@ http://w7.ru^$third-party
 ||okoshechka.net^$third-party
 ||omynews.net^$third-party
 ||one.ru/cgi-bin
-||onelead.ru^$third-party
 ||oneund.com^$third-party
 ||online-path.com^$third-party
 ||online.koko-ko.com^$third-party
 ||online.mik123.com^$third-party
-||only4men.ru^$third-party
 ||open.by/bnrs/
 ||openlinks.ru^$third-party
 ||openunder.net^$third-party
@@ -3151,7 +2969,6 @@ http://w7.ru^$third-party
 ||pluginsjquery.com^$third-party
 ||poisk.su/top.php?
 ||pokerstrategy.com/#$third-party
-||pokitom.com^$third-party
 ||pokrutim.ru^$third-party
 ||pomogi.org/urgent/1/
 ||pop-parad.$third-party
@@ -3180,7 +2997,6 @@ http://w7.ru^$third-party
 ||protectorfirewall.com/?$third-party
 ||protoplex.ru/cgi-bin/informer.pl?
 ||protoplex.ru/images/rating/
-||protovid.com^$third-party
 ||psma01.com$third-party
 ||psma02.com$third-party
 ||psma03.com$third-party
@@ -3188,7 +3004,6 @@ http://w7.ru^$third-party
 ||puls.lv/$third-party
 ||putana.cz^$third-party
 ||pwnz.org^$third-party
-||q1ilb0enze.ru^$third-party
 ||qkffv.com^$third-party
 ||qle.ru/cgi-bin/
 ||qrstes.com^$third-party
@@ -3197,7 +3012,6 @@ http://w7.ru^$third-party
 ||quber.ru^$third-party
 ||quisma.com^$third-party
 ||qwertypay.com^$third-party
-||qxplus.ru^$third-party
 ||r-broker.ru/files$third-party
 ||r.ad1.ru^$third-party
 ||r.partner.badoo.ru^$third-party
@@ -3273,14 +3087,12 @@ http://w7.ru^$third-party
 ||ruclicks.com/in/$third-party
 ||ruklik.com/$third-party
 ||ruscams.com$third-party
-||ruscontext.com^$third-party
 ||rushkolnik.ru^$third-party
 ||rusmedserv.com^$third-party
 ||rusrestbest.
 ||rustrackers.ru^$third-party
 ||rutarget.ru^$third-party
 ||rutrk.org^$image
-||ruttwind.com^$third-party
 ||rutvind.com^$third-party
 ||rwhxz.space^$third-party
 ||s-manager.com^$third-party
@@ -3305,7 +3117,6 @@ http://w7.ru^$third-party
 ||seedr.com^$third-party
 ||seedr.ru^$third-party
 ||seo-monster.ru/img_
-||seo-sport.ru^$third-party
 ||seo.arxua.com^$third-party
 ||seobloger.ru^$third-party
 ||seopult.ru^$third-party
@@ -3328,7 +3139,6 @@ http://w7.ru^$third-party
 ||sitorew.com^$third-party
 ||sjsmartcontent.org^$third-party
 ||skazkipro.com/?code=$third-party
-||skyad.video^$third-party
 ||skycdnhost.com^$third-party
 ||skypromotion.ru^$third-party
 ||slickjump.net^$third-party
@@ -3344,7 +3154,6 @@ http://w7.ru^$third-party
 ||sopital.com^$third-party
 ||sorcerers.net/includes/butler/butler.php?
 ||sotmarket.ru/partner$third-party
-||sp9hb5jy81iw.ru^$third-party
 ||sparelli.com^
 ||spbland.ru/bban/
 ||spitter.pauk.ru^
@@ -3376,13 +3185,11 @@ http://w7.ru^$third-party
 ||talysu.info^$third-party
 ||targetix.net^$third-party
 ||td-everest.biz^$third-party
-||tds.vrcteam.ru^$third-party
 ||teachac.com^$third-party
 ||teaser-goods.ru^$third-party
 ||teaser.cc^$third-party
 ||teasereach.com^$third-party
 ||teasergold.ru^$third-party
-||teaserleads.com^$third-party
 ||teasermall.com^$third-party
 ||teasermedia.net^$third-party
 ||teasers.ru^$third-party
@@ -3405,15 +3212,11 @@ http://w7.ru^$third-party
 ||tizer.passion.ru^$third-party
 ||tizer.ukraine-ru.net^$third-party
 ||tizer24.ru^$third-party
-||tizerbank.com^$third-party
-||tizerbox.ru^$third-party
 ||tizerclik.com^$third-party
 ||tizerfly.net^$third-party
 ||tizerlady.*/init.js$third-party
-||tizermine.net^$third-party
 ||tizermy.net^
 ||tizernaya-reklama.ru^$third-party
-||tizeroff.ru^$third-party
 ||tizru.com^$third-party
 ||tizy.ru^$third-party
 ||tle.ru^$third-party
@@ -3434,7 +3237,6 @@ http://w7.ru^$third-party
 ||torgdom.biz^$third-party
 ||torgnn.ru^$third-party
 ||tqqjk.top^$third-party
-||tr.samoresim.ru^
 ||tradedoubler.com^$third-party
 ||tradeleads.su^$third-party
 ||traff.ru^$third-party
@@ -3473,11 +3275,9 @@ http://w7.ru^$third-party
 ||ucoz.net/img/ma/
 ||ukrbanner.net^$third-party
 ||ukrbuy.com/partner/$third-party
-||ulaen.com^$third-party
 ||ulitka.ru/logo$image
 ||ulogix.ru^$third-party
 ||ultrapay.net^$third-party
-||umekana.ru^$third-party
 ||under-click.$third-party
 ||underclick.$third-party
 ||underdone.ru^$third-party
@@ -3497,14 +3297,12 @@ http://w7.ru^$third-party
 ||utraff.com^$third-party
 ||uuaoy.com^$third-party
 ||uvcwj.com^$third-party
-||v.dlski.space^$third-party
 ||v.newsportal*.ru^$third-party
 ||vadideo.com^$third-party
 ||vancl.com/?source=$third-party
 ||vareza.net^$third-party
 ||vast.reyden-x.com^$third-party
 ||vatizon.com^$third-party
-||vclicks.net^$third-party
 ||vcslotoplay.com^$third-party
 ||ventite.com^$third-party
 ||venturead.com^$third-party
@@ -3513,13 +3311,11 @@ http://w7.ru^$third-party
 ||vezetmne.ru^$third-party
 ||viboom.com^$third-party
 ||viboom.ru^$third-party
-||vicepiter.ru^$third-party
 ||vidalak.com^$third-party
 ||video-play.ru^$third-party
 ||video.begun.ru^
 ||video.market-place.su^$third-party
 ||video.videonow.ru^$third-party
-||videocap.org^$third-party
 ||videochart.net/apv/index.php
 ||videoclick.$third-party
 ||videoclik.$third-party
@@ -3531,7 +3327,6 @@ http://w7.ru^$third-party
 ||videostrip.com^*/admatcherclient.$third-party
 ||videotraff.ru/img
 ||vidigital.ru^
-||vidplah.com^$third-party
 ||vidroll.ru^$third-party
 ||vidtok.ru^$third-party
 ||vidustal.com^
@@ -3539,26 +3334,19 @@ http://w7.ru^$third-party
 ||vifog.com^$third-party
 ||vihub.ru/video?plid=
 ||vimgs.ru^$third-party
-||vipadvert.net^$third-party
-||viperotika.net^$third-party
 ||viral-cdn.ru^$third-party
 ||viraladnetwork.net^$third-party
 ||visitweb.com/v/
-||visummer.com^$third-party
 ||vitrine.sup.com^$third-party
 ||vivapays.com^$third-party
-||vjcbm.com^$third-party
 ||vk.com/js/al/aes_light.js$third-party
 ||vklike.com^$third-party
 ||vmet.ro^$third-party
 ||vmkxcsss.ru^$third-party
 ||vogozae.ru^$third-party
-||vogozara.ru^$third-party
 ||voob.ru^$third-party
-||voronezh136.ru^$third-party
 ||vpath.net^$third-party
 ||vpoiskeraboti.ru/?p$third-party
-||vsdcdn.com^$third-party
 ||vsego.ru/images/b
 ||vsem.ru/img$third-party
 ||vsemayki.ru*/?ref=$third-party
@@ -3570,21 +3358,18 @@ http://w7.ru^$third-party
 ||vsexshop.ru/store/$third-party
 ||vtdoska.ru^$third-party
 ||vtrtl.de^$third-party
-||vztfc.com^$third-party
 ||w*statistics.info^$third-party
 ||wapstart.ru^$third-party
 ||web-moneta.com/images/ban*.
 ||web-rotation.net$third-party
 ||web-visor.$third-party
 ||webeffector.ru/?invitation=$third-party
-||webgringo.ru^$third-party
 ||webhost1.ru/?r=$third-party
 ||weblist.ru/images/weblist
 ||weblog.com*/cnt
 ||webmedia.co.il^
 ||weboborona.ru/pic/wban
 ||webplus.info/getres.php?
-||websharks.ru^$third-party
 ||websurf.ru/?
 ||webturn.ru^$third-party
 ||webunder.ru^$third-party
@@ -3600,8 +3385,6 @@ http://w7.ru^$third-party
 ||wieistmeineip.de/ip-address/
 ||wifly.net^$third-party
 ||williamhillcasino.com/promoredirect?
-||winvideo.org^$third-party
-||wizard-traffic.com^$third-party
 ||wlbann.com^$third-party
 ||wm-help.net/b.php?
 ||wm-panel.com^$third-party
@@ -3611,7 +3394,6 @@ http://w7.ru^$third-party
 ||wmkredit.ru/widget/$third-party
 ||wmlink.ru^$third-party
 ||wmrok.com^$third-party
-||wmrok.net^$third-party
 ||wmzona.com^$third-party
 ||wolist.ru^$third-party
 ||womenchop.com^$third-party
@@ -3628,7 +3410,6 @@ http://w7.ru^$third-party
 ||wwclickgo.com^$third-party
 ||wwgate.ru^$third-party
 ||wwpon365.ru^$third-party
-||www.milawka.com^$third-party
 ||www2.bubblesmedia.ru^
 ||wwwomen.ru^$third-party
 ||wydpt.com^$third-party
@@ -3641,16 +3422,13 @@ http://w7.ru^$third-party
 ||xnet.am/widget$third-party
 ||xoliter.com^$third-party
 ||xsell.6waves.com^$third-party
-||xxx-babes.org^$third-party
 ||xxx-tracker.com/pics/
 ||yazzle.ru/images/banners/$third-party
 ||ybpxv.com^$third-party
-||ylkkp.com^$third-party
 ||ynwia.com^$third-party
 ||yottos.com$third-party
 ||yourlustmedia.com^$third-party
 ||yournewhosting.com/images
-||ytimgg.com^$third-party
 ||yugaley.info^$third-party
 ||zahodi-ka.ru/wbmaster/index/schet.cgi?
 ||zamok911.com^$third-party
@@ -3659,7 +3437,6 @@ http://w7.ru^$third-party
 ||zboac.com^$third-party
 ||zero.kz/c.php?
 ||zewkj.com^$third-party
-||zhkzt.com^$third-party
 ||zoda.ru^$third-party
 ||zoomumba.bigpoint.com/?aid=$third-party
 ||zorkabiz.ru^$third-party
@@ -3675,7 +3452,6 @@ http://w7.ru^$third-party
 ! under.site
 ||206.54.181.250^
 !
-||popvalk.com^$third-party
 !
 ||bjiuck.com^
 !
@@ -3697,6 +3473,7 @@ http://w7.ru^$third-party
 ! Bad: /banner.jpg (should be in general_url.txt)
 ! Bad: ||legitwebsite.com^$third-party (should be in adservers.txt)
 !
+||bns.bluesystem.world^
 ||kinogo-may.vipapi.org^
 ||adfox.yandex.ru^$domain=~yandex.by|~yandex.cloud|~yandex.com|~yandex.com.am|~yandex.com.tr|~yandex.kz|~yandex.net|~yandex.ru|~yandex.uz
 ||ad.cub.red^
@@ -3737,7 +3514,6 @@ http://w7.ru^$third-party
 ||vi.bigmir.net^$third-party
 ||smi24.kz^$third-party
 ||banner.kaktus.media^
-||rtb.wedeo.ru^
 ||flowers.moex.com^
 ||delikatsov.com^
 ||relap.mail.ru^
@@ -3770,7 +3546,6 @@ http://w7.ru^$third-party
 ||prostoimya.kino-o-voine.ru^
 ||banner*.kinogo.by^
 ||a.kakoysegodnyaprazdnik.ru^
-||test.besstidniki.ru^
 ||ad.velomania.ru^
 ||a.kidstaff.net^
 ||d1uw69x4c2zrim.cloudfront.net^
@@ -3808,7 +3583,6 @@ http://w7.ru^$third-party
 ||fastpicc.ru^$script,third-party
 ||ff.astv.ru^
 ||honey.briefly.ru^
-||host.pornolenta.cc^
 ||isi-tracking.eventim.com^
 ||ivi.ru/player/?videoid=&enableseries=1&autostart=1$third-party
 ||jet.zbp.ru^
@@ -3827,15 +3601,12 @@ http://w7.ru^$third-party
 ||pipki.r.worldssl.net^
 ||pr.ikovrov.ru^
 ||pr.rusmed.ru^
-||promo.adult-torrent.com^
 ||r.dimkriju.bget.ru^
 ||r.topdent.ru^
 ||r6.galya.ru^
-||rek.serial24.com^
 ||sc.livetvcdn.net^
 ||server.zombie-tv.org^
 ||showbiz.mail.ru^$third-party
-||t.xtubetv.net^
 ||tan.pridnestrovie.com^$third-party
 ||tizer.ssl-services.com^
 ||ts2.hockey-talks.com^
@@ -3911,6 +3682,10 @@ newsyou.info,4mama.ua,autoua.net,censor.net,eurointegration.com.ua,gagadget.com,
 ! NOTE: UA rules copied to Ukrainian filter
 ! TODO: Remove not multi lang rules with .ua tld after splitting the filter (look at the end of file)
 !
+! https://github.com/AdguardTeam/AdguardFilters/issues/249211
+kinonox.com#@#ins.adsbygoogle[data-ad-client]
+! https://github.com/AdguardTeam/AdguardFilters/issues/247121
+||kabanychrr4.com/site-support-guard.js
 ! https://github.com/AdguardTeam/AdguardFilters/issues/243621
 ani5.top,ani7.top,jut-su.online#%#//scriptlet('google-ima3')
 ! https://github.com/AdguardTeam/AdguardFilters/issues/242938
@@ -3936,7 +3711,7 @@ rr4farmtrof.com#%#//scriptlet('prevent-navigation', '?ft_client_block=1')
 @@||yandex.ru/ads/meta/*?target-ref=$domain=rr4farmtrof.com
 !#safari_cb_affinity(privacy)
 @@||mc.yandex.ru/metrika/tag.js$domain=rr4farmtrof.com
-@@||mc.yandex.com/watch/*?wmode=*&page-url=
+@@||mc.yandex.com/watch/*?wmode=*&page-url=$domain=rr4farmtrof.com
 !#safari_cb_affinity
 ! https://github.com/AdguardTeam/AdguardFilters/issues/233134
 evilmod.ru#@##reklama
@@ -4017,7 +3792,11 @@ positiverecords.ru#@#.ad-google
 ||tests24.su^$cookie=/^ai/
 ! pikabu.ru
 pikabu.ru#%#//scriptlet('abort-on-property-write', 'Ya')
-pikabu.ru#%#//scriptlet('remove-node-text', 'script', '/xhr\[\'setRequestHeader\']|new window[\s\S]+ownerId/')
+!+ PLATFORM(ext_chromium_mv3, ext_ff)
+pikabu.ru#%#//scriptlet("trusted-create-element", "head", "script", "", "(function(){var A='article.story';function c(a){try{if(a.dataset.authorId==='9'&&a.dataset.textLength==='2')return!0;if(a.querySelector('.story__placeholder,.ya-advert-2,[id^=adfox]'))return!0;if(a.querySelector(':scope > .story__main > header.story__content-wrapper'))return!0;if(!a.querySelector('a[href],img,video,iframe')&&!(a.innerText||'').trim())return!0}catch(e){}return!1}function d(l){var p=l.split('.'),n=p[0],t='',i,v;if(p.length<2)return'';if(n&&(/[^A-Za-z0-9]/.test(n)||!/[A-Za-z]/.test(n.charAt(0))))return'';for(i=1;i<p.length;i++){v=p[i];if(!v||/[^A-Za-z0-9_-]/.test(v))return'';if(!t)t=v;else if(t!==v)return''}if(p.length===2&&n)return'';return t}function g(l){var p=l.split('.'),n=p[0],t='',i,v;if(p.length<3)return'';if(n&&(/[^A-Za-z0-9]/.test(n)||!/[A-Za-z]/.test(n.charAt(0))))return'';for(i=1;i<p.length;i++){v=p[i];if(!v||/[^A-Za-z0-9_-]/.test(v))return'';if(!t)t=v;else if(t!==v)return''}return t}function h(){var a=[],b=[],i,j,r,s,u,l,t,cs;for(i=0;i<document.styleSheets.length;i++){try{r=document.styleSheets[i].cssRules}catch(e){continue}if(!r)continue;for(j=0;j<r.length;j++){s=r[j];u=s.style;l=s.selectorText||'';if(!u||!l)continue;t=d(l);if(!t)continue;cs=s.cssText||'';if(/min-height: *calc[(][0-9]+px[)]/.test(cs))b.push(t);if(/display: *block/.test(cs)&&(/all: *unset/.test(cs)||cs.split('unset').length>20))a.push(t)}}return{a:a,b:b}}var C=null;function u(b){var m=b.querySelectorAll('a[href],img,svg,video,iframe,audio,picture,canvas,object,embed,button,input,select,textarea,form'),i,e;for(i=0;i<m.length;i++){e=m[i];if(e.closest('[hidden]'))continue;if(e.style&&e.style.display==='none')continue;if(e.checkVisibility&&!e.checkVisibility())continue;return!0}var w=document.createTreeWalker(b,4,null,!1),n,p;while((n=w.nextNode())){if((n.nodeValue||'').trim()){p=n.parentNode;if(p&&['SCRIPT','STYLE','NOSCRIPT','TEMPLATE'].indexOf(p.nodeName)<0&&!(p.closest&&p.closest('[hidden]')))return!0}}return!1}function w(){var x=h();if(x.a.length||x.b.length)C=x;var o=C||x;o.b.forEach(function(n){document.querySelectorAll('.'+n).forEach(function(e){e.classList.remove(n)})});o.a.forEach(function(n){document.querySelectorAll('.'+n).forEach(function(e){var t=e.closest(A);if(t&&c(t))t.remove();else e.remove()})});document.querySelectorAll(A).forEach(function(e){if(c(e))e.remove()});document.querySelectorAll('header.story__header').forEach(function(e){if(!e.querySelector('a')){var t=e.closest(A);if(t&&c(t))t.remove();else e.remove()}});var B='header.story__header,div.story,div.story__user,div.story__content,div.story__content-wrapper';['.c-page-story__bf-comments','.page-story__wrapper'].forEach(function(sel){document.querySelectorAll(sel).forEach(function(p){Array.prototype.slice.call(p.children).forEach(function(e){if(!e.matches(B))return;if(e.querySelector('a[href],img,video,iframe'))return;if((e.textContent||'').trim())return;e.remove()})})});document.querySelectorAll('.sidebar__inner > .sidebar-block').forEach(function(e){if(u(e))return;e.remove()});document.querySelectorAll('style').forEach(function(e){var t=e.textContent||'',bad=/a-blink-light|grid-template-areas|all: *unset|min-height: *calc[(][0-9]+px[)]/.test(t),rs,i;if(!bad&&e.sheet){try{rs=e.sheet.cssRules;for(i=0;i<rs.length;i++){if(g(rs[i].selectorText||'')&&/min-height/.test(rs[i].cssText||'')){bad=1;break}}}catch(x){}}if(bad)e.remove()});document.querySelectorAll('.sidebar__inner *').forEach(function(e){if(e.style&&e.style.gridArea)e.style.removeProperty('grid-area')})}var T;function q(){clearTimeout(T);T=setTimeout(w,50)}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',q);new MutationObserver(q).observe(document.documentElement,{childList:!0,subtree:!0});q()})()")
+pikabu.ru#%#//scriptlet('trusted-suppress-native-method', 'Object.defineProperties', ' |{"render":{"value":"#"}}', 'prevent')
+pikabu.ru#%#//scriptlet('set-constant', 'Object.prototype.renderTo', 'undefined')
+pikabu.ru##.sidebar__inner > div.sidebar-block_half
 ! sports.ru
 sports.ru#%#//scriptlet('json-prune', 'direct rtbAuctionInfo')
 sports.ru#%#//scriptlet('set-constant', 'Ya.adfoxCode.create', 'noopFunc')
@@ -4143,9 +3922,6 @@ motorpage.ru#%#//scriptlet('remove-class', 'noscroll', 'body.noscroll')
 ||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=googlesyndication-adsbygoogle,domain=poisk-ru.ru,important
 ! https://github.com/AdguardTeam/AdguardFilters/issues/77720
 ||iblitzmods.ru/templates/iblitzmods/adbd/adbd_styles.css
-! https://github.com/AdguardTeam/AdguardFilters/issues/77364
-@@||online-fix.me/templates/FixLand/$script,image
-@@||videoroll.net/js/vid_vpaut_script.js$domain=online-fix.me
 ! https://forum.adguard.com/index.php?threads/https-iptv-team.42948/
 @@||googleads.g.doubleclick.net^$xmlhttprequest,other,domain=channels247.net|iptv.team
 ! 'flashvars.protect_block'
@@ -4439,8 +4215,6 @@ chipmaker.ru#$#a[id^="ipb-attach-url-"] { display: block!important; }
 ! https://github.com/AdguardTeam/AdguardFilters/issues/12158
 @@||suj.li/assets/xnew/js/fuckadblock.js
 @@||suj.li^$generichide
-@@||mctqu.com/static/player.js$domain=suj.li
-@@||mctqu.com/*?p=$domain=suj.li
 ! Авторизация Wi-Fi в московском метро
 ! https://github.com/AdguardTeam/AdguardFilters/issues/12481
 @@||pronpic.org/*/index.php/$~script,~image
@@ -4553,8 +4327,6 @@ hideip.me#$#img[src^="/src/img/rekl/"] { opacity: 0 !important; pointer-events: 
 hideip.me#$#img[src^="https://rsocks.net/resources/banners/"] { opacity: 0 !important; pointer-events: none !important; }
 hideip.me#$#img[src^="https://proxy6.net/static/img/b/"] { opacity: 0 !important; pointer-events: none !important; }
 hideip.me#$#a[href="/advertising"] { pointer-events: none!important; }
-@@||num-link.ru/banner/$script,domain=hideip.me
-@@||num-link.ru/link/list/*.js$domain=hideip.me
 @@||hideip.me/src/img/add_br
 @@||hideip.me/src/advert.js
 ! d-mod.ru
@@ -4628,7 +4400,8 @@ $cookie=/blcrm|bltsr|zmFQeXtI|JPIqApiY|computer/,domain=dzen.ru|baby.ru|business
 dzen.ru#%#//scriptlet('remove-cookie', '/blcrm|bltsr|zmFQeXtI|JPIqApiY|computer/')
 !
 ! Dzen main page
-dzen.ru#%#//scriptlet('abort-on-property-read', 'Object.prototype.findSsrAd')
+dzen.ru##div[class^="news-"] > div[id*="_R-E-"]
+dzen.ru#%#//scriptlet('abort-on-property-read', 'yaads')
 dzen.ru##div[class^="dzen-desktop--desktop-skeleton__"]
 dzen.ru##div[class^="dzen-desktop--horizontal-article-skeleton__"]
 dzen.ru##div[class^="dzen-desktop--feed-one-column-right-skeleton__"]
@@ -4641,6 +4414,16 @@ dzen.ru##div[class^="dzen-desktop__widgetContainer-"] div[class*=" dzen-desktop_
 dzen.ru##div[id*="MicroRoot"] > div[style] div[id][class] > div[style*="position: relative; height:"]
 ! Banners in the feed
 !
+! dzen.ru + sportsdzen.ru
+dzen.ru,sportsdzen.ru#%#//scriptlet('trusted-set-constant', '__loaderType', 'retailMedia')
+dzen.ru,sportsdzen.ru#%#//scriptlet('set-constant', 'navigator.webdriver', 'true')
+dzen.ru,sportsdzen.ru#%#//scriptlet('abort-on-property-read', 'MRGtag')
+!
+! SportDzen
+sportsdzen.ru##a[href*="winline.ru"]
+sportsdzen.ru##div[class^="news-"] > div[id*="_R-E-"]
+sportsdzen.ru##div[style*="static-onecloud.dzeninfra.ru/s3/zen-spec-ads/"]
+!
 ! Dzen News
 dzen.ru##div[class^="BrandingAdvert"]
 dzen.ru##.news-mt-advert
@@ -4651,7 +4434,7 @@ dzen.ru##.news-app__content div[class*="__column_myTarget mg-grid__item"] div[cl
 !
 ! Ad in Dzen articles
 dzen.ru##div[class^="content--article-item__advertDoc2Doc-"]
-dzen.ru##div[class^="content--mascot-banner__"]
+dzen.ru##div[class^="content--mascot-banner-"]
 dzen.ru##div[class^="content--dzen-pro-article-banner"]
 [$path]dzen.ru##.feed__item article[class*="_is"]:not([class*="__card"]):not(:has(> div.short-video-carousel-view))
 dzen.ru##body:not(.page_article-editor) div[class^="article"][class*="holder"]
@@ -4693,7 +4476,6 @@ mail.ru##div[data-logger="partnerNews"]
 mail.ru##.mailru-visibility-check
 mail.ru##div[class*="rb-slot_plug"]
 mail.ru,sportmail.ru##div[class*="m-fixed-panel__box"]
-mail.ru,sportmail.ru,~e.mail.ru,~my.mail.ru,~touch.mail.ru#%#//scriptlet('set-constant', 'Object.prototype.mimic', 'null')
 ! ad on main page
 @@||ad.mail.ru/adp/?_SITEZONE=$domain=mail.ru
 mail.ru#?#div[slot="main-column"] > *:matches-css(transition-property: box-shadow)
@@ -4813,6 +4595,8 @@ game4you.top,monna2.top,apad2.top,rustorka.com,rustorka.net,rustorkacom.lib,nayl
 @@/SidebarAds.js$~third-party,domain=game4you.top|rustorka.com|rustorka.net|rustorkacom.lib|naylo.top|monna2.top|zannn.top|innal.top|apad2.top
 @@/report_ad.js$~third-party,domain=game4you.top|rustorka.com|rustorka.net|rustorkacom.lib|naylo.top|monna2.top|zannn.top|innal.top|apad2.top
 !
+@@||rustorka.com/begun.js
+rustorka.com#%#//scriptlet('abort-current-inline-script', 'document.documentElement.innerHTML', 'Пожалуйста')
 rustorka.com#%#//scriptlet('set-constant', 'document.write', 'undefined')
 rustorka.com#%#//scriptlet('prevent-setTimeout', 'detectAdBlock')
 rustorka.com#%#//scriptlet('prevent-setTimeout', ';console[')
@@ -5037,11 +4821,12 @@ ya.ru##.i-mini-bem:has(> div[data-hydration-id] > div > div.direct-close-block)
 ya.ru##.main-home-banner
 !
 ! Yandex.Search
+yandex.*##.main__top > div.main__carousel
 ya.ru,yandex.*##div[id^="search-"] div[style="width:240px"]
 ya.ru,yandex.*###search-result-aside div[style="width:240px"]
 yandex.*##.SerpListFeature div.Skeleton_type_ad_search
 ya.ru,yandex.*##.DirectFeature
-ya.ru##div[data-hydration-id] > style + div[style^="--image-aspect-ratio:"]
+ya.ru,yandex.*##div[class^="main-home-"] > div[style^="--image-aspect-ratio:"]
 yandex.kz##.body__view > div[style^="--height-ratio:"]
 yandex.by##div[class^="body__"] > div[style^="--height-ratio:"]
 ya.ru,yandex.*##.services-feed > div[style^="--height-ratio:"]
@@ -5091,6 +4876,7 @@ ya.ru,yandex.*##.serp-list > div.incut
 ya.ru,yandex.*##.DirectInline
 !
 ! Yandex.Maps
+[$path=/maps]yandex.*##.card-placeholder-view
 [$path=/maps]yandex.*##div[class^="masstransit-"][class*="-panel-view_"] ~ div[style^="padding: 16px 0px;"][style*="position: relative;"]
 yandex.*##.map-controls__additional-button > a[style*="--promo-button-"]
 [$path=/maps]yandex.*##.search-business-snippet-view__content > div.search-business-snippet-view__badge:has(span[data-nosnippet="true"] > span[class$="_advert-text"])
@@ -5126,6 +4912,7 @@ eda.yandex.ru##main > div[style^="margin-bottom:"]:has(> div > div > button + di
 ! Yandex.Pogoda
 !
 ! Yandex.Market
+market.yandex.ru##div[data-apiary-widget-name="@marketfront/RecomContent"]
 market.yandex.ru##div[data-apiary-widget-name="@monetize/MainShowcase"]
 market.yandex.ru##div[data-apiary-widget-name="@monetize/HeroContentCarousel"]
 market.yandex.ru##div[data-apiary-widget-name="@monetize/HeroSlideshow"]
@@ -5223,6 +5010,8 @@ yandex.ru##.NewbuildingsPromo
 ! Yandex.Travel
 !
 ! Yandex.Translate
+translate.yandex.ru##.page-content-wrapper + div[class*="-block"]:has(> div[id] button[aria-label="Скрыть рекламу"])
+||yandex.ru/ads/system/context.js$domain=translate.yandex.ru
 translate.yandex.*###sidebar-direct
 translate.yandex.*###dstCarouselSection:has(> div > a[target="_blank"])
 !
@@ -5267,6 +5056,7 @@ yandex.*##.stack > div[class^="sticky-"]
 ! Yandex.Alice
 alice.yandex.ru##.FuturisAdvTransactionSnippet
 alice.yandex.ru##.MessageBubble-Container_component_futurisAdOnly
+alice.yandex.ru##.MascotAdCard-TriggerPosition
 !
 ! Yandex.Internet
 yandex.*##.layout__banner
@@ -5402,8 +5192,6 @@ kinoteatr.ru#%#//scriptlet('set-constant', 'app.ad', 'undefined')
 sex-studentki.*#%#//scriptlet('remove-node-text', 'script', '/renderInPage|script\.charset/')
 ! https://github.com/AdguardTeam/AdguardFilters/issues/169980
 videocelebs.net,xcadr.online#%#//scriptlet('trusted-set-local-storage-item', 'kvsplayer_popunder_open', '2000000000000')
-! https://github.com/AdguardTeam/AdguardFilters/issues/167485
-online-fix.me#%#//scriptlet('trusted-replace-node-text', '#text', 'РЕКЛАМНЫЙ БЛОК:', 'РЕКЛАМНЫЙ БЛОК:', '')
 ! gameguru.ru
 gameguru.ru#%#//scriptlet('remove-node-text', 'script', 'adriver')
 ! https://github.com/AdguardTeam/AdguardFilters/issues/165140
@@ -5872,8 +5660,6 @@ lordfilm1.work#$#.wrap { padding-top: 0 !important; }
 ! https://github.com/AdguardTeam/AdguardFilters/issues/78290
 my.mosenergosbyt.ru#$#body > div[class="jss566 jss555 jss556"] { display: none!important; }
 my.mosenergosbyt.ru#$#body { overflow: visible!important; }
-! https://github.com/AdguardTeam/AdguardFilters/issues/77364
-online-fix.me#$#img[src*=";base64"] { visibility: hidden !important; height: 20px !important; }
 ! https://github.com/AdguardTeam/AdguardFilters/issues/74237
 peterburg2.ru#$#body > div[class="a"] { background: none !important; }
 ! https://github.com/AdguardTeam/AdguardFilters/issues/73390
@@ -6731,7 +6517,7 @@ yandex-video.naydex.net#%#//scriptlet('trusted-replace-xhr-response', '/(<VAST[\
 !
 ! ads2.bid / AdProfex
 ! Sample links for creating a regexp rule: https://hfnuqljjnt.com/v2/165076/2ed93b3a09ce2700dadc8062cbe89624b5658c11.js
-/script.js^$third-party,domain=rus-km.ru|progorodnn.ru|vestiprim.ru|4mlhn1ocg4.com|koolinar.ru|kyiv.media|pershij.com.ua|u-news.com.ua|crashplane.ru|cin-24.com|vikingi-online.info|hi-blog.ru|lifedon.com.ua|skuky.net|365news.biz|tv-show.live|pt0zhwhc26.ru|gadget-apple.ru|kinovideo.cc|tarifec.com|amazingfacts.ru|womanvip.ru|evo-rus.com|kraj.by|shematok.ru|bargu.by|rivnepost.rv.ua|sobesednik.ru|comments.ua|pln-pskov.ru|lyricsonline.ru|amperof.ru|kapital-rus.ru|sport24tv.ru|militariorg.ucoz.ru|pravda-tv.ru|ianed.ru|solenka.info|inforuss.info|ufanotes.ru|togliatti24.ru|storinka.com.ua|moskva-obl.ru|reporter64.ru|gastrot.ru|yadelus.ru|telegraf.news|bnkomi.ru|myslo.ru
+/script.js^$third-party,domain=rus-km.ru|progorodnn.ru|vestiprim.ru|4mlhn1ocg4.com|koolinar.ru|kyiv.media|pershij.com.ua|u-news.com.ua|crashplane.ru|cin-24.com|vikingi-online.info|hi-blog.ru|lifedon.com.ua|skuky.net|365news.biz|tv-show.live|gadget-apple.ru|kinovideo.cc|tarifec.com|amazingfacts.ru|womanvip.ru|evo-rus.com|kraj.by|shematok.ru|bargu.by|rivnepost.rv.ua|sobesednik.ru|comments.ua|pln-pskov.ru|lyricsonline.ru|amperof.ru|kapital-rus.ru|sport24tv.ru|militariorg.ucoz.ru|pravda-tv.ru|ianed.ru|solenka.info|inforuss.info|ufanotes.ru|togliatti24.ru|storinka.com.ua|moskva-obl.ru|reporter64.ru|gastrot.ru|yadelus.ru|telegraf.news|bnkomi.ru|myslo.ru
 !
 ! ##.ad
 thebell.io,ru.citaty.net,liga.net,appstorrent.ru,graniru.org,3dnews.ru,zaks.ru,ukranews.com,mr-7.ru,ferra.ru,cont.ws,riavrn.ru,maanimo.com,begaem.com,passion.ru,gq.ru,agravery.com,appsgames.ru,buhgalteria.ru,dumskaya.net,hotcharts.xyz,klops.ru,mmovote.ru,molnet.ru,news.pn,newsru.co.il##.ad
@@ -6759,7 +6545,7 @@ avtocod.ru,love.ngs.ru,mmo13.ru,altapress.ru,gastronom.ru,eg.ru,newsmaker.md,del
 /^(?!.*(mega.co.nz|mega.nz|libs.baidu.com|ilfcdn.li|bytecdntp.com|doodcdn.io|intensedebate.com|vixcloud.co|cdn.plyr.io|rsc.cdn77.org|linkvertise.com|fastly.net|statically.io|sharecast.ws|b-cdn.net|bunnycdn.ru|bootstrapcdn.com|cdn.ampproject.org|cloudflare.com|cdn.staticfile.org|disqus.com|disquscdn.com|dmca.com|ebacdn.com|facebook.net|fastlylb.net|fbcdn.net|fluidplayer.com|fontawesome.com|github.io|google.com|googleapis.com|googletagmanager.com|gstatic.com|jquery.com|jsdelivr.net|jwpcdn.com|jwplatform.com|recaptcha.net|shrink.pe|twitter.com|ulogin.ru|unpkg.com|userapi.com|vidazoo.com|(\/\/|\.)vk\.com|yandex.|yastatic.net|ytimg.com|zencdn.net|player|youtube.com|cackle.me|googleoptimize.com|vuukle.com|chatango.com|twimg.com|google-analytics.com|hcaptcha.com|media-imdb.com|blogger.com|hwcdn.net|instagram.com|wp.com|fastcomments.com|plyr.io|imgsmail.ru|cloudflare.net|rabbitstream.net|alicdn.com|(\/\/|\.)x\.com)).*$/$third-party,script,_____,domain=rsload.net|ebalovo.pro|yarnews.net|pornohype.mobi|4ertik.mobi|mobila.guru|sovetov.su|krot.info|sad24.ru|web-shpargalka.ru|crast.ru|sobytiya.net|bazliter.ru|carlasart.ru|dv-gazeta.info|great-tv.tv|ovgorskiy.ru|next.2yxa.mobi|rybkies.ru|doctorhouse.tv|ruspornvideos.net|agronomu.com|gorodarmavir.ru|ua.news|uniondht.org|hdxclub.tv|inspectrum.su|zavtra.ru|newsyou.info|infohome.com.ua|tdnu.ru|ruspolitnews.ru|tolknews.ru|tvvse.my1.ru|lifedon.com.ua|seksvideo.tv|volkovysk.by|pro100tv.my1.ru|bestweapon.ru|pronpic.org|mosgorsait.ru|apnews.com.ua|tipsforyou.ru|peoples.ru|nudecelebs.pro|vchaspik.ua|sekreta.net|chelny-izvest.ru|newsbel.by|theageoffootball.com|kztarif.ru|4systems.ru|homesantehnica.ru|kinovideo.tv|kriminal.net.ua|obmenvsem.org|ero-top.info|vazhno.ru|stars-top.ru|srrb.ru|sosalkino.art|imag.one|socportal.info|vashynogi.com|ria-m.tv|porno-chiks.org|kontrakty.ua|glavpost.ua|sex-studentki.pro|poleznii-site.ru|slavinfo.dn.ua|saucyintruder.org|pravoslavy.ru|kinovilka.ru|trans.firm.in|coronavirus-monitor.ru|zbirna.com|showdream.org|actual.today|real-vin.com|tksilver.ru|z-torrents.ru|hd01.ru|my-calend.ru|parnuha.video|nbnews.com.ua|nocopyright.ru|e-news.su|mister-robot.online|blackpantera.ru|waysi.ru|freehat.cc|kuhniclub.ru|mirvdochnovenia.ru|altyn-orda.kz|voyeyrist.com|mashmaster.ru|medsovukrpro.ru|ringtondom.ru|math-prosto.ru|ebalovo.porn|vteple.xyz|sharij.net|headphone-review.ru|kraj.by|7ogorod.ru|nashbryansk.ru|porno-island.*|xn--80axn1a.xn--p1ai|greensotka.ru|rivnepost.rv.ua|xn--29-6kcd5bg.xn--p1ai|programmy-dlya-android.ru|relasko.ru|molitvy.guru|selomoe.ru|slavasozidatelyam.ru|livekavkaz.ru|100popugaev.ru|huaweidevices.ru|recepti24.ru|proautomarki.ru|cheb-live.ru|zrelki.top|sdelairukami.ru|hostboard.ru|politnavigator.net|torlook.info|cooksy.ru|2recepta.com|torrent-stop.org|xcelebs.ru|new-rutor.org|porno90.online|felomena.com|niceporn.space|tunnel.ru|vsedoramy.*|chelseablues.ru|kaluga-poisk.ru|kinozal.*|webspoon.ru|internet-olimpiada.ru|nickgen.ru|hd9.hdgo.site|gastrot.ru|yadelus.ru|tizam.pw|eropron.com|youxxx.cc|xn----8sbabr6ahc3e.xn--p1ai|pornonarik.net|fastpic.org|kinob.net|sort-ogurets.ru|pes-files.ru|xhdvideo.world|pornomilf.vip|pornopodborka.best|stein-sward.com|pornfappy.com|yummyanime.tv|ngnovoros.ru
 ! Similar to regexp above, but using the denyallow modifier
 ! Be careful, if a site uses third-party resources (players etc.) and the rule applied in AdGuard for Safari/iOS
-*$script,third-party,denyallow=mega.co.nz|mega.nz|libs.baidu.com|ilfcdn.li|bytecdntp.com|doodcdn.io|intensedebate.com|vixcloud.co|cdn.plyr.io|rsc.cdn77.org|linkvertise.com|fastly.net|statically.io|sharecast.ws|b-cdn.net|bunnycdn.ru|bootstrapcdn.com|cdn.ampproject.org|cloudflare.com|cdn.staticfile.org|disqus.com|disquscdn.com|dmca.com|ebacdn.com|facebook.net|fastlylb.net|fbcdn.net|fluidplayer.com|fontawesome.com|github.io|google.com|googleapis.com|googletagmanager.com|gstatic.com|jquery.com|jsdelivr.net|jwpcdn.com|jwplatform.com|recaptcha.net|shrink.pe|twitter.com|ulogin.ru|unpkg.com|userapi.com|vidazoo.com|vk.com|yastatic.net|ytimg.com|zencdn.net|youtube.com|cackle.me|googleoptimize.com|vuukle.com|chatango.com|twimg.com|google-analytics.com|hcaptcha.com|media-imdb.com|blogger.com|hwcdn.net|instagram.com|wp.com|fastcomments.com|plyr.io|imgsmail.ru|cloudflare.net|rabbitstream.net|x.com|alicdn.com,_____,domain=rsload.net|ebalovo.pro|yarnews.net|pornohype.mobi|4ertik.mobi|mobila.guru|sovetov.su|krot.info|sad24.ru|web-shpargalka.ru|crast.ru|sobytiya.net|bazliter.ru|carlasart.ru|dv-gazeta.info|great-tv.tv|ovgorskiy.ru|next.2yxa.mobi|rybkies.ru|doctorhouse.tv|ruspornvideos.net|agronomu.com|gorodarmavir.ru|ua.news|uniondht.org|hdxclub.tv|inspectrum.su|zavtra.ru|newsyou.info|infohome.com.ua|tdnu.ru|ruspolitnews.ru|tolknews.ru|tvvse.my1.ru|lifedon.com.ua|seksvideo.tv|volkovysk.by|pro100tv.my1.ru|bestweapon.ru|pronpic.org|mosgorsait.ru|apnews.com.ua|tipsforyou.ru|peoples.ru|nudecelebs.pro|vchaspik.ua|sekreta.net|chelny-izvest.ru|newsbel.by|theageoffootball.com|kztarif.ru|4systems.ru|homesantehnica.ru|kinovideo.tv|kriminal.net.ua|obmenvsem.org|ero-top.info|vazhno.ru|stars-top.ru|srrb.ru|sosalkino.art|imag.one|socportal.info|vashynogi.com|ria-m.tv|porno-chiks.org|kontrakty.ua|glavpost.ua|sex-studentki.pro|poleznii-site.ru|slavinfo.dn.ua|saucyintruder.org|pravoslavy.ru|kinovilka.ru|trans.firm.in|coronavirus-monitor.ru|zbirna.com|showdream.org|actual.today|real-vin.com|tksilver.ru|z-torrents.ru|hd01.ru|my-calend.ru|parnuha.video|nbnews.com.ua|nocopyright.ru|e-news.su|mister-robot.online|blackpantera.ru|waysi.ru|freehat.cc|kuhniclub.ru|mirvdochnovenia.ru|altyn-orda.kz|voyeyrist.com|mashmaster.ru|medsovukrpro.ru|ringtondom.ru|math-prosto.ru|ebalovo.porn|vteple.xyz|sharij.net|headphone-review.ru|kraj.by|7ogorod.ru|nashbryansk.ru|porno-island.*|xn--80axn1a.xn--p1ai|greensotka.ru|rivnepost.rv.ua|xn--29-6kcd5bg.xn--p1ai|programmy-dlya-android.ru|relasko.ru|molitvy.guru|selomoe.ru|slavasozidatelyam.ru|livekavkaz.ru|100popugaev.ru|huaweidevices.ru|recepti24.ru|proautomarki.ru|cheb-live.ru|zrelki.top|sdelairukami.ru|hostboard.ru|politnavigator.net|torlook.info|cooksy.ru|2recepta.com|torrent-stop.org|xcelebs.ru|new-rutor.org|porno90.online|felomena.com|niceporn.space|tunnel.ru|vsedoramy.*|chelseablues.ru|kaluga-poisk.ru|kinozal.*|webspoon.ru|internet-olimpiada.ru|nickgen.ru|hd9.hdgo.site|gastrot.ru|tizam.pw|eropron.com|youxxx.cc|xn----8sbabr6ahc3e.xn--p1ai|sort-ogurets.ru|xhdvideo.world|pornomilf.vip|fastpic.org|lrepacks.net
+*$script,third-party,denyallow=mega.co.nz|mega.nz|libs.baidu.com|ilfcdn.li|bytecdntp.com|doodcdn.io|intensedebate.com|vixcloud.co|cdn.plyr.io|rsc.cdn77.org|linkvertise.com|fastly.net|statically.io|sharecast.ws|b-cdn.net|bunnycdn.ru|bootstrapcdn.com|cdn.ampproject.org|cloudflare.com|cdn.staticfile.org|disqus.com|disquscdn.com|dmca.com|ebacdn.com|facebook.net|fastlylb.net|fbcdn.net|fluidplayer.com|fontawesome.com|github.io|google.com|googleapis.com|googletagmanager.com|gstatic.com|jquery.com|jsdelivr.net|jwpcdn.com|jwplatform.com|recaptcha.net|shrink.pe|twitter.com|ulogin.ru|unpkg.com|userapi.com|vidazoo.com|vk.com|yastatic.net|ytimg.com|zencdn.net|youtube.com|cackle.me|googleoptimize.com|vuukle.com|chatango.com|twimg.com|google-analytics.com|hcaptcha.com|media-imdb.com|blogger.com|hwcdn.net|instagram.com|wp.com|fastcomments.com|plyr.io|imgsmail.ru|cloudflare.net|rabbitstream.net|x.com|alicdn.com,_____,domain=rsload.net|ebalovo.pro|yarnews.net|pornohype.mobi|4ertik.mobi|mobila.guru|sovetov.su|krot.info|sad24.ru|web-shpargalka.ru|crast.ru|sobytiya.net|bazliter.ru|carlasart.ru|dv-gazeta.info|great-tv.tv|ovgorskiy.ru|next.2yxa.mobi|rybkies.ru|doctorhouse.tv|ruspornvideos.net|agronomu.com|gorodarmavir.ru|ua.news|uniondht.org|hdxclub.tv|inspectrum.su|zavtra.ru|newsyou.info|infohome.com.ua|tdnu.ru|ruspolitnews.ru|tolknews.ru|tvvse.my1.ru|lifedon.com.ua|seksvideo.tv|volkovysk.by|pro100tv.my1.ru|bestweapon.ru|pronpic.org|mosgorsait.ru|apnews.com.ua|tipsforyou.ru|peoples.ru|nudecelebs.pro|vchaspik.ua|sekreta.net|chelny-izvest.ru|newsbel.by|theageoffootball.com|kztarif.ru|4systems.ru|homesantehnica.ru|kinovideo.tv|kriminal.net.ua|obmenvsem.org|ero-top.info|vazhno.ru|stars-top.ru|srrb.ru|sosalkino.art|imag.one|socportal.info|vashynogi.com|ria-m.tv|porno-chiks.org|kontrakty.ua|glavpost.ua|sex-studentki.pro|poleznii-site.ru|slavinfo.dn.ua|saucyintruder.org|pravoslavy.ru|kinovilka.ru|trans.firm.in|coronavirus-monitor.ru|zbirna.com|showdream.org|actual.today|real-vin.com|tksilver.ru|z-torrents.ru|hd01.ru|my-calend.ru|parnuha.video|nbnews.com.ua|nocopyright.ru|e-news.su|mister-robot.online|blackpantera.ru|waysi.ru|freehat.cc|kuhniclub.ru|mirvdochnovenia.ru|altyn-orda.kz|voyeyrist.com|mashmaster.ru|medsovukrpro.ru|ringtondom.ru|math-prosto.ru|ebalovo.porn|vteple.xyz|sharij.net|headphone-review.ru|kraj.by|7ogorod.ru|nashbryansk.ru|porno-island.*|xn--80axn1a.xn--p1ai|greensotka.ru|rivnepost.rv.ua|xn--29-6kcd5bg.xn--p1ai|programmy-dlya-android.ru|relasko.ru|molitvy.guru|selomoe.ru|slavasozidatelyam.ru|livekavkaz.ru|100popugaev.ru|huaweidevices.ru|recepti24.ru|proautomarki.ru|cheb-live.ru|zrelki.top|sdelairukami.ru|hostboard.ru|politnavigator.net|torlook.info|cooksy.ru|2recepta.com|torrent-stop.org|xcelebs.ru|new-rutor.org|porno90.online|felomena.com|niceporn.space|tunnel.ru|vsedoramy.*|chelseablues.ru|kaluga-poisk.ru|kinozal.*|webspoon.ru|internet-olimpiada.ru|nickgen.ru|hd9.hdgo.site|gastrot.ru|tizam.pw|eropron.com|youxxx.cc|xn----8sbabr6ahc3e.xn--p1ai|sort-ogurets.ru|xhdvideo.world|pornomilf.vip|fastpic.org|lrepacks.net|shtampik.com
 *$xmlhttprequest,third-party,denyallow=mega.co.nz|mega.nz|libs.baidu.com|ilfcdn.li|bytecdntp.com|doodcdn.io|intensedebate.com|vixcloud.co|cdn.plyr.io|rsc.cdn77.org|linkvertise.com|fastly.net|statically.io|sharecast.ws|b-cdn.net|bunnycdn.ru|bootstrapcdn.com|cdn.ampproject.org|cloudflare.com|cdn.staticfile.org|disqus.com|disquscdn.com|dmca.com|ebacdn.com|facebook.net|fastlylb.net|fbcdn.net|fluidplayer.com|fontawesome.com|github.io|google.com|googleapis.com|googletagmanager.com|gstatic.com|jquery.com|jsdelivr.net|jwpcdn.com|jwplatform.com|recaptcha.net|shrink.pe|twitter.com|ulogin.ru|unpkg.com|userapi.com|vidazoo.com|vk.com|yastatic.net|ytimg.com|zencdn.net|youtube.com|cackle.me|googleoptimize.com|vuukle.com|chatango.com|twimg.com|google-analytics.com|hcaptcha.com|media-imdb.com|blogger.com|hwcdn.net|instagram.com|wp.com|fastcomments.com|plyr.io|imgsmail.ru|cloudflare.net|rabbitstream.net|x.com,_____,domain=lrepacks.net|ikinogo.com
 ! vast ads on anime sites - for example: animego.org, yummyanime.club, etc
 ! https://github.com/AdguardTeam/AdguardFilters/issues/150751#issuecomment-1549374555
@@ -6768,13 +6554,30 @@ avtocod.ru,love.ngs.ru,mmo13.ru,altapress.ru,gastronom.ru,eg.ru,newsmaker.md,del
 !
 ! NOTE: Specific rules
 !
+rbc.ua##article[id^="pub-"] > p.lazyrecreactive
+minfin.com.ua##body > div.mfz-section:has(> div.mfz-container > div.c-content-bn-slot-content)
+||nikvesti.com/admin/advertisment/
+||vgtimes.*/d/s?zones=
+shtampik.com##.sidebar > a[target="_blank"] > img
+048.ua##.row > div.card-wrapper:has(> amp-ad)
+||ya.ru/ads/adfox/
+eurointegration.com.ua##div[style="min-height:280px"]
+nikvesti.com##.nv-ad
+nikvesti.com##.adfree-strip
+tribuna.com##div[class*="common_layout__right_column"]:has(> div[class^="Banner-module_"])
+tribuna.com##div[class^="Banner-module_"]
+tribuna.com##div[class^="_ideal-media_"]
 itc.ua##.post-txt > div.hidden-sm
+||ya.ru./*/getCode/?p1=
+||ya.ru./ads/adfox/
+||ya.ru./adfox/
+||ya.ru/adfox/
 ||yandex.*/ads/adfox/
 ||yandex.*/adfox/
 ||kinogomy.net/uploads/kgi/intro.
 ||yandex.ru./ads/system/adsdk.js
 kinobase.org##div[id^="ad"]
-fakty.ua##.nts-ad
+hromadske.ua,fakty.ua##.nts-ad
 liga.net##.remp-banner
 epravda.com.ua##div[style="height:290px; clear: both; margin-top: 10px; margin-bottom: 20px; display: flex; justify-content: center; align-items: center;"]
 legalbet.by,legalbet.*##.top-three-block > div
@@ -7094,24 +6897,24 @@ gismeteo.ua##div[id="weather-rbkua"]
 ||static.hdrezka.ac/i/*ggbet*.gif
 ||static.hdrezka.ac/i/def_pointloto_0_top.jpeg
 hdrezka.ax##.page-container ~ div[style*="z-index:"]:not([class])
-rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag#%#//scriptlet('remove-class', 'active-brand', 'body')
-rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag##[style^="height: 250px;"][style*="width: 680px;"]
-rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag###player > a[id][href^="/help/aHR0c"][style*="background-image"]
-rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag##.b-content__main > div[id][style="height: 250px; overflow: hidden;"]:not([class])
-rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag##.b-content__main > div[id]:not([class]):empty
-rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag#$#.b-post__rating_table { margin-left: -30px !important; }
-rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag#$#.container > div#content { margin-top: 0 !important; }
-rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag#$#html:is([data-theme="light"], [data-theme=""]) > body { background: #efefef !important; }
-rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag##div[id^="bn_"]
-rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag##.ad-branding
+rezka.zip,rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag#%#//scriptlet('remove-class', 'active-brand', 'body')
+rezka.zip,rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag##[style^="height: 250px;"][style*="width: 680px;"]
+rezka.zip,rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag###player > a[id][href^="/help/aHR0c"][style*="background-image"]
+rezka.zip,rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag##.b-content__main > div[id][style="height: 250px; overflow: hidden;"]:not([class])
+rezka.zip,rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag##.b-content__main > div[id]:not([class]):empty
+rezka.zip,rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag#$#.b-post__rating_table { margin-left: -30px !important; }
+rezka.zip,rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag#$#.container > div#content { margin-top: 0 !important; }
+rezka.zip,rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag#$#html:is([data-theme="light"], [data-theme=""]) > body { background: #efefef !important; }
+rezka.zip,rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag##div[id^="bn_"]
+rezka.zip,rezka-tv.org,hdrezka.la,rezka-ag.net,hdrezka.fans,rezka-ua.co,rezka-ua.pub,hdrezka.inc,hdrezka-home.tv,3ivi.com,bestofkinopoisk.com,drezka.pl,flymaterez.net,hdrezka-sex-city.net,hdrezka.ag,hdrezka.club,hdrezka.cm,hdrezka.co,hdrezka.in,hdrezka.kim,hdrezka.me,hdrezka.name,hdrezka.pl,hdrezka.rest,hdrezka.sh,hdrezka.site,hdrezka.today,hdrezka.tv,hdrezka.vip,hdrezka.website,hdrezka19139.org,hdrezka1twwpb.org,hdrezka2tepnm.org,hdrezka2vmmty.org,hdrezka720dhh.org,hdrezka8bdhtq.org,hdrezka9bsbhq.org,hdrezka9fmskj.org,hdrezkaonline.com,hdrezkayou.com,hello-rezka.tv,kinopub.me,kvk.pub,omnirezka.tv,punisher-hdrezka.net,rezka-ua.in,rezka-ua.org,rezka-ua.tv,rezka.fi,rezka.si,rezka.space,rezkery.com,rezkify.com,standby-rezka.tv,rezka.ag##.ad-branding
 [$domain=/rezka/]##.ad-branding
 [$domain=/rezka/]#%#//scriptlet('remove-class', 'active-brand', 'body')
 !
 ! Hdrezka, Kinogo, etc.
 .bid^$xmlhttprequest,domain=mentalist-hdrezka.net|glee-hdrezka.net|kinozo.cam
 .link^$xmlhttprequest,third-party,domain=mentalist-hdrezka.net|glee-hdrezka.net|kinovod.pro|kinozo.cam
-kinozo.cam,hdreskaz.top,kinovod.pro,glee-hdrezka.net,mentalist-hdrezka.net,hdrezka-ted-lasso.net,kinob.net,kinobase.org#%#//scriptlet('trusted-json-set', 'JSON.parse', 'vast', '0', 'vast')
-kinozo.cam,hdreskaz.top,kinovod.pro,glee-hdrezka.net,mentalist-hdrezka.net,hdrezka-ted-lasso.net,kinob.net,kinobase.org#%#//scriptlet('trusted-json-set', 'JSON.parse', 'prerolls', '0', 'prerolls')
+lordseriala.fan,kinozo.cam,hdreskaz.top,kinovod.pro,glee-hdrezka.net,mentalist-hdrezka.net,hdrezka-ted-lasso.net,kinob.net,kinobase.org#%#//scriptlet('trusted-json-set', 'JSON.parse', 'vast', '0', 'vast')
+lordseriala.fan,kinozo.cam,hdreskaz.top,kinovod.pro,glee-hdrezka.net,mentalist-hdrezka.net,hdrezka-ted-lasso.net,kinob.net,kinobase.org#%#//scriptlet('trusted-json-set', 'JSON.parse', 'prerolls', '0', 'prerolls')
 [$domain=/hdreska|rezka|lostfilm/]#%#//scriptlet('trusted-json-set', 'JSON.parse', 'vast', '0', 'vast')
 [$domain=/hdreska|rezka|lostfilm/]#%#//scriptlet('trusted-json-set', 'JSON.parse', 'prerolls', '0', 'prerolls')
 !
@@ -7137,7 +6940,7 @@ kodikplayer.com#%#//scriptlet('json-prune-xhr-response', 'advert_script vast res
 ! Bad: example.org#@##banner_ad (for instance, should be in allowlist.txt or in antiadblock.txt)
 !
 ! ##.banner
-porno666.link,thebell.io,nhike.ru,bankinform.ru,championat.ru,prufy.ru,kostroma.today,fnvolga.ru,menunedeli.ru,sfera.fm,frankmedia.ru,cisoclub.ru,trafficcardinal.com,kursiv.media,moskvichmag.ru,netex.co.il,in-scale.ru,ukraina.ru,mipped.com,diapazon.kz,bloknot.ru##.banner
+kudago.com,porno666.link,thebell.io,nhike.ru,bankinform.ru,championat.ru,prufy.ru,kostroma.today,fnvolga.ru,menunedeli.ru,sfera.fm,frankmedia.ru,cisoclub.ru,trafficcardinal.com,kursiv.media,moskvichmag.ru,netex.co.il,in-scale.ru,ukraina.ru,mipped.com,diapazon.kz,bloknot.ru##.banner
 ! `/upload/rk/` - URL and element hiding rule
 /upload/rk/*$domain=ivanovonews.ru|gorodn.ru|bits.media|devyatka.ru|gazeta-n1.ru|gorod48.ru|hi-fi.ru|innov.ru|k1news.ru|ktostroit.ru|likeni.ru|meteo-tv.ru|mos.news|newkaliningrad.ru|newsroom24.ru|nta-nn.ru|openbusiness.ru|personalaudio.ru|podrobno.uz|portamur.ru|radugaskidok.ru|rigma.info|securitylab.ru|seonews.ru|shoes-report.ru|sportfm.ru|tvcom-tv.ru|ural56.ru|vladtv.ru|wotafaq.com|zebra-tv.ru|skisport.ru|rabochy-put.ru|vegetarian.ru|gorodarmavir.ru|estetmedicina.ru|afanasy.biz|itmed.org|actualcomment.ru|pushkino.tv|olimpfm.ru|vn.ru|buzulukinform.ru|prado-club.su|tvr.by|fomag.ru|eg-online.ru|ng58.ru|mediaryazan.ru|m-strana.ru|tvknews.ru
 ivanovonews.ru,gorodn.ru,bits.media,devyatka.ru,gazeta-n1.ru,gorod48.ru,hi-fi.ru,innov.ru,k1news.ru,ktostroit.ru,likeni.ru,meteo-tv.ru,mos.news,newkaliningrad.ru,newsroom24.ru,nta-nn.ru,openbusiness.ru,personalaudio.ru,podrobno.uz,portamur.ru,radugaskidok.ru,rigma.info,securitylab.ru,seonews.ru,shoes-report.ru,sportfm.ru,tvcom-tv.ru,ural56.ru,vladtv.ru,wotafaq.com,zebra-tv.ru,skisport.ru,rabochy-put.ru,vegetarian.ru,gorodarmavir.ru,estetmedicina.ru,afanasy.biz,itmed.org,actualcomment.ru,pushkino.tv,olimpfm.ru,vn.ru,buzulukinform.ru,prado-club.su,tvr.by,fomag.ru,eg-online.ru,ng58.ru,mediaryazan.ru,m-strana.ru,tvknews.ru##img[src^="/upload/rk/"]
@@ -7146,12 +6949,122 @@ sport-express.ru,gorod24.online,vedomosti.ru,kommersant.ru,rg.ru,glavbukh.ru,che
 !
 ! NOTE: Specific rules
 !
+gazeta.press##.m_is_adv
+gazeta.press##.b_fonbet
+online-fix.me##.sidebar > div.sidebar-block:has(> script#aclib)
+youla.ru#%#//scriptlet('trusted-set-local-storage-item', 'youla_ny_lottery_popups', '{"v":1,"ivi":{"shows":1,"lastShownAt":$now$,"outcome":"dismiss"}}')
+uchi.ru#%#//scriptlet('json-prune', 'otvety_top_banner otvety_side_banners')
+kinoafisha.info##.ivi2023Btn
+||malsed.site/v*/get_adv?
+||2sub.movie/wp-content/uploads/promo/
+2sub.movie#%#//scriptlet('trusted-set-local-storage-item', 'yo_player_ad_last_display_at', '9999999999999')
+2sub.movie#%#//scriptlet('set-constant', 'g_promoRolls', 'emptyObj')
+2sub.movie#%#//scriptlet('set-constant', 'g_rollPlan ', 'emptyObj')
+cian.ru##div[data-name="Container"] > section:has(> div[data-name="AdBannerPlaceholder"])
+cian.ru##a[data-name="Recommendation"][href^="https://wcm.weborama-tech.ru/"]
+knigavuhe.org##.type_adf_native
+knigavuhe.org##.-adf_native
+knigavuhe.org##.subheader
+spb.gde.ru##.rsya-slot
+officelife.by##.page-container > div.row:has(> div.col-12 > div.feed-banner > div[id^="adfox_"])
+avito.ru##div[class^="ads-"]
+studencheskye-cluby-jutsu.ru##.oaa-slot
+||studencheskye-cluby-jutsu.ru/wp-content/plugins/kinobalancer/assets/front/videos/otvetai*.mp4
+nsp.ru##app-advertising-card
+||perdol.net/static/player/vast_native.js^
+varlamov.me##.article__banner
+||zarplata-online.ru/api-front/advertising
+zarplata-online.ru##body > div[data-qa="Modal"]:has(> div[class^="Modal_wrapper__"] div[id^="adfox_"])
+zarplata-online.ru#$#body { overflow: auto !important; }
+front-lordfilm.cfd,krasavchik-lordfilms.ru#%#//scriptlet('set-constant', 'otvetaiAd', 'false')
+appstorrent.ru##a[href="https://tailvpn.app/?p=appstorrent"]
+sinonim.org##.rekNaverhu
+oil-club.ru##.extendedAd
+oil-club.ru##.extendedAdRow
+oil-club.ru##.cWidgetContainer > section:has(> div.ipsWidget__content--wrap > div[data-blockid^="app_extendedads"])
+oil-club.ru##div[data-ips-ad]
+sports.ru##.widget-odds
+sports.ru##div[name="sports-metr"]
+sports.ru##.ad-banner-left
+tproger.ru##.tp-layout-new > div[class^="_"]:first-child
+tproger.ru##.tp-new-design-feed-posts__list-item:has(> div[style^="width: 100%;"]:not([class]))
+||cdn.profinance.ru/*/embed.js
+profinance.ru##.body > dl.box:has(> dd > div[class^="pfs-news"])
+amd.online##.amd-adfree-banner
+nv.ua##.sport-top-branding
+receipts.ru##.floct-wrapper
+bananastreet.ru#%#//scriptlet('prevent-fetch', '/audio-ads/manifest')
+||campaigns.computerra.ru/uploads/
+computerra.ru##.banner-top--ads
+fastpic.org#%#//scriptlet('trusted-click-element', '#mainContainer > div.text-center > p[style] > a[href^="https://fastpic.org/view/"]')
+sosalkino.city,sosalkino.*##.jvpn-banner
+||sosalkino.*/static/images/spot/
+apteka.ru##.ViewHomepage__carousel
+apteka.ru##.HomeMinishops__scrollbox__list > li:has(> div.MinishopTile > div.PosterAdInfo)
+apteka.ru##.PrivateOfficeOrdersCarousel
+apkapp.ru##div[style^="min-height:"]:has(> div[id^="yandex_rtb_"])
+smotrim.ru##.adfox-topline
+9tv.co.il###banner-container
+9tv.co.il###insert_content > div[class^="comm_block"]:has(> div:is(.ad-label, [data-taboola]))
+||travelpayouts.com/content?$domain=spbmuzei.ru
+||sputnik8.com/w/v2_tours_box?
+spbmuzei.ru##.reserve-excursion
+spbmuzei.ru###powered_by_1500_1
+spbmuzei.ru##.post-content > div.su-note:has(p > a:is([href^="https://www.spbmuzei.ru/go/"], [href^="/go/"]))
+spbmuzei.ru##.post-content > div.button-by
+spbmuzei.ru#?#.post-content > div[style="text-align: right;"]:contains(Реклама)
+spbmuzei.ru#?#.post-content > p.has-text-align-right:contains(Реклама)
+kudago.com##.okko-abv
+||media.kudago.com/images/advert/
+my.cdek.ru##.mt-4 > div.mt-0:has(> div.mb-3 > span[data-pr-tooltip^="Реклама:"])
+||tenchat.ru/tenchat-ads/
+aliexpress.ru##div[class^="SnowCartBannerWrapper_"]
+aliexpress.ru##div[class^="RedPaymentMethod_"][class*="_banner_"]
+career.hh.ru##div:has(> div[class^="banner-container-"])
+||hhcdn.ru/file/18494839.png
+yaplakal.com,yap.ru##.comment-divider ~ table:has(a[href$="/members/member1438.html"])
+||static2.newsru.co.il/scripts/ad_*.js
+||static2.newsru.co.il/scripts/*_taboola_widget.*.js
+newsru.co.il##div[class^="HP_"]
+newsru.co.il##div[id^="NHP_"]
+||novayagazeta.eu/api/ads-script
+malsed.site,ceramet.net#%#//scriptlet('set-constant', 'adsConfig', 'undefined')
+wifigid.ru##div[style="min-height: 250px;"]
+spartak.com##a[href*="winline.ru"]
+spartak.com##a[href="https://lukoil.ru/"]
+androidinsider.ru##p > a.post-action-accent[href^="https://fas.st/"]
+androidinsider.ru#%#//scriptlet('remove-attr', 'href', 'p > a[href^="https://fas.st/"]:not(.post-action-accent)')
+androidinsider.ru#$#p > a[rel*="sponsored"]:not(.post-action-accent) { color: inherit !important; border-bottom: 0 !important; cursor: auto !important; }
+||gc.onliner.by/js/growthbook-
+yummyani.me,amd.online,anime-bit.ru,animego.me,marvel-online.ru,kadikama.com#%#//scriptlet('json-prune', 'ads.vast.prerolls.* ads.vast.pauserolls.* vast.prerolls.* vast.pauserolls.*')
+||ya.ru/adfox/
+allsoft.ru##div[class^="b-banner_fluid"]
+||byrutgame.org/templates/byrut_upd/modules/game-window/
+freetp.org##.ftp-dl-page > noindex
+ogolosha.ua##.sqr-bnr-box
+sersoap.ru,zseek.ru#$#body { background-image: none !important; }
+sersoap.ru,zseek.ru#%#//scriptlet('remove-node-text', 'style', 'background-position')
+sersoap.ru,zseek.ru#%#//scriptlet('abort-current-inline-script', '$', 'adOnClick')
+esports.ru##[class]:has(> div[class] > a:is([href^="https://pari.ru/"], [href^="https://tracker.partnersmelbet.ru/"]))
+esports.ru##main div.flex-col:has(> div.js-catfish-close)
+meat.bluesystem.me##tr:has(> td > a[target="_blank"][href$=".php"])
+aliexpress.ru##li[class^="CarouselBannerAdaptive_Slider__page"]:has(a[href*="?erid="])
+russiatoday.ru###today-media-article
+russiatoday.ru##.layout__banners
+russiatoday.ru##.column__content_article-page_right > div.column__row:has(> div.hide--partner--block)
+russiatoday.ru##.column__content_article-page_right > div.column__row:has(> div[class^="adfox_"])
+russiatoday.ru##.column__content_article-page_right > div.column__row:empty
+russiatoday.ru##.right-column > div.aside-block:has(> div[id^="unit_"])
+sdelanounas.ru##.banner_wide_top
+appstorrent.ru##.dle_b_apps
+radar-map.ru#%#//scriptlet('abort-on-stack-trace', 'document.getElementById', 'readLivePaid')
+||radar-map.ru/static/vendor/adfinity.js
+||2ch.org/banners/
 russian-emirates.com#$#div.wrapper > div.head_pict:has(> div > ins[data-revive-zoneid]) { visibility: hidden !important; height: 0 !important; }
 russian-emirates.com##div.row > div.hidden-sm:has(> div.socialink_block ins[data-revive-zoneid])
 pornohd.sex,pornohdx.store##.blok
 ||pornohd*/player/vast.xml
 ||magaz.global^$domain=meduza.io
-rosteplo.ru##div[style="margin: auto; text-align:left;"]
 securitylab.ru##.webinar-shell
 securitylab.ru##.aside-col:has(> div.text-center > div[class^="ptad-"])
 banki.ru##aside > div[class^="node-wikibank_styles_"]:has(div[data-banner])
@@ -7197,7 +7110,6 @@ mobile-review.com##.mainmenu__item--brands
 avito.ru##div[class*="advRootWidgetSlot"]
 avito.ru##div[class*="advMain-"]
 avito.ru##div[class^="wrapper-"][class*="adv-"]
-mt.today##a[href^="https://clck.ru/"]
 mt.today##.bigbeautifulbutton
 profguide.io##.pg-banner-wrapper
 payberry.games##a[href^="https://share.flocktory.com/"]
@@ -7287,7 +7199,7 @@ sports.ru##.nav-left-banner
 sports.ru##.navigation-right-column-banner
 sports.ru##article[data-article-type="advert_material"]
 sports.ru##.mc-layout__top-ads
-pepper.ru#%#document.addEventListener('click',function(e){var t=e.target.closest('.click_coupons_code');if(!t)return;e.stopPropagation();e.preventDefault();var u=t.dataset.hrefAlt||null;if(u)location.href=u},true);
+pepper.ru#%#document.addEventListener('click',function(e){var t=e.target.closest('.click_coupons_code');if(!t)return;e.stopPropagation();e.preventDefault();var u=t.dataset.hrefAlt||null;if(u)try{var v=new URL(u,location.href);if("http:"===v.protocol||"https:"===v.protocol)location.href=v.href}catch(a){}},true);
 promokodi.net#%#(function(){var i=setInterval(function(){var f=window.CashbackOpenCouponGlobal;if(f){window.CashbackOpenCouponGlobal=function(a){if(a&&a.IS_CODE){try{Cookies.set('CASHBACK_OPEN_OFFER',a.ID,{expires:new Date(Date.now()+1800000)});Cookies.set('CASHBACK_SCROLL_TOP',window.scrollY,{expires:new Date(Date.now()+1800000)})}catch(e){}var u=new URL(location.href);u.hash='';u.searchParams.delete('ncc');u.searchParams.delete('pr');u.searchParams.set('ncc','1');location.href=u.toString();return}return f(a)};clearInterval(i)}},5)})();
 gdebenz.ru,gdebenz.org##.marketly
 5-tv.ru##div.cont:has(> div[id^="adfox_"])
@@ -7402,6 +7314,7 @@ kto-zvonili.com##.sticky-container
 kto-zvonili.com#?#h5:contains(Индивидуальные подборки:)
 callfilter.app##.vpn-banner-shell
 ||mloads.com/sm/script5.js
+mloads.com##a[href^="https://1progsdl.ru/"]
 mloads.com##a[href^="https://get1soft.ru/"]
 ex-fs.net#%#//scriptlet("abort-current-inline-script", "document.createElement", "'script'")
 russeeders.top##a[href*="https://download.cdn.yandex.net/"]
@@ -7423,7 +7336,6 @@ mosregtoday.ru##article > header button[class]:has(> svg > defs > path[id="news_
 ura.news##div[class^="adv-"]
 ura.news##div[class^="ad-divider"]
 ura.news##div[class^="header-advertisement"]
-rbc.ru##div[data-name="SimplePromoCard"]
 mosregtoday.ru##div[class][style]:has(> div:is([id^="yandex_rtb"], [data-smi-blockid], [class^="infox_"], [id^="containerId"]))
 xn--90aivcdt6dxbc.xn--p1ai##.adfox-banner-wrapper
 xn--90aivcdt6dxbc.xn--p1ai##.simple-banner-max
@@ -7449,7 +7361,6 @@ meteovesti.ru###adv-slot
 bankiros.ru##span[data-esim-partner-block]
 bankiros.ru##div[data-params*="bank-currency-banner"]
 ofd.beeline.ru##a[href^="https://ofd.beeline.ru/fl3-"]
-rbc.ru##.g-banner__news-footer
 flac24.ru##a[href^="https://vk.cc/"]
 flac24.ru##.fi-list > center
 flac24.ru##a[href^="https://topchiksoftik.ru/"]
@@ -7478,11 +7389,6 @@ intent.press##.bingc-phone-button
 intent.press###mhqge
 multigo.ru##.benzin__cols > div.benzin__col2:has(> div.yandex__ads)
 infpol.ru##.js-ajax-content > div.item:has(> div[id^="adfox_"])
-autonews.ru,rbc.ru##a[href*="utm_source=topline"] > span.topline__item__image-block
-rbc.ru##.topline-desktop-link-branding
-rbc.ru##.wrapper-top-line-branding
-rbc.ru##.header > div.header__project__info:has(> a[href^="https://www.vtb.ru/"])
-rbc.ru##div[class^="styles_okko"]
 fontanka.ru##div[class^="benefitsBlock_"]
 ||torrentanetu.ucoz.net/images/*.gif$domain=torrentanetu.ucoz.net
 torrentanetu.ucoz.net##aside.sblock:has(> .b_cont > div[align="center"]:not([id]):not([class]) > a[href*="?"][target="_blank"] img[src$=".gif"])
@@ -7901,7 +7807,6 @@ fishki.net##.drag_list > div.drag_element:has(> div > meta[content="Peклама
 ||rnk.ru/images/branding/
 pepelac.news##div[class*="d-md-"]:has(> div.d-flex > ins.adsbygoogle)
 ptzgovorit.ru##.sidebar-rek
-rbc.ru##.l-sticky-right-parent
 yummyanime.tv#%#//scriptlet('abort-current-inline-script', 'document.createElement', 'no-referrer-when-downgrade')
 vecherka-spb.ru##section > div.flex:has(> div[class^="_smi24Container"])
 trychatgpt.ru##.container:has(> div > div[id^="mp_custom_"])
@@ -8304,7 +8209,7 @@ anti-malware.ru##.region > section:has(> ins[data-revive-zoneid])
 anti-malware.ru##.region > section.block:has(> div[style] > div.img-apple > a[href^="https://garda.ai/"])
 vitbichi.by##a[href^="https://www.belinvestbank.by/"] > img
 vitbichi.by##a[href="https://www.kurodom.by"] > img
-flcksbr.*##.topAdPad
+brogiro.cfd,brogiro.*,flcksbr.*##.topAdPad
 media-polesye.com##.sidebar-mostread
 mat6tube.com##.container > div[style^="width:"]
 gamenewsblog.ru##.mh-sidebar > div.widget_custom_html:has(div[id^="yandex_rtb"])
@@ -8792,7 +8697,6 @@ orenday.ru##.news_line > div.nl-wrapper.woch > div[class="woch_left"]
 freetp.org##a[href^="https://yourlnk.ru/"]
 ||apola.ru/uploads/1.png
 xporno.online##.video-spot
-online-fix.me##.informer-sidebar-block[style="padding: 10px 5px;"]
 rambler.ru#?#article > div aside:matches-css(min-height:210px)
 novostivl.ru##.article_ads_section
 novostivl.ru##.small_ads_cell
@@ -8893,7 +8797,6 @@ povar.ru#?#.cont_area > div#yandsimilar:has(> div[id^="id-"])
 povar.ru#?#.cont_area > span.yandsimilar_header:contains(/^Редакция рекомендует:$/)
 povar.ru#?#center:has(> div[id^="yandex_rtb_"])
 dni.ru##.container > div.headline + div.hide-mobile
-kinzhal.media#?#.article-content > div.is-layout-constrained:has(> div.wp-block-group__inner-container > p > a[href^="https://practicum.yandex.ru/"])
 cq.ru##.--ligastavok
 mix.tj###b-div
 mix.tj###pop_up_mix
@@ -8974,8 +8877,6 @@ mignews.com###nakonu_rss
 ||partners.walla.co.il^$domain=mignews.com
 ||detaly.co.il^$domain=mignews.com
 mignews.com##.custom-height-250
-yaplakal.com#?##lentaFeed > tr:has(> td[align="center"] > noindex > div[id^="crt-"])
-yaplakal.com#?##lentaFeed > tr:has(> td[align="center"] > noindex > div[id^="antc-placeholder-"])
 stratege.ru#?#.ftpage_list_table > div[class^="ftpage_list_"]:has(> div[class^="ftpage_list_"] a[href^="https://www.stratege.ru/ajax_loader/go/"])
 fishki.net#?#.drag_list div.drag_element:has(> div[data-post-id] > link[href$="-poleznaja-reklama.html"])
 fishki.net#?#.other-post-list > div.other-post-list__item:has(> div[data-relap-id])
@@ -9194,7 +9095,6 @@ bomtv.ru#?##sidebar > div.block:has(> .blockcontent > noindex > a[href^="https:/
 newsyou.info#?##content > div.post > p:has(> br + a[href^="https://newsyou.info/goto/"])
 ngs55.ru#?#div[data-test="sticky-header"] a[href^="https://20idei.ru/"]:upward(1)
 vimetop.ru#?#div[class^="col-"] > div.card  > a[href^="https://mineuse.com/"]:upward(1)
-kinzhal.media#?#.article-content > div.wp-block-group:has(> div.wp-block-group__inner-container > h2:contains(Рекламное сообщение))
 cuprum.media#?#.page-wrapper div.mediator-wrapper:has(> section div.block-advert-banner__container)
 newsgeorgia.ge#?#h3.widget-title:contains(Партнерские материалы)
 strip2.in#?#div[class] > a[href][title="Реклама"]:upward(1)
@@ -9569,7 +9469,6 @@ odessitua.com#?#body > div[class="container-12"]:has(> div.grid-3 > div.bc > div
 dyvys.info#?#.wpb_wrapper > div.wpb_single_image:has(> figure.wpb_wrapper > div.vc_box_border_grey)
 dyvys.info#?#.td-ss-main-sidebar > aside.widget_custom_html:has(> div.custom-html-widget > script[src*="redtram.com/"])
 pushkinska.net#?#.page-content-wrapper > div.page-content-wrapper-main > div[id]:contains(загрузка)
-oil-club.ru#?#.ipsLayout_sidebarright > div.cWidgetContainer > ul.ipsList_reset > li.ipsWidget:has(> h3:contains(Реклама))
 wincore.ru#?#.content > .container-fluid > div > div > .box:has(> div > .adsbygoogle)
 windowsnotes.ru#?#.sidebar > div:has(> div > div > div[id^="yandex_rtb_R-A-"])
 windowsnotes.ru#?#.sidebar > div:has(> div > div > center > .adsbygoogle)
@@ -9878,7 +9777,6 @@ livesport.ru##.z_picard_card_d_ligastavok
 livesport.ru##a[href="/betting/"]
 livesport.ru##.rec_book
 2x2.su##.js-bannerSlider
-kinzhal.media##.bnr-bottom
 ero-fox.org##.dating
 novostivl.ru##.nlc-ads-block
 bdg.by###block-block-7
@@ -9980,7 +9878,6 @@ championat.com##.livetable-bar__bonus
 championat.com##a[data-goal-label="logo_fonbet"]
 kod.ru##div[class^="MainBanner_banner__"]
 vimetop.ru##a[href^="https://mineuse.com/"]
-kinzhal.media##.bnr-top
 ||mql5.com/tz/
 mql5.com##div[id][class*=" ff"]
 avito.ru##div[class^="advert-mimicry-"]
@@ -10370,8 +10267,6 @@ tarotman.ru##div[class^="block-ad-custom"]
 tarotman.ru##.theiaStickySidebar > div.widget_custom_html
 tarotman.ru##.block-custom-content
 usionline.com##.single-post__content div.single-post__promo
-||player.twitch.tv/js/embed/$domain=online-fix.me
-online-fix.me##.site-team
 ||agronews.com/js/bannermanager.js
 ||9tv.co.il/home/kupiCarousel
 9tv.co.il###kupi_slider
@@ -10440,7 +10335,7 @@ itzine.ru##.site-header__img
 povarenok.ru##div[onclick^="parent.open('https://www.povarenok.ru/pv-link/"]
 niksy.net###goal
 niksy.net##div[id^="lela"]
-russkiiyazyk.ru,losst.ru###block-2
+hranidengi.ru,russkiiyazyk.ru,losst.ru###block-2
 ||semmi.ru^$script,domain=losst.ru
 ||infokam.su/wp-content/themes/citynews/images/add/
 wonderzine.com##.community-banner-block
@@ -10664,7 +10559,7 @@ cheb.ru##.ru560130
 cheb.ru,radiorecord.ru##a[href^="https://ad.adriver.ru/"]
 cheb.ru##noindex > a[target="_blank"][rel="nofollow"]
 forum.na-svyazi.ru###ipbwrapper > div[align="center"][style*="min-height: 130px"]
-yaplakal.com##div[id^="MF_"]
+yaplakal.com,yap.ru##div[id^="MF_"]
 megatyumen.ru##div[style="margin-top: 20px; margin-bottom: 20px;"]
 megatyumen.ru##div[style="margin-top:20px;margin-bottom:20px"]
 ||megatyumen.ru/api/v*/*?place=
@@ -11854,7 +11749,6 @@ prelest.com###block-googlepodstatey
 femmie.ru##.widget_crifs_widget
 femmie.ru##.cr_split_experiment_widget
 dumskaya.net##.hideprint + div[style="background:#fff;"]
-yaplakal.com,yap.ru##a[href^="/go/?"][href*="redir.wargaming."][target="_blank"]
 nn.by,nashaniva.com##.main-branding-bg-link
 detaly.co.il##img[width="300"][height="50"]
 detaly.co.il###herald_posts_widget-20
@@ -12758,8 +12652,6 @@ sexicelebs.ru###cboxAdvert
 garages.ngs.ru,realty.ngs.ru###center-banners
 uhta24.ru###centrcol > p > a > img
 101.ru###channel-preroll
-yaplakal.com,yap.ru###clk-lt
-yaplakal.com,yap.ru###clk-rt
 buzzle.biz###close_button
 dnepr.news###colona a[target="_blank"] > img
 livelib.ru###column-fixed > div#source-context-book
@@ -12834,8 +12726,6 @@ mobiltelefon.ru###float_head0
 diets.ru###fly-container
 forum-psn.ru###fo_partners
 happy-hack.ru###footer
-yaplakal.com,yap.ru###footer > a[href^="//www.yaplakal.com/go/"]
-yaplakal.com,yap.ru###footer > a[style]
 izbavsa.ru###footer > div#block-block-16
 check-live.net###footer-fixed
 muzofon.com###footer-placeholder
@@ -13454,7 +13344,7 @@ arendator.ru,unipack.ru##.banner-box
 oblgazeta.ru##.banner-cell
 vgoru.org,tvmag.ru,internetua.com,news.ngs.ru,oren.ru##.banner-center
 furfur.me##.banner-centering-wrap
-sakhalinmedia.ru,shedevrum.ai,eaomedia.ru,amurmedia.ru,stavropol.media,ulanmedia.ru,nakhodka.media,ussurmedia.ru,sevastopolmedia.ru,footballua.tv,dp.ru,vctr.media,buro247.ru,afisha.ngs.ru,newsvl.ru##.banner-container
+kudago.com,sakhalinmedia.ru,shedevrum.ai,eaomedia.ru,amurmedia.ru,stavropol.media,ulanmedia.ru,nakhodka.media,ussurmedia.ru,sevastopolmedia.ru,footballua.tv,dp.ru,vctr.media,buro247.ru,afisha.ngs.ru,newsvl.ru##.banner-container
 click-or-die.ru,ykt.ru##.banner-desktop
 klops.ru##.banner-down
 penzavzglyad.ru##.banner-dummy
@@ -13665,7 +13555,6 @@ uainfo.org##.buben_widget
 football.kulichki.net##.bunner_container
 lada-granta.net,lkforum.ru##.but-150
 smi2.ru##.buy-currency-button
-num-link.ru##.buyln + p > span[class^="numlink"]
 kachni-ka.ru##.c-adv
 gorobzor.ru##.c-materials
 kanobu.ru##.c-moneyPlace
@@ -14013,7 +13902,7 @@ cwer.me,cwer.ru,cwer.su,cwer.ws##.like_hide
 mmotop.ru##.link-1
 yandeg.ru##.linksban
 ideales.ru##.lip_container
-russian.rt.com##.listing_foreign-press_right
+russiatoday.ru,rt.com##.listing_foreign-press_right
 bookz.ru##.litres_widget_body
 remontcompa.ru##.lmenu a[target="_blank"][rel="nofollow"] > img
 tt.animedia.tv##.lnkgame
@@ -14333,7 +14222,7 @@ wonderzine.com,kurs.censor.net,market.censor.net,hopesandfears.com,lookatme.ru##
 esquire.ru##.rplace
 esquire.ru##.rplace-billboard
 televopros.ru##.rsyaline
-russian.rt.com##.rt--partner-block
+russiatoday.ru,russian.rt.com##.rt--partner-block
 pravoved.ru##.rtb-banner
 diabetik.guru##.rtiz
 rubukkit.org##.rubadv-post
@@ -14371,7 +14260,7 @@ ilenta.com##.shadow[style="float:right; padding:0px; width:320px; height:65px;"]
 aniclub.su##.shapka
 region15.ru##.share
 dv-gazeta.info##.sid_ad300x250
-grodnonews.by,cossa.ru,mos.news,bankrotstvo.info##.side-banner
+minval.az,grodnonews.by,cossa.ru,mos.news,bankrotstvo.info##.side-banner
 lifehacker.ru##.side-banner > div.widget_custom_html
 thequestion.ru##.side-banner-wrapper
 drive.ru##.side-dv
@@ -14449,7 +14338,7 @@ spb.tricolor.tv##.specs
 newkaliningrad.ru##.pr-side-240
 shikimori.*##.spns_advrtr_240x400
 reibert.info##.sponsorBanner
-erocadr.com,masturbationgirl.com,porn0sex.net##.spot
+sosalkino.city,sosalkino.*,erocadr.com,masturbationgirl.com,porn0sex.net##.spot
 101android.ru,yablyk.com##.spu-bg
 bk-stavki.ru,101android.ru,yablyk.com##.spu-box
 rabota.vse42.ru##.srcform-ad
@@ -15000,7 +14889,7 @@ data-sec.ru##a[href^="https://152online.ru/promo/"]
 sarnovosti.ru##a[href^="https://ad.adriver.ru/cgi-bin/"]
 proships.ru##a[href^="https://awotikarti.ru/"]
 korsars.pro,zbirna.com,prosportua.com,csgo-guides.ru##a[href^="https://bit.ly/"] > img
-torrents-club.org##a[href^="https://clck.ru/"]
+uchi.ru,mt.today,torrents-club.org##a[href^="https://clck.ru/"]
 wincore.ru##a[href^="https://clk.tradedoubler.com/"]
 trans.ru##a[href^="https://del-ko.ru/"]
 forum.bits.media##a[href^="https://forum.bits.media/index.php?app=advadverts"]
@@ -16592,7 +16481,6 @@ webware.ru/*/clients/
 ||moskva.fm/css/v11/zvooq.css
 ||moskva.fm/img/*/promo/*.jpg
 ||most3.ykt.ru/session?
-||motherless.com/scripts/mbfe.js
 ||motorglobe.org/cont/uploads/mg/branding/
 ||motorpage.ru/banners/*.html
 ||mover.uz/js/oa.branding.min.js
@@ -16672,8 +16560,6 @@ webware.ru/*/clients/
 ||odessa-sport.info/images/banners/reak_taxi.jpg
 ||odessamedia.net/upload/banners/
 ||odnako.org/img/branding/
-||oil-club.ru/banners/
-||oil-club.ru/forum/applications/core/interface/imageproxy/imageproxy.php?img=*.oil-club.ru/banners/
 ||oka.fm/news2019/250h400-*.jpg
 ||okoge.ru/views/ajax
 ||olegvoloshchuk.com/wpb2-img/wpb2-300x300.png
@@ -16819,8 +16705,6 @@ webware.ru/*/clients/
 ||q32.pw/*.php?q=
 ||qip.ru/internal/iframe/mail_teaser
 ||qq-new.ru/SocialMartWidgetProxy/proxy.php?
-||r*.yaplakal.com/player/
-||r*.yaplakal.com/video/get/
 ||r.mradx.net/*?link1=$subdocument
 ||r.mradx.net/img/20/9D02B4.ogg
 ||r.mradx.net/img/B6/98791E.mp4
@@ -17455,6 +17339,7 @@ ozon.ru##div[data-widget="bannerCarousel"]
 2gis.*##._1xza2sg
 !
 ! pikabu.ru
+pikabu.ru##.stories-feed__container > article[data-story-id]:has(> div.story__main > header > div.story__labels a:is(.story__sponsor, .story-label))
 pikabu.ru##header > a[href^="https://ads.adfox.ru/"]
 ||ads.adfox.ru/*/getCode?$domain=pikabu.ru
 pikabu.ru##.comments__adv
@@ -17573,8 +17458,6 @@ passion.ru##.sideColumn[style*="width:300px"]
 ||static.fastpic.org/js/fppop.js
 ||fastpic.org/px/provider.js
 ||fastpic.org/view/$script
-fastpic.org#%#//scriptlet('trusted-suppress-native-method', 'EventTarget.prototype.dispatchEvent', '{"ctrlKey":true,"metaKey":true}', 'prevent')
-fastpic.org#%#//scriptlet('trusted-suppress-native-method', 'EventTarget.prototype.dispatchEvent', '{"cancelable":true,"button":0}', 'prevent')
 fastpic.org##nav > div:not(:has(*))
 fastpic.org##.overlay-banner-container
 fastpic.org#%#//scriptlet('prevent-window-open')
@@ -17701,13 +17584,27 @@ vost.pw,animevost.am,smotret-anime-365.ru,animevost.online,animevost.org,animevo
 /images*.php$domain=lib.sale|zakon.today
 !
 ! autonews.ru,rbc.ru,rbcplus.ru,sportrbc.ru
+rbc.ru##div[class^="styles_showcase_"]
+rbc.ru##div[data-name="SimplePromoCard"]
+rbc.ru##.g-banner__news-footer
+autonews.ru,rbc.ru##a[href*="utm_source=topline"] > span.topline__item__image-block
+rbc.ru##.topline-desktop-link-branding
+rbc.ru##.wrapper-top-line-branding
+rbc.ru##.header > div.header__project__info:has(> a[href^="https://www.vtb.ru/"])
+rbc.ru##div[class^="styles_okko"]
+rbc.ru##.l-sticky-right-parent
+rbc.ru##article > div.stroke-y:has(> div[data-name="VideoShowcase"])
+rbc.ru##article > div.stroke-y:has(> div[data-name="ShowcaseForMarketplaces"])
+rbc.ru##.with-button-promo-card
+rbc.ru##div[class*="PartnersNews_wrapper__"]
+rbc.ru##div.central-publisher-item:has(> div.content-cards > div.commercial-slider div.commercial-slider-descriptor > p)
 rbc.ru##div[data-rm-block^="main_central_column_"] > div[data-publisher-index]:has(> div.js-index-doscroll div.showcase-card__action > a[href^="https://giga.chat/"])
 rbc.ru##.js-rbcslider-slide .g-banner__news-footer:has(> div.js-rbcslider-multi-news div[class*="_informer"])
 rbc.ru##.js-index-central-column > div[data-publisher-index]:has(a[href*="?erid="] ~ div.showcase-video__description)
 rbc.ru##.main__inner > div.main__feed:has(> div.main__feed__link > div[class="fox-tail"])
 rbc.ru##.item_promo-card
 rbc.ru##.js-index-central-column > div[data-publisher-index]:has(div[data-yandex-show-event] > div.showcase-collection__footer > p)
-rbc.ru##div[data-placement]
+cheques-lk.orangedata.ru,rbc.ru##div[data-placement]
 rbc.ru#?#.l-col-100h-parent > div.l-col-100h:has(> div.l-sticky > div.fox-tail > a.banner__container__link)
 autodaily.ru##div[class^="banner"]
 autodaily.ru,autonews.ru,rbc.ru##.topline__branding__wrapper
@@ -17794,6 +17691,8 @@ vio.to###payadvert
 !
 !
 !+ NOT_OPTIMIZED
+rosteplo.ru##div[style="margin: auto; text-align:left;"]
+!+ NOT_OPTIMIZED
 saby.ru##.OFDCore__banner-View
 !+ NOT_OPTIMIZED
 ||netmonet.co/last-page-banner-modal.
@@ -17833,8 +17732,6 @@ kritika24.ru##table[width="160"][height="600"]
 ||sarnovosti.ru/banners/
 !+ NOT_PLATFORM(windows, mac, android, cli)
 |https://$script,stylesheet,third-party,domain=fastpic.ru,badfilter
-!+ NOT_PLATFORM(windows, mac, android, cli)
-||gynax.com/j/w.php$redirect=nooptext,important
 ! https://github.com/AdguardTeam/AdguardFilters/issues/10907
 !+ NOT_OPTIMIZED
 youhack.ru##li.navTab.PopupClosed > a[href="https://youhack.ru/threads/775884/"]
@@ -17965,7 +17862,6 @@ pornolab-zerkalo.appspot.com,pornolab.biz,pornolab.cc,pornolab.lib,pornolab.net#
 ||cdn7.rocks/*.js$script,redirect=noopjs,important
 ||code.directadvert.ru/data/*.js$script,redirect=noopjs,important
 ||et-code.ru/bens/vinos.js$script,redirect=noopjs,important
-||gynax.com/js/*.js?r=$redirect=nooptext,important
 ||m.mixadvert.com/show/?id=$redirect=nooptext,important
 ||nickhel.com/js/$redirect=nooptext,important
 ||oconner.*/js/lib.js$script,redirect=noopjs,important
@@ -17997,7 +17893,7 @@ mail.ru#%#//scriptlet('json-prune', '*.json.result.body.direct')
 ! for all domains
 mail.ru#%#//scriptlet('json-prune', 'result.status')
 !
-||ad.mail.ru^$domain=~e.mail.ru|~octavius.mail.ru
+||ad.mail.ru^
 ! Domains: mail.ru,auto.mail.ru,cloud.mail.ru,e.mail.ru,octavius.mail.ru,esports.mail.ru,games.mail.ru,go.mail.ru,health.mail.ru,hi-tech.mail.ru,horo.mail.ru,kino.mail.ru,lady.mail.ru,love.mail.ru,mailblog.mail.ru,minigames.mail.ru,my.mail.ru,news.mail.ru,otvet.mail.ru,pogoda.mail.ru,realty.mail.ru,touch.mail.ru,tv.mail.ru,ok.ru
 ! поддомены
 !
@@ -18040,6 +17936,7 @@ health.mail.ru##div[data-view="SlotView.mimic.240x400"]
 !
 dom.mail.ru###Rubric-root div[data-qa="ArticlesList"] > div[class]:not([data-qa="ArticleThumb"])
 !
+hi-tech.mail.ru##div[article-item-type="partnerslot"]
 hi-tech.mail.ru##div[class^="box box_block margin_top_"][class*=" rb_"][class*="js-smoky-end"]
 hi-tech.mail.ru##.pm-toolbar__banner_submenu
 hi-tech.mail.ru##.cols__inner > div.spring
@@ -18153,43 +18050,22 @@ youla.ru##.product_item--ad
 vfokuse.mail.ru##a[class^="rb-"][class*="branding"]
 !
 ! VK
-vk.com,vk.ru##div[role="feed"] > article:has(> div[data-testid^="post"] div[id^="subtitle-"] > div.vkuiFlex__host > div.vkuiRootComponent__host > div.vkuiFlex__host > div.vkuiRootComponent__host > span:not([aria-label]):not([data-testid="post-header-subtitle-geo"]))
-vk.com,vk.ru##.ConvoList__scrollbar-content > div[style]
-vk.com,vk.ru#?#body > div.vkuiRootComponent__host:has(> div[aria-describedby="onboarding_tooltip_content"]):contains(Яндекс Браузер)
+vk.com,vk.ru##div[role="feed"] > article:has(span[data-testid="post-header-subtitle"][data-role="label"] > span:empty + span:empty):has(a[data-post-click-type="post_owner_img"])
+vk.com,vk.ru#%#//scriptlet('json-prune-fetch-response', 'response.items.[-].type.[=].ads response.items.[-].type.[=].post_ads response.items.[-].post_type.[=].post_ads items.[-].type.[=].ads items.[-].type.[=].post_ads items.[-].post_type.[=].post_ads', '', 'newsfeed.get')
+vk.com,vk.ru##div[role="feed"] > article:has(> div[style] div._mk_vkFeed_iconWrap > img)
+vk.com,vk.ru###l_invite_menu_promo
+vk.com,vk.ru##.ConvoList__scrollbar-content > section.ConversationsBar--default
 vk.com,vk.ru###l_invite_promo
-vk.com,vk.ru##.vkuiBanner__host
-vk.com,vk.ru##div[role="feed"] > article:has(span[aria-label="Реклама"])
-vk.com,vk.ru##div[role="feed"] > article:has(span[class^="AdBlockProtector__noVisible--"])
-vk.com,vk.ru##div[role="feed"] > article:has(div.vkuiRootComponent__host > span.vkuiCaption__sizeYCompact > span)
-vk.com,vk.ru##section[class^="ImageBanner-module_"]
-vk.com,vk.ru#?##feed_rows > div[class="feed_row "]:has(.PostHeaderSubtitle__item:contains(Реклама в сообществе))
-vk.com,vk.ru###feed_rows > div[class="feed_row "]:has(div[class^="PostHeaderTitle "] > div.PostHeaderTitle__authorBlock span.PostHeaderTitle__authorName)
-vk.com,vk.ru###feed_rows > div[class^="feed_row"]:has(> div[class*="ads_block_data"])
-vk.com,vk.ru###feed_rows > div[class^="feed_row"]:has(> div.page_block > div._post_content div.ads_ad_snippet)
-vk.com,vk.ru###feed_rows > div[class^="feed_row"]:has(> div.page_block > div._post_content span.ads_ad_avatar)
-vk.com,vk.ru#?##feed_rows > div[class="feed_row "] > div.page_block > div._post_content div.ads_wall_text:upward(#feed_rows > div[class="feed_row "])
-vk.com,vk.ru#?##feed_rows > div[class="feed_row "] > div.page_block > div._post_content > div.ads_light_container:upward(#feed_rows > div[class="feed_row "])
 vk.com,vk.ru###ads_left
 vk.com,vk.ru###apps_ads_wrap
 vk.com,vk.ru###system_msg
 vk.com,vk.ru##div#left_ads
 vk.com,vk.ru##div[data-ad]
+! YB above the feed
+vk.com,vk.ru##div[data-testid="feed_main_container"] > div > section[data-feed-fpc-exclude]
 ! https://github.com/AdguardTeam/AdguardFilters/issues/198603#issuecomment-2683352478
-! Вероятно проблемное
-! vk.com,vk.ru#?##feed_rows > div[class^="feed_row"]:has(> div[class] .PostHeaderSubtitle:contains(/[Реклама]/))
-vk.com,vk.ru#%#//scriptlet('trusted-replace-xhr-response', '/banner:/g', '_banner:', 'feed')
 vk.com,vk.ru##.post_marked_as_ads
 vk.com,vk.ru##._ads_promoted_post
-! vk.com,vk.ru###feed_rows > div[class="feed_row "] > div[class^="feed_repost-"]:has(div[class="wall_marked_as_ads"])
-! vk.com,vk.ru##[class^="ads_ad_"]
-! vk.com,vk.ru##div[id^="postadsite_"]
-! vk.com,vk.ru###ads_special_promo_wrap
-! vk.com,vk.ru##div[data-ad-view]
-! vk.com,vk.ru##.post[data-ad]
-! vk.com,vk.ru##.ads_ads_news_wrap
-! vk.com,vk.ru##.wall_marked_as_ads
-! vk.com,vk.ru##.wall_marked_as_ads + div.published_sec_quote
-! vk.com,vk.ru##._ads_block_data_w
 !
 ! END: mail.ru
 !
@@ -18277,6 +18153,7 @@ woman.rambler.ru##.article__read-also
 woman.rambler.ru##div[class*="traffic-blocks"][class*="intresting"]
 !
 ||cpa-elements.rambler.ru/promo-gallery/sdk.js
+finance.rambler.ru##div[style^="min-height:"][style*="250px"]:has(> div[id^="capirs-"])
 finance.rambler.ru##div[id^="rambler-promo-gallery-"] ~ div[class]:not([id])
 finance.rambler.ru##.finance__partners
 finance.rambler.ru,auto.rambler.ru,news.rambler.ru,sport.rambler.ru,weekend.rambler.ru##.article__read-also
@@ -18445,6 +18322,8 @@ forum.ngs.ru##div[id^="div-hb-"]
 !
 ! ixbt.com
 ! new design
+ixbt.com##div[data-unit]
+ixbt.pro##div[data-adv-box]
 www.ixbt.com#$#.branding .main__container { margin-top: 0 !important; }
 www.ixbt.com##span[id^="tgb"]
 ixbt.games##.sidebar-c
@@ -18652,7 +18531,6 @@ adguard.info,adguard.com,adguard.app##.hello_from_adguard_ext
 ! https://github.com/AdguardTeam/AdguardFilters/issues/39998
 ! https://github.com/AdguardTeam/AdguardFilters/issues/29629
 ! https://github.com/AdguardTeam/AdguardFilters/issues/27033
-! https://forum.adguard.com/index.php?threads/28997/
 ! kodik.cc
 ! https://github.com/AdguardTeam/AdguardFilters/issues/16723
 ! https://github.com/AdguardTeam/AdguardFilters/issues/12971
@@ -19333,8 +19211,6 @@ tveda.ru#@#iframe[width="240"][height="400"]
 bestkaminy.ru#@#img[width="460"][height="60"]
 ! http://forum.adguard.com/showthread.php?10072
 @@||lizaalert.org/js/pop.js
-! https://github.com/AdguardTeam/ExperimentalFilter/issues/1862
-@@||winvideo.org/index.php?r=view/player$domain=m.glaz.tv
 ! https://github.com/AdguardTeam/ExperimentalFilter/issues/1823
 @@||fotovramku.ru/engine/ajax/$document
 ! vesti.ru - broken player (only Firefox with Extension)

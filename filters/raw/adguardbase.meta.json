@@ -2,10 +2,10 @@
   "id": "adguardbase",
   "title": "AdGuard Base",
   "sourceUrl": "https://filters.adtidy.org/extension/chromium-mv3/filters/2.txt",
-  "downloadedAt": "2026-10-17T23:18:58.319Z",
-  "version": "2.4.98.5",
-  "lastModified": "2026-10-17T22:09:03+00:00",
-  "sha256": "d164a3db1d3150555975c14aa278cdb96ce8dc55485abdb8ed430e63d40e5ccb",
-  "bytes": 7019196,
+  "downloadedAt": "2026-12-31T18:19:23.366Z",
+  "version": "2.5.15.52",
+  "lastModified": "2026-12-31T17:08:48+00:00",
+  "sha256": "baa4c9d7b2feff245374bb142e908f4f391a6ae16cf920b347180e0c84e351a8",
+  "bytes": 7377453,
   "license": "GPL-3.0-only"
 }

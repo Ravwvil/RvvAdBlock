@@ -1,9 +1,9 @@
 {
   "source": "https://publicsuffix.org/list/public_suffix_list.dat",
   "license": "MPL-2.0",
-  "version": "2026-10-16_23-32-13_UTC",
-  "commit": "2dbfce14c57bcea83fef2be3bdcb560667d7ef93",
-  "downloadedAt": "2026-10-17T23:18:50.085Z",
-  "sha256": "d805bffa0e2e203a8e27ca75c596e5b24ac096d11632904492115248e9ab9bd9",
-  "bytes": 338217
+  "version": "2026-12-23_14-22-00_UTC",
+  "commit": "fb7b2f6c14cfb03225337305b59adbc9a0fadc1e",
+  "downloadedAt": "2026-12-31T18:18:12.737Z",
+  "sha256": "1e517643606d13f3eff2f0b10e76e2617a257784f0737cd1e75e11134b6b52c7",
+  "bytes": 355944
 }

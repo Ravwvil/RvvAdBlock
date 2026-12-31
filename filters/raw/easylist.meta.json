@@ -2,10 +2,10 @@
   "id": "easylist",
   "title": "EasyList",
   "sourceUrl": "https://easylist.to/easylist/easylist.txt",
-  "downloadedAt": "2026-10-17T23:18:50.678Z",
-  "version": "202610172314",
-  "lastModified": "17 Oct 2026 23:14 UTC",
-  "sha256": "f9ad14174b74fc01e1b940670d7ab364993c77d146dc2f61aa21a18accfc13a1",
-  "bytes": 2186391,
+  "downloadedAt": "2026-12-31T18:19:03.987Z",
+  "version": "202612311808",
+  "lastModified": "31 Dec 2026 18:08 UTC",
+  "sha256": "0d21130a3155055858ebf20188b0f4adabd11ebb04502d50560e104ad3c307a9",
+  "bytes": 2287592,
   "license": "GPL-3.0-or-later OR CC-BY-SA-3.0"
 }

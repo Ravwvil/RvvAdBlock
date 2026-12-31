@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-06T05:27:36.493Z",
+  "checkedAt": "2026-12-31T18:20:53.304Z",
   "browser": "Chromium 153.0.0.0",
   "results": {
     "ci:(946|01|378X96-1|370-1|%D0%91%D0%B8%D0%B7%D0%BD%D0%B5%D1%81-%D0%BB%D0%B0%D0%BD%D1%87-1200-%D0%BD%D0%B0-500-%D0%BF%D0%BA%D1%81\\.-2|WhatsApp-Image-2020-08-12-at-12\\.59\\.32|WhatsApp-Image-2020-01-20-at-11\\.51\\.19|1200%D1%85100_%D0%90%D0%BD%D0%B3%D0%B0%D1%80%D1%81%D0%BA)\\.(gif|jpg|jpeg)": {
@@ -188,6 +188,9 @@
     "ci:\\.tv\\/[0-9a-z]{12}\\.js$": {
       "supported": true
     },
+    "ci:\\.ucoz\\.[a-z]+\\/\\?[a-zA-Z0-9%]+$": {
+      "supported": true
+    },
     "ci:\\/((referral-|adimage-temp-)[0-9]{19}\\.(gif|png))|(\\/imageproxy\\.php\\?.*\\/[a-z0-9]{8,12}\\.(gif|jpg))": {
       "supported": false,
       "reason": "memoryLimitExceeded"
@@ -274,6 +277,9 @@
       "supported": true
     },
     "ci:\\/\\d+\\.js$": {
+      "supported": true
+    },
+    "ci:\\/\\d{1,2}\\/[a-f0-9]{32}$": {
       "supported": true
     },
     "ci:\\/\\d{10}_[yads]{2}baner\\.png": {
@@ -409,6 +415,12 @@
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
+    "ci:^https:\\/\\/(?:[^\\/?#]+\\.)?pahe\\.ink\\/(?:[^?#0-9]*[0-9]){4}": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/(?:[^\\/?#]+\\.)?pahe\\.ink\\/[^?#]*\\.m?js": {
+      "supported": true
+    },
     "ci:^https:\\/\\/(?:cdn77\\.)?aj[0-9a-z]{2}\\d{2}\\.bid\\/[0-9a-z]{8}\\.js$": {
       "supported": true
     },
@@ -455,28 +467,25 @@
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
+    "ci:^https:\\/\\/[^\\/]+\\/[^?]": {
+      "supported": true
+    },
     "ci:^https:\\/\\/[a-z-]+\\.cdn-[a-z]\\.net\\/$": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]+\\.[a-z]+\\.[a-z]+\\/": {
       "supported": true
     },
     "ci:^https:\\/\\/[a-z0-9]{4,10}\\.tech\\/c\\/(?:[-a-z0-9]+\\.){1,3}js$": {
       "supported": true
     },
+    "ci:^https:\\/\\/[a-z0-9]{4,}\\.[a-z]+\\.com\\/.+\\.js\\?": {
+      "supported": true
+    },
     "ci:^https:\\/\\/[a-z]+\\.[a-z]+\\.com\\/api-integration\\/[a-z]+\\?[a-z]+=[a-z-0-9][a-z-0-9][a-z-0-9][a-z-0-9][a-z-0-9][a-z-0-9][a-z-0-9][a-z-0-9]-": {
       "supported": true
     },
-    "ci:^https:\\/\\/[a-z][a-z][a-z]+\\.[a-z][a-z]+\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9]+\\/": {
-      "supported": true
-    },
     "ci:^https:\\/\\/[a-z][a-z][a-z]+\\.[a-z][a-z]+\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]$": {
-      "supported": true
-    },
-    "ci:^https:\\/\\/[a-z][a-z][a-z]+\\.[a-z][a-z]+\\/cdn-cgi\\/": {
-      "supported": true
-    },
-    "ci:^https:\\/\\/[a-z][a-z][a-z]+\\.[a-z][a-z]+\\/cloud_theme\\/build\\/js\\/script\\.min\\.js": {
-      "supported": true
-    },
-    "ci:^https:\\/\\/[a-z][a-z][a-z]+\\.[a-z][a-z]+\\/links\\/go$": {
       "supported": true
     },
     "ci:^https:\\/\\/[a-z]\\.pussyspace\\.(com|net)\\/(yip?|xvs)\\/videos\\/20\\d{4}\\/\\d{2}\\/\\d+\\/(original|thumbs_\\d{2})\\/\\d{0,2}(\\(m=e[0-9A-Za-z]+(aaaa)?\\)\\(mh=[-_0-9A-Za-z]+\\))?\\d{0,2}\\.jpg$": {
@@ -500,10 +509,16 @@
     "ci:^https:\\/\\/[a-z]{10}\\.com": {
       "supported": true
     },
-    "ci:^https:\\/\\/[a-z]{32,}\\.pages\\.dev\\/[a-z]{32,}\\.js\\b": {
+    "ci:^https:\\/\\/[a-z]{3,}\\.[a-z]{7,}\\.[a-z]{2,4}\\/": {
       "supported": true
     },
-    "ci:^https:\\/\\/[a-z]{4,14}\\.[a-z]{3,4}\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]\\/": {
+    "ci:^https:\\/\\/[a-z]{3,}\\.[a-z]{7,}\\.[a-z]{2,4}\\/.{12,}": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/[a-z]{3,}\\.[a-z]{7,}\\.[a-z]{2,4}\\/.{15,}": {
+      "supported": true
+    },
+    "ci:^https:\\/\\/[a-z]{32,}\\.pages\\.dev\\/[a-z]{32,}\\.js\\b": {
       "supported": true
     },
     "ci:^https:\\/\\/[a-z]{6,13}\\.(cloud|xyz)\\/[A-Za-z0-9_-]{48}[A-Z]{3}$": {
@@ -536,7 +551,7 @@
     "ci:^https:\\/\\/audiocircuit\\.dk\\/wp-content\\/plugins\\/[a-z][a-z][a-z][a-z][a-z][a-z][a-z]([a-z][a-z])?\\/[a-z][a-z][a-z][a-z][a-z][a-z][a-z]([a-z][a-z])?\\.js\\?ver=": {
       "supported": true
     },
-    "ci:^https:\\/\\/bbs\\.[a-z0-9-]+\\.[cd][eo][ms]i?\\/[a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9]$": {
+    "ci:^https:\\/\\/bbs\\.[a-z0-9-]*xh[a-z0-9-]*\\.[cd][eo][ms]i?\\/[a-zA-Z0-9-][a-zA-Z0-9-][a-zA-Z0-9-][a-zA-Z0-9-][a-zA-Z0-9-]$": {
       "supported": true
     },
     "ci:^https:\\/\\/cdn\\.jsdelivr\\.net\\/npm\\/([a-z]|-|_){4,22}@latest\\/dist\\/script\\.min\\.js$": {
@@ -568,7 +583,11 @@
     "ci:^https:\\/\\/hunterscomics\\.com\\/wp-content\\/themes(\\/[a-f]{6}){2}\\.js\\?ver=": {
       "supported": true
     },
-    "ci:^https:\\/\\/intercelestial\\.com\\/[0-9a-f]+\\/[a-z]+\\.[0-9a-f]+\\.js": {
+    "ci:^https:\\/\\/intercelestial\\.com\\/\\?[\\w-]{1,30}=\\d{4,9}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "ci:^https:\\/\\/intercelestial\\.com\\/wp-includes\\/js\\/jquery\\/jquery(?:\\.min\\.js\\?ver=[0-9a-f]{10}$|-[0-9a-f]{8}\\.)": {
       "supported": true
     },
     "ci:^https:\\/\\/korea\\.epsilonsoft\\.to/[a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9].js$": {
@@ -646,12 +665,18 @@
     "ci:^https:\\/\\/x?1337x\\.(?:eu|g3g\\.sbs|gd|to|se|unblockit\\.name|st)\\/(?:css\\/)?(?:images\\/)?[0-9a-z]+\\.(?:gif|jpe?g|png)": {
       "supported": true
     },
+    "ci:^https:\\/\\/xgroovy\\.com\\/[a-zA-Z0-9]+\\/$": {
+      "supported": true
+    },
     "ci:^https:\\/\\/zefoy\\.com\\/[^\\/]+\\?": {
       "supported": true
     },
     "ci:^https?.*\\..*\\.ch\\/.*\\/(ad|adtech|pubblicita|adverts|ad-random|adSponsors|banner-ad|banman|native-ad|advertise|advert1|bg_ads|adengine|adspot|baseAd|coread)\\/.*\\/.*=.*&": {
       "supported": false,
       "reason": "memoryLimitExceeded"
+    },
+    "ci:^https?://(?:www\\.)?u-news\\.com\\.ua/[0-9a-f]{10}\\.js\\?[0-9]\\.[0-9]+$": {
+      "supported": true
     },
     "ci:^https?://([^.]+\\.)+[a-z]+\\.(?:biz|ru|space)/[a-z][/?][-a-z0-9_?&=]{5,45}$": {
       "supported": false,
@@ -741,11 +766,20 @@
     "ci:^https?:\\/\\/[0-9a-z]{13,14}\\.cloudfront\\.net\\/\\?[a-z]{3,5}=\\d{6}$": {
       "supported": true
     },
+    "ci:^https?:\\/\\/[^\\/]+\\/[g-z][0-9a-z]{11}\\/[0-9a-f]{10}(?:\\.js)?$": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/[^\\/]+\\/[g-z][0-9a-z]{11}\\/[a-z]+\\/(?:helpers[-_])?[0-9a-f]{10}[-_]": {
+      "supported": true
+    },
     "ci:^https?:\\/\\/[a-z0-9]+\\.rumormillnews\\.com\\/images\\/(make_my_day.JPG|banner3kevinremade.jpeg|banner3kevinremade.jpeg|africanfamily3.jpg|acm-homeworkshop.jpg)": {
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
     "ci:^https?:\\/\\/[a-z0-9]{5,15}\\.[a-z]{2,3}\\/5\\/\\d{6,7}(?:\\?_=\\d+|\\/\\??)?$": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/[a-z]{10,}\\.(cfd|click|cyou|online|pro|qpon|rest|shop|site|space|store|top|website|xyz)\\/\\d{6,}\\/\\d{6,}\\/[a-z]$": {
       "supported": true
     },
     "ci:^https?:\\/\\/[a-z]{6,12}\\.com\\/script\\/n[a-z]su\\.js$": {
@@ -812,10 +846,19 @@
     "ci:^https?:\\/\\/m\\.anysex\\.com\\/[a-zA-Z]{1,4}\\/[a-zA-Z]+\\.php$": {
       "supported": true
     },
+    "ci:^https?:\\/\\/pahe\\.ink\\/[0-9a-f]{10}\\/[0-9a-f]{8}-[bp]": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/pahe\\.ink\\/[0-9a-f]{5,12}\\/[0-9a-f]{5,12}-[a-z]": {
+      "supported": true
+    },
     "ci:^https?:\\/\\/picturelol\\.com\\/[a-z\\d]+\\.(js)$": {
       "supported": true
     },
     "ci:^https?:\\/\\/pov\\.spectrum\\.net\\/[a-zA-Z0-9]{14,}\\.js": {
+      "supported": true
+    },
+    "ci:^https?:\\/\\/refpa\\d+\\.com\\/": {
       "supported": true
     },
     "ci:^https?:\\/\\/s3\\.*\\.amazonaws\\.com\\/[a-f0-9]{45,}\\/[a-f,0-9]{8,10}$": {
@@ -1041,6 +1084,10 @@
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
+    "ci:will-mixen\\.de\\/wp-content\\/cache\\/min\\/1\\/[a-z0-9]{3,6}\\/[a-z0-9]{3,6}\\/[a-z0-9]{3,6}\\/.+\\.js\\?ver=": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
     "ci:wind10.ru\\/\\w*\\.js": {
       "supported": true
     },
@@ -1090,13 +1137,22 @@
     "cs:\\.cloudfront\\.net\\/\\?[a-z]{3,5}=\\d{6,7}$": {
       "supported": true
     },
-    "cs:\\.com\\/[0-9a-f]{9}\\.js\\?ver=": {
-      "supported": true
-    },
     "cs:\\.com\\/[0-9a-zA-Z]{5,8}\\.js$": {
       "supported": true
     },
+    "cs:\\.com\\/[_a-zA-Z0-9]+\\.js\\?": {
+      "supported": true
+    },
+    "cs:\\.com\\/[a-z0-9]+\\/": {
+      "supported": true
+    },
     "cs:\\.goplay\\.su\\/[a-z][0-9A-Za-z]{10,}\\/\\d{3,6}$": {
+      "supported": true
+    },
+    "cs:\\/([a-z0-9]{2,6}|s)\\/[a-z]{4}\\/[a-z0-9]{6}\\.js$": {
+      "supported": true
+    },
+    "cs:\\/[0-9a-z]{2,6}\\/[a-z]{4}\\/[0-9a-z]{6}\\.js$": {
       "supported": true
     },
     "cs:\\/[0-9a-z]{2}\\/[0-9a-f]{32}\\.js": {
@@ -1153,14 +1209,17 @@
     "cs:\\/wp-content\\/uploads(?:\\/[a-f]{6}){2}\\.js": {
       "supported": true
     },
-    "cs:\\/z-\\d{8}\\.js$": {
+    "cs:\\/z-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]\\.js$": {
       "supported": true
     },
     "cs:^https:\\/\\/(?:[a-z]{3,4}\\.)?[0-9a-z-]{6,}\\.(?:com|xyz)\\/script\\/(?:[-.0-9A-Za-z]+\\.)?[-0-9A-Za-z]{2,30}\\.js$": {
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
-    "cs:^https:\\/\\/([a-z]{2}|[a-z]{6,7})?\\.?[a-z]{7,14}\\.[a-z]{3,7}\\/[fgprst][0-9A-Za-z]{10,}\\/\\d{3,6}$": {
+    "cs:^https:\\/\\/([a-z]{2}|[a-z]{5,7})?\\.?[a-z]{7,14}\\.[a-z]{3,7}\\/[fgprst][0-9A-Za-z]{10,}\\/\\d{3,6}$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/([a-z]{2}|[a-z]{5,7})\\.[a-z]{7,14}\\.com\\/[rt][0-9A-Za-z]{10,16}\\/[A-Za-z]{4,5}(?:\\?|$)": {
       "supported": true
     },
     "cs:^https:\\/\\/(www\\.)?[a-z0-9-]+\\.[a-z]+(\\.[a-z]+)?\\/(?:analyticsdata|gemets|gtm[a-z]+|metrics|securegtm)\\/?$": {
@@ -1184,7 +1243,7 @@
     "cs:^https:\\/\\/[-0-9a-z]{4,7}.[a-z]{3,5}\\/js\\/responsive\\.js$": {
       "supported": true
     },
-    "cs:^https:\\/\\/[-0-9a-z]{5,}\\.(com|org)\\/\\d{1,2}\\/[0-9a-f]{23,}$": {
+    "cs:^https:\\/\\/[-0-9a-z]{4,}\\.(com|org)\\/\\d{1,2}\\/[0-9a-f]{23,}\\b": {
       "supported": true
     },
     "cs:^https:\\/\\/[-a-z0-9]+\\.[a-z]+\\/uploads(?:\\/[a-f]{6}){2}\\.js\\?ver=17\\d{8}$": {
@@ -1195,6 +1254,9 @@
       "reason": "memoryLimitExceeded"
     },
     "cs:^https:\\/\\/[-a-z]{8,}\\.com\\/[f-j][-0-9A-Z_a-z]{2,}\\/[0-9A-Za-z][-\\/0-9A-Z_a-z]{8,}$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/[0-9]+\\.b-cdn\\.net\\/w\\.js$": {
       "supported": true
     },
     "cs:^https:\\/\\/[0-9a-f]{10}\\.[0-9a-f]{10}\\.com\\/.*\\.js$": {
@@ -1211,11 +1273,11 @@
     "cs:^https:\\/\\/[0-9a-z-]{4,7}\\.(?:com|click|icu|net|shop)\\/js\\/responsive\\.js$": {
       "supported": true
     },
-    "cs:^https:\\/\\/[0-9a-z-]{5,}\\.(?:com|org)\\/\\d{1,2}\\/[0-9a-f]{32}$": {
+    "cs:^https:\\/\\/[0-9a-z-]{4,}\\.(?:com|org)\\/\\d{1,2}\\/[0-9a-f]{32}(?:\\?[a-z]+=\\d+)?$": {
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
-    "cs:^https:\\/\\/[0-9a-z-]{5,}\\.(com|org)\\/\\d{1,2}\\/[0-9a-f]{23,}$": {
+    "cs:^https:\\/\\/[0-9a-z-]{4,}\\.(com|org)\\/\\d{1,2}\\/[0-9a-f]{23,}\\b": {
       "supported": true
     },
     "cs:^https:\\/\\/[0-9a-z]*\\.?[0-9a-z]+\\.cfd\\/[a-z][0-9A-Za-z]{10,22}\\/(\\d{6}|[A-Za-z]{5})$": {
@@ -1234,10 +1296,13 @@
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
-    "cs:^https:\\/\\/[0-9a-z]{6,12}\\.(?:com|in)(?:\\/[a-z]{2,10}){1,3}$": {
+    "cs:^https:\\/\\/[0-9a-z]{6,12}\\.(?:com|de|in)(?:\\/[a-z]{2,10}){1,3}$": {
       "supported": true
     },
     "cs:^https:\\/\\/[0-9a-z]{6,12}\\.com(?:\\/[a-z]{2,10}){1,3}\\?id=\\d+$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/[0-9a-z]{6,12}\\.de(?:\\/[a-z]{2,10}){1,3}$": {
       "supported": true
     },
     "cs:^https:\\/\\/[0-9a-z]{6,12}\\.in(?:\\/[a-z]{2,10}){1,3}$": {
@@ -1288,25 +1353,16 @@
     "cs:^https:\\/\\/[a-z]{10,12}\\.com\\/[a-z\\/]{2,}\\?id=[12]\\d{6}$": {
       "supported": true
     },
-    "cs:^https:\\/\\/[a-z]{12,20}\\.com\\/script\\/[a-zA-Z0-9]+_[a-zA-Z0-9]+\\.js$": {
-      "supported": true
-    },
     "cs:^https:\\/\\/[a-z]{2,5}\\.[a-z]{10,14}\\.com\\/[a-zA-Z0-9]{10,16}\\/[a-zA-Z]{5,6}$": {
       "supported": true
     },
-    "cs:^https:\\/\\/[a-z]{2}\\.[a-z]{7,14}\\.com\\/[rt][0-9A-Za-z]{10,16}\\/[A-Za-z]{4,5}$": {
+    "cs:^https:\\/\\/[a-z]{2}\\.[a-z]{6,14}\\.com\\/[rt][0-9A-Za-z]{10,16}\\/[A-Za-z]{4,5}$": {
       "supported": true
     },
-    "cs:^https:\\/\\/[a-z]{2}\\.[a-z]{7,14}\\.com\\/[rt][0-9A-Za-z]{10,16}\\/[A-Za-z]{4,5}(?:\\?|$)": {
+    "cs:^https:\\/\\/[a-z]{2}\\.[a-z]{6,14}\\.shop\\/i[0-9A-Za-z]{10,16}\\/[A-Za-z]{4,5}": {
       "supported": true
     },
-    "cs:^https:\\/\\/[a-z]{2}\\.[a-z]{7,14}\\.com\\/[rt][0-9A-Za-z]{10,16}\\/\\d{3,6}(?:\\?|$)": {
-      "supported": true
-    },
-    "cs:^https:\\/\\/[a-z]{2}\\.[a-z]{7,14}\\.shop\\/i[0-9A-Za-z]{10,16}\\/[A-Za-z]{4,5}": {
-      "supported": true
-    },
-    "cs:^https:\\/\\/[a-z]{2}\\.[a-z]{7,14}\\.shop\\/i[0-9A-Za-z]{10,16}\\/[A-Za-z]{4,5}\\b": {
+    "cs:^https:\\/\\/[a-z]{2}\\.[a-z]{6,14}\\.shop\\/i[0-9A-Za-z]{10,16}\\/[A-Za-z]{4,5}\\b": {
       "supported": true
     },
     "cs:^https:\\/\\/[a-z]{3,5}\\.[a-z]{10,14}\\.top\\/[a-z]{10,16}\\/[a-z]{5,6}$": {
@@ -1315,21 +1371,17 @@
     "cs:^https:\\/\\/[a-z]{3,5}\\.[a-z]{10,14}\\.top\\/[a-z]{10,16}\\/[a-z]{5,6}(?:\\?d=\\d)?$": {
       "supported": true
     },
-    "cs:^https:\\/\\/[a-z]{3,}\\.[a-z]{7,}\\.com\\/[a-z]{3,}-[a-z]{3,}\\/[-_a-zA-Z0-9]{5,10}\\.js$": {
+    "cs:^https:\\/\\/[a-z]{3,6}\\.[a-z]+\\.[a-z]{2,5}\\/[a-z0-9]{3,6}\\/\\w{3,6}\\/[a-z0-9]{3,6}\\/.+\\.js$": {
       "supported": true
     },
-    "cs:^https:\\/\\/[a-z]{3,}\\.[a-z]{7,}\\.com\\/[a-z]{3,}-[a-z]{3,}\\/[a-zA-Z0-9-_]{5,10}\\.js$": {
+    "cs:^https:\\/\\/[a-z]{3,}\\.[a-z]{7,}\\.[a-z]{2,4}\\/([^\\/]+\\/)+[-_a-zA-Z0-9]{11,}$": {
       "supported": true
     },
-    "cs:^https:\\/\\/[a-z]{3,}\\.[a-z]{7,}\\.com\\/[a-z]{3,}\\/[a-f0-9]{8}\\.js$": {
+    "cs:^https:\\/\\/[a-z]{3,}\\.[a-z]{7,}\\.[a-z]{2,4}\\/([^\\/]+\\/)+[-_a-zA-Z0-9]{5,10}$": {
       "supported": true
     },
     "cs:^https:\\/\\/[a-z]{6,}\\.[a-z]{12,}\\.(?:cfd|cyou)\\/[a-z0-9]{1,2}\\/[a-zA-Z0-9]{6,}\\?[a-z0-9]{2,3}=ey": {
       "supported": true
-    },
-    "cs:^https:\\/\\/[a-z]{7,}\\.com\\/[a-z]{3,9}\\/[A-Za-z0-9_]{15,35}\\.js$": {
-      "supported": false,
-      "reason": "memoryLimitExceeded"
     },
     "cs:^https:\\/\\/[a-z]{8,12}\\.com\\/en\\/(?:[a-z]{2,10}\\/){0,2}[a-z]{2,}\\?(?:[a-z]+=[^&=?\\s]*?&)*?id=[12]\\d{6}": {
       "supported": true
@@ -1343,7 +1395,7 @@
     "cs:^https:\\/\\/acscdn\\.com\\/script\\/(?:aclib|atg|compatibility|ippg|suv4|ut)\\.js\\??(?:cb=\\d{13})?$": {
       "supported": true
     },
-    "cs:^https:\\/\\/anime\\.uniquestream\\.net\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]\\.js$": {
+    "cs:^https:\\/\\/anime\\.uniquestream\\.net\\/[a-z0-9]{8}\\.js$": {
       "supported": true
     },
     "cs:^https:\\/\\/cdn77\\.pornoxo\\.com\\/pxo\\/www\\/js-v[.0-9]+\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]\\.min\\.js": {
@@ -1354,6 +1406,9 @@
       "reason": "memoryLimitExceeded"
     },
     "cs:^https:\\/\\/cine\\.su\\/[a-z0-9]{16}\\.js$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/coincodex\\.com\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]\\/$": {
       "supported": true
     },
     "cs:^https:\\/\\/cs\\d{3}\\.\\w+\\.com\\/cscript\\/\\d{3}\\/[\\w\\d]+\\.js$": {
@@ -1369,6 +1424,9 @@
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
+    "cs:^https:\\/\\/hitcast\\.st\\/[a-zA-Z0-9]{8}\\.js$": {
+      "supported": true
+    },
     "cs:^https:\\/\\/ik\\.imagekit\\.io\\/[a-z0-9]+\\/[a-zA-Z0-9_]+\\.(jpg|png)\\?updatedAt=": {
       "supported": true
     },
@@ -1381,10 +1439,22 @@
     "cs:^https:\\/\\/loader\\.[-0-9a-z]+\\.[a-z][a-z][a-z]?\\/script\\/www\\.[-0-9a-z]+\\.js$": {
       "supported": true
     },
+    "cs:^https:\\/\\/pahe\\.ink\\/[-a-z0-9\\/]+$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/streamhls\\.to\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]\\.js$": {
+      "supported": true
+    },
     "cs:^https:\\/\\/strumyk\\.net\\/assets\\/[0-9]+.js$": {
       "supported": true
     },
-    "cs:^https:\\/\\/vidzy\\.org\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]\\.js$": {
+    "cs:^https:\\/\\/uqload\\.[a-z]+\\/[a-z0-9][a-z0-9][a-z0-9]+\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9]+\\.js": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/vidbox\\.[a-z]+\\/[a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9]\\.js\\?_=": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/vidzy\\.org\\/[a-z0-9]{8}\\.js$": {
       "supported": true
     },
     "cs:^https:\\/\\/www\\.[0-9a-z-]{6,}\\.xyz\\/script\\/[-.0-9A-Za-z]+\\.[A-Za-z-]{2,30}\\.js$": {
@@ -1404,17 +1474,19 @@
     "cs:^https:\\/\\/www\\.[a-z]{8,16}\\.com\\/(?:[a-zA-Z]{1,6}\\/){0,2}[a-z]{5,11}\\.min\\.js$": {
       "supported": true
     },
-    "cs:^https:\\/\\/www\\.igorslab\\.de\\/(?:[0-9a-z-]{7,}\\/)+A[\\/0-9A-Z_a-z-]{100,}(?:[0-9a-z-]{7,}\\/)*$": {
-      "supported": false,
-      "reason": "memoryLimitExceeded"
-    },
-    "cs:^https:\\/\\/www\\.igorslab\\.de\\/wp-content\\/themes\\/igor\\/js\\/jquery-\\d\\.\\d{1,2}\\.\\d{1,2}\\.min\\.js\\?ver=": {
-      "supported": true
-    },
     "cs:^https:\\/\\/www\\.locopelis\\.com\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]\\.js$": {
       "supported": true
     },
+    "cs:^https:\\/\\/www\\.locopelis\\.com\\/[a-z0-9]{6}\\.js$": {
+      "supported": true
+    },
     "cs:^https:\\/\\/www\\.thesun\\.co\\.uk\\/[0-9a-z]{32}\\.js$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/www\\.up-4ever\\.net\\/assets\\/js\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]\\.js$": {
+      "supported": true
+    },
+    "cs:^https:\\/\\/www\\.upday\\.com\\/[a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9][a-z0-9]\\.js$": {
       "supported": true
     },
     "cs:^https?:\\/\\/(?:[a-z]{2}\\.)?[a-z]{7,14}\\.[a-z]{3,7}\\/[a-z][0-9A-Za-z]{10,}\\/\\d{4,6}$": {
@@ -1423,12 +1495,15 @@
     "cs:^https?:\\/\\/(?:www\\.|pl\\d+\\.)?[-0-9a-z]{5,}\\.(com|org)\\/(?:[0-9a-f]{2}\\/){3}[0-9a-f]+\\.js": {
       "supported": true
     },
-    "cs:^https?:\\/\\/([a-z]{2}|[a-z]{6,7})?\\.?[a-z]{6,14}\\.[a-z]{3,7}\\/[a-z][0-9A-Za-z]{10,}\\/\\d{3,6}(?:\\?|$)": {
+    "cs:^https?:\\/\\/([a-z]{2}|[a-z]{5,7})?\\.?[a-z]{6,14}\\.[a-z]{3,7}\\/[a-z][0-9A-Za-z]{10,}\\/\\d{3,6}(?:\\?|$)": {
       "supported": true
     },
     "cs:^https?:\\/\\/[-a-z]{5,13}\\.[a-z]{3,6}\\/[0-9a-h]{1,17}\\?[0-9a-zA-Z]{1,22}=[%0-9a-zA-Z]{200,1300}": {
       "supported": false,
       "reason": "syntaxError"
+    },
+    "cs:^https?:\\/\\/[-a-z]{6,}\\.(?:com?|info|pro|xyz)\\/[a-d][-.\\/A-Z_a-z][DHWXm][-.\\/A-Z_a-z][59FVZ][-.\\/A-Z_a-z][6swyz][-.\\/A-Z_a-z][-\\/0-9A-Z_a-z][-.\\/A-Z_a-z][-\\/0-9A-Z_a-z]+$": {
+      "supported": true
     },
     "cs:^https?:\\/\\/[-a-z]{6,}\\.(?:com?|info|pro|xyz)\\/[a-d][-.\\/A-Z_a-z][DHWXm][-.\\/A-Z_a-z][59FVZ][-.\\/A-Z_a-z][6swyz][-.\\/A-Z_a-z][-\\/0-9A-Z_a-z][-.\\/A-Z_a-z][-\\/0-9A-Z_a-z]+(?:$|\\?)": {
       "supported": true
@@ -1458,6 +1533,50 @@
       "supported": false,
       "reason": "memoryLimitExceeded"
     },
+    "cs:^https?:\\/\\/[a-z-]{7,}\\.buzz\\/[+\\/0-9a-zA-Z]{140,400}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:^https?:\\/\\/[a-z-]{7,}\\.buzz\\/[+\\/0-9a-zA-Z]{400,1000}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:^https?:\\/\\/[a-z-]{7,}\\.com\\/[+\\/0-9a-zA-Z]{19,}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:^https?:\\/\\/[a-z-]{7,}\\.info\\/[+\\/0-9a-zA-Z]{140,400}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:^https?:\\/\\/[a-z-]{7,}\\.info\\/[+\\/0-9a-zA-Z]{400,1000}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:^https?:\\/\\/[a-z-]{7,}\\.lol\\/[+\\/0-9a-zA-Z]{140,400}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:^https?:\\/\\/[a-z-]{7,}\\.lol\\/[+\\/0-9a-zA-Z]{400,1000}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:^https?:\\/\\/[a-z-]{7,}\\.one\\/[+\\/0-9a-zA-Z]{140,400}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:^https?:\\/\\/[a-z-]{7,}\\.one\\/[+\\/0-9a-zA-Z]{400,1000}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:^https?:\\/\\/[a-z-]{7,}\\.xyz\\/[+\\/0-9a-zA-Z]{140,400}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
+    "cs:^https?:\\/\\/[a-z-]{7,}\\.xyz\\/[+\\/0-9a-zA-Z]{400,1000}$": {
+      "supported": false,
+      "reason": "memoryLimitExceeded"
+    },
     "cs:^https?:\\/\\/[a-z0-9]{5,15}\\.(?:com|net)\\/tag\\.min\\.js$": {
       "supported": true
     },
@@ -1469,50 +1588,6 @@
     },
     "cs:^https?:\\/\\/[a-z]{5,7}\\.com\\/script\\/[-_0-9A-Za-z]+(\\.min)?\\.js$": {
       "supported": true
-    },
-    "cs:^https?:\\/\\/[a-z]{7,}\\.buzz\\/[+\\/0-9a-zA-Z]{140,400}$": {
-      "supported": false,
-      "reason": "memoryLimitExceeded"
-    },
-    "cs:^https?:\\/\\/[a-z]{7,}\\.buzz\\/[+\\/0-9a-zA-Z]{400,1000}$": {
-      "supported": false,
-      "reason": "memoryLimitExceeded"
-    },
-    "cs:^https?:\\/\\/[a-z]{7,}\\.com\\/[+\\/0-9a-zA-Z]{19,}$": {
-      "supported": false,
-      "reason": "memoryLimitExceeded"
-    },
-    "cs:^https?:\\/\\/[a-z]{7,}\\.info\\/[+\\/0-9a-zA-Z]{140,400}$": {
-      "supported": false,
-      "reason": "memoryLimitExceeded"
-    },
-    "cs:^https?:\\/\\/[a-z]{7,}\\.info\\/[+\\/0-9a-zA-Z]{400,1000}$": {
-      "supported": false,
-      "reason": "memoryLimitExceeded"
-    },
-    "cs:^https?:\\/\\/[a-z]{7,}\\.lol\\/[+\\/0-9a-zA-Z]{140,400}$": {
-      "supported": false,
-      "reason": "memoryLimitExceeded"
-    },
-    "cs:^https?:\\/\\/[a-z]{7,}\\.lol\\/[+\\/0-9a-zA-Z]{400,1000}$": {
-      "supported": false,
-      "reason": "memoryLimitExceeded"
-    },
-    "cs:^https?:\\/\\/[a-z]{7,}\\.one\\/[+\\/0-9a-zA-Z]{140,400}$": {
-      "supported": false,
-      "reason": "memoryLimitExceeded"
-    },
-    "cs:^https?:\\/\\/[a-z]{7,}\\.one\\/[+\\/0-9a-zA-Z]{400,1000}$": {
-      "supported": false,
-      "reason": "memoryLimitExceeded"
-    },
-    "cs:^https?:\\/\\/[a-z]{7,}\\.xyz\\/[+\\/0-9a-zA-Z]{140,400}$": {
-      "supported": false,
-      "reason": "memoryLimitExceeded"
-    },
-    "cs:^https?:\\/\\/[a-z]{7,}\\.xyz\\/[+\\/0-9a-zA-Z]{400,1000}$": {
-      "supported": false,
-      "reason": "memoryLimitExceeded"
     },
     "cs:^https?:\\/\\/[a-z]{8,15}\\.top(\\/(?:\\d{1,5}|0NaN|articles?|browse|index|movie|news|pages?|static|view|web|wiki)){1,4}(?:\\.html|\\/)$": {
       "supported": false,

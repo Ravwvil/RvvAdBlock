@@ -2,10 +2,10 @@
   "id": "rucounters",
   "title": "RU AdList: Counters",
   "sourceUrl": "https://easylist-downloads.adblockplus.org/cntblock.txt",
-  "downloadedAt": "2026-10-17T23:18:56.777Z",
-  "version": "202610172311",
-  "lastModified": "17 Oct 2026 23:11 UTC",
-  "sha256": "bea2b536a6b19cfd5d6d6ce297a204dda80c799302482286ff39c9fbe0580376",
-  "bytes": 82901,
+  "downloadedAt": "2026-12-31T18:19:14.839Z",
+  "version": "202612311812",
+  "lastModified": "31 Dec 2026 18:12 UTC",
+  "sha256": "7d6bd1e140fd979cff780fd9e471a614cf8aa9d68abb07c89de5f0222668c087",
+  "bytes": 83917,
   "license": "CC-BY-3.0"
 }

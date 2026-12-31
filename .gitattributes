@@ -1,6 +1,7 @@
 * text=auto eol=lf
 *.png binary
-# Исходники списков храним байт-в-байт, как скачаны (sha256 в .meta.json — от этих байтов)
-filters/raw/*.txt -text
+# Удаление концевых пробелов поставщика нарушает SHA-256. Списки и vendor
+# храним байт-в-байт, к собственным исходникам это исключение не применяется.
+filters/raw/*.txt -text whitespace=-blank-at-eol
 # Чужой код храним байт-в-байт: сборка сверяет sha256 из meta.json каждого каталога vendor/
-vendor/** -text
+vendor/** -text whitespace=-blank-at-eol

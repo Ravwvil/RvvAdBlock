@@ -1,8 +1,8 @@
-! Checksum: pr4gQToka/dJfRRV0mFo3w
+! Checksum: +gttmBvd/TRaZOHl3U9ABQ
 ! Title: AdGuard URL Tracking filter
 ! Description: Filter that enhances privacy by removing tracking parameters from URLs.
-! Version: 2.0.14.73
-! TimeUpdated: 2026-10-16T16:13:17+00:00
+! Version: 2.0.14.96
+! TimeUpdated: 2026-12-31T05:09:07+00:00
 ! Expires: 10 days (update frequency)
 ! Homepage: https://github.com/AdguardTeam/AdGuardFilters
 ! License: https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE
@@ -384,6 +384,8 @@ $removeparam=utm_viz_id
 $removeparam=utm_source_code
 $removeparam=utm_campaign_name
 $removeparam=utm_journey_id
+! https://github.com/AdguardTeam/AdguardFilters/issues/249209
+$removeparam=googsrc
 ! https://support.google.com/google-ads/answer/13327296
 $removeparam=gad_campaignid
 $removeparam=gad_source
@@ -521,6 +523,55 @@ $denyallow=tradedoubler.com,removeparam=tduid
 ! Good: ||example.org^$removeparam=cx
 ! Bad: ||example.org^$xmlhttprequest,redirect=noopvast-3.0 (for instance, should be in specific.txt)
 !
+! https://github.com/AdguardTeam/AdguardFilters/issues/251001
+||rakuten.co.jp^$removeparam=rtg
+! bhg.com
+||bhg.com^$removeparam=hid
+||bhg.com^$removeparam=did
+||bhg.com^$removeparam=lctg
+||bhg.com^$removeparam=bvee
+||bhg.com^$removeparam=lr_input
+! homes.co.jp
+||homes.co.jp^$removeparam=referral_content
+! flugladen.de booking
+||flugladen.de/checkout/metalanding$removeparam=subch
+||flugladen.de/checkout/metalanding$removeparam=flow
+||flugladen.de/checkout/metalanding$removeparam=upsell
+||flugladen.de/checkout/metalanding$removeparam=ecmp
+||flugladen.de/checkout/metalanding$removeparam=cmp
+||flugladen.de/checkout/metalanding$removeparam=af
+||flugladen.de/checkout/metalanding$removeparam=ci
+! https://github.com/AdguardTeam/AdguardFilters/issues/246953
+||speedtest.ru^$removeparam=from
+! zhihu.com
+||zhihu.com^$removeparam=share_code
+||zhihu.com^$removeparam=utm_psn
+! check24.de searching for article
+||check24.de/suche/?q$removeparam=source
+! https://github.com/AdguardTeam/AdguardFilters/issues/246385
+||euronews.com^$removeparam=webPushId
+! https://github.com/AdguardTeam/AdguardFilters/issues/246067
+||trck.norisbank.de/click.php$removeparam=s_id
+||trck.norisbank.de/click.php$removeparam=kidc
+||trck.norisbank.de/click.php$removeparam=kid
+||dkb.de^$removeparam=referer
+||aktionen.consorsbank.de^$removeparam=partnerId
+||aktionen.consorsbank.de^$removeparam=aid
+||aktionen.consorsbank.de^$removeparam=cid
+||aktionen.consorsbank.de^$removeparam=trid
+! https://github.com/AdguardTeam/AdguardFilters/issues/246011
+||1xlite-12669.pro^$removeparam=tag
+||1xlite-12669.pro^$removeparam=pb
+||1xlite-12669.pro^$removeparam=click_id
+||1xlite-12669.pro^$removeparam=r
+! https://github.com/AdguardTeam/AdguardFilters/issues/245728
+||auto.de^$removeparam=source
+||auto.de^$removeparam=medium
+||auto.de^$removeparam=campaign
+||auto.de^$removeparam=adgroupid
+! x.com "copy link" tracking parameters
+||x.com^$removeparam=a
+||x.com^$removeparam=s
 ! https://github.com/DandelionSprout/adfilt/discussions/163#discussioncomment-18913186
 ||wayground.com^$removeparam=source
 ! https://github.com/AdguardTeam/AdguardFilters/issues/243890
@@ -601,8 +652,6 @@ $denyallow=tradedoubler.com,removeparam=tduid
 ||oita-press.co.jp^$removeparam=yh
 ! https://github.com/AdguardTeam/AdguardFilters/issues/241759
 ||eiga.com^$removeparam=cid
-! https://github.com/DandelionSprout/adfilt/discussions/163#discussioncomment-18457419
-||instagram.com^$removeparam=click_source
 ! https://github.com/DandelionSprout/adfilt/discussions/163#discussioncomment-18440787
 ||yahoo.com^$removeparam=src
 ! https://github.com/AdguardTeam/AdguardFilters/issues/241634
@@ -626,10 +675,12 @@ $denyallow=tradedoubler.com,removeparam=tduid
 ||newsdig.tbs.co.jp^$removeparam=ex_id
 ! "display" is in links on YahooJP
 ||jprime.jp^$removeparam=from
+! https://github.com/DandelionSprout/adfilt/discussions/163#discussioncomment-19165408
 ! https://github.com/DandelionSprout/adfilt/discussions/163#discussioncomment-18425054
-||ck12.org^$document,removeparam=referrer
-||ck12.org^$document,removeparam=_eid
-||ck12.org^$document,removeparam=_mid
+||ck12.org^$removeparam=refcode
+||ck12.org^$removeparam=referrer
+||ck12.org^$removeparam=_eid
+||ck12.org^$removeparam=_mid
 ! https://github.com/AdguardTeam/AdguardFilters/issues/241319
 ||newspicks.com^$removeparam=invoker
 ! https://github.com/AdguardTeam/AdguardFilters/issues/240828
@@ -962,8 +1013,6 @@ ref=shadcn.com^$removeparam=ref
 ||urban-vpn.com^$removeparam=cid
 ! https://carviewform.yahoo.co.jp/kaitori/?src=kuruma_news__kaitorisatei_button
 ||carviewform.yahoo.co.jp^$removeparam=src
-! https://github.com/AdguardTeam/AdguardFilters/issues/219694
-||mynoise.net^$removeparam=l
 ! https://github.com/AdguardTeam/AdguardFilters/issues/219079
 ||kaigonoshigoto.jp^$removeparam=scid
 ! coco.fun
@@ -1009,7 +1058,7 @@ ref=shadcn.com^$removeparam=ref
 ! https://github.com/AdguardTeam/AdguardFilters/issues/218447
 ||research-panel.jp^$removeparam=AID
 ! https://github.com/AdguardTeam/AdguardFilters/issues/218530
-||status.medium.com^$removeparam=source
+||medium.com^$removeparam=source
 ! https://github.com/AdguardTeam/AdguardFilters/issues/218452
 ||sonybank.jp^$removeparam=kid
 ||sonybank.jp^$removeparam=cid
@@ -1385,7 +1434,6 @@ $removeparam=xmt,domain=threads.com|threads.net
 ||airvpn.org^$removeparam=referred_by
 ! protonvpn.com, proton.me
 ||protonvpn.com^$removeparam=url_id
-||protonvpn.com^$removeparam=plan
 ||protonvpn.com^$removeparam=ref
 ||go.getproton.me^$removeparam=aff_c
 ! https://github.com/AdguardTeam/AdguardFilters/issues/216723
@@ -2100,8 +2148,12 @@ $removeparam=from,domain=doujinnomori.com|shinshi-manga.net|echiman.com|dojin-na
 ||slickdeals.net/*&sdtrk=$removeparam=sdtrk
 ! https://github.com/AdguardTeam/AdguardFilters/issues/167158
 ||beacon-recommend.tower.jp^$removeparam=tracking_id
+!
+! https://github.com/AdguardTeam/AdguardFilters/issues/246147
+||kinopoisk.ru^$removeparam=socialAlias
 ! https://github.com/AdguardTeam/AdguardFilters/issues/166502
 ||kinopoisk.ru^$removeparam=from_block
+!
 ! https://github.com/AdguardTeam/AdguardFilters/issues/166917
 ||bizhint.jp^$removeparam=trcd
 ! https://github.com/AdguardTeam/AdguardFilters/issues/166582
@@ -2871,6 +2923,8 @@ $removeparam=clid,domain=adguard-vpn.*|adguardvpn-help.*
 ! https://github.com/AdguardTeam/AdguardFilters/issues/126395
 ||netflix.com^$removeparam=trackId
 ||netflix.com^$removeparam=tctx
+! https://github.com/AdguardTeam/AdguardFilters/issues/250807
+||netflix.com^$removeparam=trkid
 ! georiot.com
 ||target.georiot.com/Proxy.ashx$removeparam=tsid
 ! https://github.com/AdguardTeam/AdguardFilters/issues/126227
@@ -3354,10 +3408,25 @@ $removeparam=a_aid,domain=expressvpn.com|vpnarea.com|wook.pt|affiliate.privatevp
 ! kohls.com - counter
 ||kohls.com^$removeparam=CID
 ! instagram.com - share tracking
+||instagram.com^$removeparam=igsi
+||instagram.com^$removeparam=ndid
+||instagram.com^$removeparam=dlrf
+||instagram.com^$removeparam=psln
+||instagram.com^$removeparam=cplk
+||instagram.com^$removeparam=rpxt
+||instagram.com^$removeparam=srtk
+||instagram.com^$removeparam=obrf
+||instagram.com^$removeparam=xtok
+||instagram.com^$removeparam=mdxt
+||instagram.com^$removeparam=exln
+||instagram.com^$removeparam=vrfl
 ||instagram.com^$removeparam=stkn
 ||instagram.com^$removeparam=ig_rid
 ||instagram.com^$removeparam=igsh
 $removeparam=igshid,domain=instagram.com|threads.com|threads.net
+! https://github.com/DandelionSprout/adfilt/discussions/163#discussioncomment-18457419
+||instagram.com^$removeparam=click_source
+!
 ! https://github.com/AdguardTeam/AdguardFilters/issues/89768
 ||mediamarkt.com.tr^$removeparam=rbtc
 ! https://github.com/AdguardTeam/AdguardFilters/issues/90055
@@ -3489,10 +3558,8 @@ $removeparam=search_domain,domain=ya.ru|yandex.*
 ||google.*/search$removeparam=sca_esv
 ||google.*/search$removeparam=sclient
 ||google.*/search$removeparam=ved
-||google.*/search$removeparam=oq
 ||google.*/search$removeparam=oe
 ||google.*/websearch$removeparam=visit_id
-||google.*/search$removeparam=sa
 ||google.*/search$removeparam=source
 ||google.*/search$removeparam=aqs
 ||google.*/search$removeparam=sourceid
@@ -3502,7 +3569,6 @@ $removeparam=search_domain,domain=ya.ru|yandex.*
 ||google.*/search$removeparam=uds
 ||google.*/search$removeparam=fbs
 ||google.*/search$removeparam=iflsig
-||google.*/search$removeparam=sstk
 ||google.*/webhp$removeparam=sca_esv
 ||google.*/webhp$removeparam=ved
 ||google.*/maps$removeparam=sca_esv
@@ -3561,6 +3627,17 @@ $removeparam=asc_campaign,domain=aboutamazon.com|amazon.*|amzn.to
 $removeparam=asc_refurl,domain=aboutamazon.com|amazon.*|amzn.to
 $removeparam=asc_source,domain=aboutamazon.com|amazon.*|amzn.to
 !
+! https://github.com/AdguardTeam/AdguardFilters/issues/249999
+||amazon.*$removeparam=mcid
+||amazon.*$removeparam=hvpos
+||amazon.*$removeparam=hvpone
+||amazon.*$removeparam=hvptwo
+||amazon.*$removeparam=hvdvcmdl
+||amazon.*$removeparam=hvlocint
+||amazon.*$removeparam=hvcampaign
+||amazon.*$removeparam=hvocijid
+||amazon.*$removeparam=hvexpln
+||amazon.*$removeparam=content-id
 ||amazon.*/stores/$removeparam=lp_asin
 ||amazon.*/stores/$removeparam=store_ref
 ||amazon.*&linkCode=*&tag=*&linkId=$removeparam=crid
@@ -3666,6 +3743,8 @@ $removeparam=ns_linkname,domain=bbc.com|bbc.co.uk
 $removeparam=ns_fee,domain=bbc.com|bbc.co.uk
 ! insider.office.com
 ||office.com^$removeparam=ocid
+! https://github.com/AdguardTeam/AdguardFilters/issues/244936
+||business.x.com^$removeparam=ref
 ! Embedded tweets
 $removeparam=refsrc,domain=twitter.com|x.com
 $removeparam=ref_src,domain=twitter.com|x.com

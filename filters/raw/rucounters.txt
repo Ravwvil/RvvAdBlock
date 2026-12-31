@@ -1,14 +1,14 @@
 [Adblock Plus 2.0]
-! Checksum: aWz2syw0B0macgsbxq7c3Q
-! Version: 202610172311
+! Checksum: Cl82iPJWnintoEZAWJ75Ng
+! Version: 202612311812
 ! Title: RU AdList: Counters
-! Last modified: 17 Oct 2026 23:11 UTC
+! Last modified: 31 Dec 2026 18:12 UTC
 ! Expires: 1 days (фильтр обновляется автоматически каждые 2 дня)
 ! Homepage: https://forums.lanik.us/viewforum.php?f=102
 !
 !
 ! *** ruadlist:cntblock.txt ***
-! Last modified: Tue, 13 Oct 2026 16:00:24 +0000
+! Last modified: Wed, 30 Dec 2026 08:41:37 +0000
 !
 ! Дополнительный список фильтров RU Adlist: Counters
 ! Лицензия CC-BY: http://creativecommons.org/licenses/by/3.0/
@@ -81,6 +81,7 @@
 /adlogger_tracker.js?
 /admp-tc.
 /analytics/targetPixel?campaignId=
+/api/track|$third-party,xmlhttprequest
 /atlas/metrics
 /awstats_misc_tracker.
 /b/ss/*?aqb=1&ndh=
@@ -191,7 +192,7 @@ _pagespeed_beacon?
 ||ru/cnt/?
 ||ru/count/$domain=~yandex.by|~yandex.kz|~yandex.ru|~yandex.uz
 ||ru/img.php?id
-||ru/stat/$domain=~allsocial.ru|~barcodes.olegon.ru|~be1.ru|~metrika.yandex.ru|~mobtop.ru|~proships.ru|~sms-track.ru|~sports.ru|~textovod.com|~wordstat.yandex.ru
+||ru/stat/$domain=~allsocial.ru|~barcodes.olegon.ru|~be1.ru|~championat.com|~championat.ru|~metrika.yandex.ru|~mobtop.ru|~proships.ru|~sms-track.ru|~sports.ru|~textovod.com|~wordstat.yandex.ru
 ||su/stat/
 ||ua/stat/$domain=~fotomag.com.ua
 !
@@ -463,6 +464,7 @@ _pagespeed_beacon?
 ||dmtracker.com^$third-party
 ||dnn506yrbagrg.cloudfront.net^
 ||doubleclick.net/pixel?
+||dtcoll.gotoshop.ua^$third-party
 ||dtm-dre.platform.hicloud.com/download/web/dtm.js
 ||dtscout.com^$third-party
 ||du4rq1xqh3i1k.cloudfront.net^
@@ -491,6 +493,7 @@ _pagespeed_beacon?
 ||feedburner.com/~r/
 ||feedjit.com^$third-party
 ||feedsportal.com/c/
+||fenixplay.xyz/api/stats/event
 ||fghtem.com^$third-party
 ||fitanalytics.com^$third-party
 ||flashb.id^$third-party
@@ -514,6 +517,7 @@ _pagespeed_beacon?
 ||g.ivi.ru/track|$xmlhttprequest
 ||gaug.es^$third-party
 ||gc.onliner.by/assets/conversion.*.js
+||gc.onliner.by/js/mediameter/counter.js
 ||gcmsite.ru/?pg=stat&
 ||gdeslon.ru^$third-party
 ||gemius.pl^$third-party
@@ -615,11 +619,14 @@ _pagespeed_beacon?
 ||iplookup.vvdev.ru^$third-party
 ||iportal.ru/static/mediadash/tracker.iife.min.js
 ||irecommend.ru^*superstat/
+||ixbt.com/api/prism/
 ||ixbt.pro/api/_brimp/
 ||j.uralweb.ru/
 ||jitsu.foxford.ru/api/s/s2s/batch|$ping
 ||jitsu.ixbt.com^
+||jitsu.ixbt.games^
 ||jitsu.ixbt.site^
+||jitsu.www1.ru^
 ||join.com.ua/count.cgi?
 ||journal-bt.wildberries.ru^$domain=~journal-bt.wildberries.ru
 ||jsblom.com^$third-party
@@ -687,6 +694,7 @@ _pagespeed_beacon?
 ||mediator.mail.ru^$domain=~mediator.mail.ru
 ||meduza.io/stat/
 ||megaindex.ru/?$third-party
+||metrics-web.help^$third-party
 ||metrics.aviasales.ru^
 ||metrika-informer.com^$third-party
 ||metrika.myseldon.com^
@@ -727,7 +735,6 @@ _pagespeed_beacon?
 ||nagval.ru^$third-party
 ||nanostatistics.net^$third-party
 ||narod.kz/img.php?
-||nbc.rt.com/nbc/*/|$xmlhttprequest,domain=russian.rt.com
 ||nedstatbasic.net^$third-party
 ||net.kg/img.php?id=
 ||newrelic.com^$third-party
@@ -920,7 +927,7 @@ _pagespeed_beacon?
 ||static.analytics-site.com^$third-party
 ||static.cloudflareinsights.com/beacon.min.js
 ||static.criteo.net^$third-party,domain=~novayagazeta.ru
-||static.gazeta.ru/*/js/block_counter.
+||static.gazeta.ru/*/js/block_counter
 ||static.gazeta.ru/*/js/noindex/$script
 ||static.olx.*/js/newrelic.js
 ||static.olx.*/js/tracking/
@@ -936,6 +943,7 @@ _pagespeed_beacon?
 ||stats.1internet.tv^
 ||stats.alice.by^$third-party
 ||stats.avito.ru/
+||stats.drozd.red^$third-party
 ||stats.g.doubleclick.net^
 ||stats.indextools.com^
 ||stats.internet-yadro.com^
@@ -1050,7 +1058,6 @@ _pagespeed_beacon?
 ||veon-analytics.digital.medallia.eu^$third-party
 ||veon-udc.digital.medallia.eu^$third-party
 ||vercel-analytics.com^$third-party
-||vgtimes.*/?from=top&_pjax=$xmlhttprequest
 ||vicomi.com/api/*/analytics/$third-party
 ||videoplayerhub.com^$third-party
 ||viqeo.tv/stats?
@@ -1203,7 +1210,11 @@ www.google.*##+js(remove-attr, jsaction, #islsp c-wiz a[href^="http"][data-ved][
 sfw.so###banner_counters
 sinoptik.ua###bigmirTop
 lurkmo.re,lurkmore.to###p-counters
+game4you.top,innal.top,naylo.top,rustorka.com,rustorka.net,rustorka.top,rustorkacom.lib###page_container > :nth-child(-n+5):not(a):not([id^="page_"])
+game4you.top,innal.top,naylo.top,rustorka.com,rustorka.net,rustorka.top,rustorkacom.lib###page_container > div[id][style*="height:"]
 game4you.top,rustorka.com,rustorka.net,rustorka.top,rustorkacom.lib###page_footer > .copyright > center:first-child
+game4you.top,innal.top,naylo.top,rustorka.com,rustorka.net,rustorka.top,rustorkacom.lib###page_header > :not(div)
+game4you.top,innal.top,naylo.top,rustorka.com,rustorka.net,rustorka.top,rustorkacom.lib###page_header > div[id][style*="height:"]:not(#main_nav)
 fastpic.ru###picContainer > img
 happy-hack.net#?##side_right > .block_r:-abp-has(> div [href*="liveinternet.ru/"])
 browserleaks.com###unsafe-inline
@@ -1213,8 +1224,6 @@ kino.mail.ru,pogoda.mail.ru,sportmail.ru,tv.mail.ru##+js(json-prune, is_vpn)
 search.ukr.net##+js(remove-attr, data-cturl, .searchresults a, stay)
 mail.ukr.net##+js(remove-attr, data-safe-proxy-url, a, stay)
 rutr.life,rutracker.lib,rutracker.net,rutracker.nl,rutracker.org##+js(set-constant, BB.disableRefLinks, true)
-livejournal.com,olegmakarenko.ru,periskop.su,shakko.ru,shiro-kino.ru,vadimrazumov.ru##+js(set-constant, Object.prototype.Begun, undefined)
-livejournal.com,olegmakarenko.ru,periskop.su,shakko.ru,shiro-kino.ru,vadimrazumov.ru##+js(set-constant, Object.prototype.antiadblock, false)
 ivi.ru##+js(set-constant, Object.prototype.canShowMoreAds, noopFunc)
 ivi.ru##+js(set-constant, Object.prototype.hasAdv, noopFunc)
 rambler.ru##._3S8wP > div:first-child + div
@@ -1253,11 +1262,11 @@ tass.ru##[class^="Footer_liveinternet"]
 livejournal.com,olegmakarenko.ru,periskop.su,shakko.ru,shiro-kino.ru,vadimrazumov.ru##[data-react-rcm-block]
 anilib.*,animelib.*##+js(json-prune-xhr-response, meta.country, , propsToMatch, /api/anime)
 rambler.ru#?#article div:-abp-has(> div > [id^="rcmw-container-"])
-game4you.top,innal.top,naylo.top,rustorka.com,rustorka.net,rustorka.top,rustorkacom.lib##body[onload] > [id]:not([class]):nth-child(-n+7):not([id^="ajax"]):not([id^="body_"]):not([id^="fancybox-"])
 championat.*,eda.*,gazeta.press,gazeta.ru,~id.rambler.ru,lenta.news,lenta.ru,letidor.*,moslenta.*,motor.*,passion.*,~quiz.rambler.ru,quto.*,rambler.*,~vp.rambler.ru,wmj.*,www.afisha.*##^script:has-text('getPrefixes')
 championat.*,eda.*,gazeta.press,gazeta.ru,~id.rambler.ru,lenta.news,lenta.ru,letidor.*,~mail.rambler.*,moslenta.*,motor.*,passion.*,~quiz.rambler.ru,quto.*,rambler.*,~vp.rambler.ru,wmj.*,www.afisha.*##+js(abort-on-stack-trace, Object.prototype.getBaseFingerprint, inlineScript)
 championat.*,eda.*,gazeta.press,gazeta.ru,~id.rambler.ru,lenta.news.lenta.ru,letidor.*,moslenta.*,motor.*,passion.*,~quiz.rambler.ru,quto.*,rambler.*,~vp.rambler.ru,wmj.*,www.afisha.*##+js(json-prune, Blocks)
 rambler.ru##circle[stroke-dashoffset]
+game4you.top,innal.top,naylo.top,rustorka.com,rustorka.net,rustorka.top,rustorkacom.lib##div[id] > div[style*="666666"]
 inoreader.com##div[id^="leaderboard_ad"] > *
 dzen.*,frontend.vh.yandex.ru,naydex.net,widgets.kinopoisk.ru,yastatic.net##+js(set-constant, Object.prototype.hasPreroll, null)
 radioprofusion.com##footer > .counter
@@ -1332,14 +1341,14 @@ mail.yandex.*##+js(remove-attr, data-link-id, a, stay)
 mail.yandex.*##+js(set-constant, Object.prototype.DirectLine, undefined)
 mail.yandex.*##.mail-Page-Body .Popup2 > .Tooltip-Content:has-text(/^© 202/)
 mail.yandex.*##.qa-LeftColumn-Footer-Promo[href="https://ya.ru"]:style(top: 32px !important; left: 6px !important; height: 36px !important; width: 60px !important; position: fixed !important; z-index: 2001 !important; opacity: 0 !important)
-mail.yandex.*##[data-testid^="page-layout_"] [data-testid="layout-main"] ~ div:not(:empty):style(display: none !important)
-mail.yandex.*##[id^="js-mail-layout-content-header"] > div ~ div:not([data-testid]):style(min-height: 0 !important; margin-top: unset !important)
+mail.yandex.*##[id^="js-mail-"][id$="-content-header"] > div ~ div:not([data-testid]):style(min-height: 0 !important; margin-top: unset !important)
 mail.yandex.*##div[class^="MidgetsPanel"]:style(display: none !important)
+mail.yandex.*##div[class^="PageLayout-m__body-"] [data-testid="layout-main"] ~ div:not(:empty):style(display: none !important)
 meteum.ai##+js(abort-on-property-write, __pcodeAllActiveTestIds)
 newssearch.yandex.*##.news-advert__column:style(display: none !important)
 tv.yandex.*##.recommended-ott:style(display: none !important)
 ya.*##.mini-suggest__row > [style="height: 58px;"] ~ .mini-suggest__popup:style(top: 58px !important)
-ya.*##html[class*="-services_"] [data-test-id="feed"]:style(display: none !important)
+ya.*##html[class*="-services_"] [data-id="rythm-feed"]:style(display: none !important)
 ya.*##html[class*="-services_"] div[class^="search"][class*="__wrapper body"] + div[class^="body"] > div:style(display: none !important)
 ya.*##html[class*="-services_"] section > ul:style(display: none !important)
 ya.*,yandex.*##.content__right div:has(> div > button:matches-attr(/[a-z0-9]/=/advertiser/)):style(display: none !important)
@@ -1348,7 +1357,7 @@ ya.*,yandex.*##.DirectSnippet:style(display: none !important)
 ya.*,yandex.*##.dist-stripe:style(display: none !important)
 ya.*,yandex.*##.ImagesViewer-LayoutSideblock div[class$="-Card"] ~ div[class*="-Card "]:style(display: none !important)
 ya.*,yandex.*##.RsyaOrganic:style(display: none !important)
-ya.*,yandex.*##.SerpListFeature > .SearchBlock ~ :not(.SearchBlock):style(display: none !important)
+ya.*,yandex.*##.SerpListFeature > [class*="SerpFeature"] ~ :not([class*="SerpFeature"]):style(display: none !important)
 ya.*,yandex.*##.VideoViewer div[class*="_placement_"]:style(display: none !important)
 ya.*,yandex.*##[class*="video"] div[class*="-Direct_placement_"]:style(display: none !important)
 ya.*,yandex.*##[id][aria-label] > [class*="_card"]:has(> div > div > [data-event-required]):style(display: none !important)
@@ -1398,11 +1407,10 @@ yandex.com##.serp-list > div[data-bem*=".jpg"] ~ div .Root[id]:style(display: no
 ||yastatic.net/s3/games-static/_/build/game/desktop/yandex/Promo.$important
 ||yastatic.net/yandex-video-player-iframe-api-bundles-stable/*?adsdk-try=$empty
 ~games.s3.yandex.net,ya.*,yandex.*##+js(no-xhr-if, yabs.yandex.ru/count/)
-~mail.yandex.*,~yandex.net,ya.*,yandex.*##+js(abort-on-property-read, __activeTestIds)
-~mail.yandex.*,~yandex.net,ya.*,yandex.*##+js(abort-on-property-write, __pcodeAllActiveTestIds)
 ~mail.yandex.*,~yandex.net,ya.*,yandex.*##+js(set-constant, Object.prototype.initPcode, undefined)
 ~yandex.net,mail.yandex.*,yandex.*##.mail-Layout-Main > .mail-Advanced-Search ~ div[class^="ns-view-"] div[style^="height:"][style*="!important"] > div:style(display: none !important)
 ~yandex.net,mail.yandex.*,yandex.*##.PSHeader-Pro:style(display: none !important)
+~yandex.net,ya.*,yandex.*##+js(abort-on-property-read, AdFox_getCodeScript)
 ~yandex.net,ya.*,yandex.*##+js(set-constant, Object.prototype.Rtb, undefined)
 !#if env_mv3
 dzen.ru,sportsdzen.ru,ya.ru##+js(addEventListener-defuser, /beforeunload|pagehide/, 0x)
@@ -1525,13 +1533,20 @@ ya.*,~yandex.net,yandex.*##body > div[style="position:absolute;left:-10px;top:0;
 ||allarknow.online/*block=$subdocument,removeparam=block
 ||aniqit.com/*geoblock=$subdocument,removeparam=geoblock
 ||ashdi.vip/*geoblock=$subdocument,removeparam=geoblock
+||datavex.ws/embed/*geo_block=$subdocument,removeparam=geo_block
+||datavex.ws/embed/*geoBlock=$subdocument,removeparam=geoBlock
+||embf.net/embed/*geo_block=$subdocument,removeparam=geo_block
+||embf.net/embed/*geoBlock=$subdocument,removeparam=geoBlock
 ||kodik.cc/*geoblock=$subdocument,removeparam=geoblock
 ||kodik.info/*geoblock=$subdocument,removeparam=geoblock
 ||kodikdb.com/*geoblock=$subdocument,removeparam=geoblock
 ||kodikplayer.com/*geoblock=$subdocument,removeparam=geoblock
 ||namy.ws/embed/*geo_block=$subdocument,removeparam=geo_block
 ||namy.ws/embed/*geoBlock=$subdocument,removeparam=geoBlock
+||nextembed.ws/embed/*geo_block=$subdocument,removeparam=geo_block
+||nextembed.ws/embed/*geoBlock=$subdocument,removeparam=geoBlock
 ||obrut.show/*geo_block=$subdocument,removeparam=geo_block
+||obrut.show/*geoBlock=$subdocument,removeparam=geoBlock
 ||online-serial.com/*block=$subdocument,removeparam=block
 ||ortified.ws/embed/*geo_block=$subdocument,removeparam=geo_block
 ||ortified.ws/embed/*geoBlock=$subdocument,removeparam=geoBlock
@@ -1567,6 +1582,7 @@ $document,removeparam=rcmd_id,domain=radiosputnik.ru|ria.ru
 $document,removeparam=redirect_ts,domain=ya.ru
 $document,removeparam=ref_domain,domain=vkvideo.ru
 $document,removeparam=snr,domain=steamcommunity.com|steamgames.com|steampowered.com
+$document,removeparam=socialAlias,domain=www.kinopoisk.ru
 $document,removeparam=source,domain=banki.ru
 $document,removeparam=srsltid
 $document,removeparam=topblock,domain=3dnews.ru
@@ -1632,7 +1648,8 @@ $removeparam=pclid
 $removeparam=pulse_traffic
 $removeparam=rank,domain=kufar.by
 $removeparam=redirect_ts,domain=ya.ru
-$removeparam=ref,domain=dtf.ru|sports.ru|vc.ru
+$removeparam=ref,domain=dtf.ru|russianfood.com|sports.ru|vc.ru
+$removeparam=ref2,domain=sports.ru
 $removeparam=ref_src
 $removeparam=ref_url
 $removeparam=referrer_clid
@@ -1641,6 +1658,7 @@ $removeparam=searchid,domain=kufar.by
 $removeparam=short_domain,domain=torbobit.net|tourbobit.com|tourbobit.net|turbobeet.net|turbobi.pw|turbobif.com|turbobit.net|turbobita.net|turbobits.cc|turbobits.net|turboobit.com
 $removeparam=source_ve_path,domain=youtube.com
 $removeparam=sub_confirmation,domain=youtube.com
+$removeparam=token,domain=russianfood.com
 $removeparam=traffic_source
 $removeparam=tt_content,domain=twitch.tv
 $removeparam=tt_medium,domain=twitch.tv
@@ -1678,7 +1696,7 @@ $removeparam=ysclid
 /?ref=tg$document,removeparam=ref
 ?es=smi2$document,removeparam=es
 ?from=$document,removeparam=from,domain=3dnews.ru|7days.ru|~account.mail.ru|~auth.mail.ru|auto.ru|autodaily.ru|autonews.ru|autopilot.ru|habr.com|igromania.ru|klops.ru|kommersant.ru|kp.ru|libertycity.net|libertycity.ru|~light.mail.ru|mail.ru|metro-cc.ru|mk.ru|myweekend.ru|ntv.ru|~o2.mail.ru|ozon.ru|peers.tv|rbc.ru|rbcautonews.ru|rbclifemedia.ru|rbcrealty.ru|ridus.ru|sportmail.ru|sportrbc.ru|sports.ru|vkplay.ru
-?from=$document,xmlhttprequest,removeparam=from,domain=vedomosti.ru
+?from=$document,xmlhttprequest,removeparam=from,domain=libertycity.net|libertycity.ru|vedomosti.ru|vgtimes.com|vgtimes.ru
 ?from=RCM-$removeparam=from
 ?from=smi2agg$document,removeparam=from
 ?prov=ukrnet$removeparam=prov
@@ -1775,11 +1793,15 @@ $document,removeparam=rid,domain=dzen.ru|sportsdzen.ru
 $document,removeparam=rubric,domain=dzen.ru|sportsdzen.ru
 $document,removeparam=secdata,domain=dzen.ru
 $document,removeparam=stid,domain=dzen.ru|sportsdzen.ru
-$document,removeparam=story,domain=dzen.ru|sportsdzen.ru
 $document,removeparam=t,domain=dzen.ru|sportsdzen.ru
 $document,removeparam=tail_polnotekst_quota,domain=dzen.ru|sportsdzen.ru
 $document,removeparam=tst,domain=dzen.ru|sportsdzen.ru
 $document,removeparam=tt,domain=dzen.ru|sportsdzen.ru
+!
+! GitHub
+||github.com^$document,removeparam=email_source
+||github.com^$document,removeparam=email_token
+||github.com^$document,removeparam=notification_id
 !
 ! Google search
 ||www.google.*/search?$removeparam=aqs
@@ -1799,14 +1821,12 @@ $document,removeparam=tt,domain=dzen.ru|sportsdzen.ru
 ||www.google.*/search?$removeparam=newwindow
 ||www.google.*/search?$removeparam=oq
 ||www.google.*/search?$removeparam=rlz
-||www.google.*/search?$removeparam=sa
 ||www.google.*/search?$removeparam=sca_esv
 ||www.google.*/search?$removeparam=sca_upv
 ||www.google.*/search?$removeparam=sclient
 ||www.google.*/search?$removeparam=sei
 ||www.google.*/search?$removeparam=source
 ||www.google.*/search?$removeparam=sourceid
-||www.google.*/search?$removeparam=sstk
 ||www.google.*/search?$removeparam=sxsrf
 ||www.google.*/search?$removeparam=uact
 ||www.google.*/search?$removeparam=ved
@@ -1916,6 +1936,7 @@ $document,removeparam=tvtd,domain=svpressa.ru
 ||yandex.*/search/$document,removeparam=search_source
 ||yandex.*/search/$document,removeparam=src
 ||yandex.*/search/$document,removeparam=suggest_reqid
+||yandex.*=globalbar_$document,removeparam=from
 ||yandex.*=tabbar$document,removeparam=from
 ||yandex.*=tabbar$document,removeparam=source
 !
