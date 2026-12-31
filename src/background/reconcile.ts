@@ -3,7 +3,7 @@
 // Идемпотентно: можно вызывать сколько угодно раз, лишних вызовов API не делается.
 // Вызывается при установке/обновлении (набор включённых rulesets не переживает обновление
 // расширения), при старте браузера и после каждого изменения настроек.
-import { NO_ROOM_KEY, normalizeNoRoom } from '../shared/rulesets-status.ts';
+import { NO_ROOM_KEY, normalizeFailedRulesets } from '../shared/rulesets-status.ts';
 import { enabledLists, type Settings } from '../shared/settings.ts';
 import { YOUTUBE_SCRIPT_ID, youtubeScript } from '../shared/youtube.ts';
 import { reconcileAction } from './action.ts';
@@ -42,16 +42,16 @@ function scopeRule(
 
 /**
  * Гарантированный минимум (30 000 правил) достаётся спискам, включённым в манифесте; остальные
- * берут место из общего лимита Chrome, который делят все расширения. Если места не хватает,
- * updateEnabledRulesets отклоняется целиком — тогда списки включаются по одному в порядке
- * приоритета (FILTER_LIST_IDS), а не поместившиеся запоминаются для страницы настроек.
+ * берут место из общего лимита Chrome, который делят все расширения. При отказе API
+ * (например, из-за лимита) пробуем включать списки по одному в порядке приоритета
+ * (FILTER_LIST_IDS). Сохраняем для интерфейса только отказы индивидуального включения.
  */
 async function reconcileRulesets(settings: Settings): Promise<void> {
   const desired: string[] = settings.enabled ? enabledLists(settings) : [];
   const current = await chrome.declarativeNetRequest.getEnabledRulesets();
   const enableRulesetIds = desired.filter((id) => !current.includes(id));
   const disableRulesetIds = current.filter((id) => !desired.includes(id));
-  const noRoom: string[] = [];
+  const failed: string[] = [];
   if (enableRulesetIds.length > 0 || disableRulesetIds.length > 0) {
     try {
       await chrome.declarativeNetRequest.updateEnabledRulesets({
@@ -67,23 +67,23 @@ async function reconcileRulesets(settings: Settings): Promise<void> {
         try {
           await chrome.declarativeNetRequest.updateEnabledRulesets({ enableRulesetIds: [id] });
         } catch (error) {
-          console.warn('Список не включён: нет места в общем лимите правил Chrome', id, error);
-          noRoom.push(id);
+          console.warn('Chrome не включил сетевые правила списка', id, error);
+          failed.push(id);
         }
       }
     }
   }
-  await saveNoRoom(noRoom);
+  await saveFailedRulesets(failed);
 }
 
 /**
- * Запоминает списки, которым не хватило места. Каждый нужный, но не включённый список пробуется
+ * Запоминает отказы Chrome. Каждый нужный, но не включённый список пробуется
  * заново при каждой сверке, поэтому прошлый статус не нужен. Пишет, только если он изменился.
  */
-async function saveNoRoom(failed: readonly string[]): Promise<void> {
+async function saveFailedRulesets(failed: readonly string[]): Promise<void> {
   const stored = await chrome.storage.local.get(NO_ROOM_KEY);
-  const before = normalizeNoRoom(stored[NO_ROOM_KEY]);
-  const next = normalizeNoRoom(failed);
+  const before = normalizeFailedRulesets(stored[NO_ROOM_KEY]);
+  const next = normalizeFailedRulesets(failed);
   if (JSON.stringify(next) !== JSON.stringify(before)) {
     await chrome.storage.local.set({ [NO_ROOM_KEY]: next });
   }

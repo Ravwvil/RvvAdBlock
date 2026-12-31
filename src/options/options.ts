@@ -7,7 +7,7 @@ import { listsAge } from '../shared/filters-age.ts';
 import type { FilterListMeta, FiltersMeta } from '../shared/filters-meta.ts';
 import type { UiRequest } from '../shared/messages.ts';
 import { toUnicodeHostname } from '../shared/punycode.ts';
-import { NO_ROOM_KEY, normalizeNoRoom } from '../shared/rulesets-status.ts';
+import { watchFailedRulesets } from '../shared/rulesets-status.ts';
 import {
   parseSettingsFile,
   SETTINGS_FILE_MAX_BYTES,
@@ -96,8 +96,7 @@ const backupStatus = byId('backup-status');
 
 let settings: Settings;
 let filtersMeta: FiltersMeta = { lists: [], entityRules: { firstId: 0, blockMaxId: -1 } };
-/** Списки, чьи сетевые правила Chrome не включил из-за общего лимита (пишет service worker). */
-let noRoom: FilterListId[] = [];
+let failedRulesets: FilterListId[] = [];
 /** Что сейчас отрисовано в белом списке — чтобы не перестраивать его без нужды и не терять фокус. */
 let renderedAllowlist: string | null = null;
 
@@ -177,8 +176,6 @@ function renderLists(): void {
         type: 'checkbox',
         id: `list-${list.id}`,
         'data-list': list.id,
-        // Предупреждение «нет места» тоже описывает список (пока оно скрыто, его не читают).
-        'aria-describedby': `list-${list.id}-meta list-${list.id}-noroom`,
         checked: settings.rulesets[list.id],
       });
       return h(
@@ -189,19 +186,25 @@ function renderLists(): void {
         listMetaLine(list),
         h(
           'p',
-          { class: 'list-item__warning', id: `list-${list.id}-noroom`, hidden: true },
-          t('listsNoRoom'),
+          { class: 'list-item__warning', id: `list-${list.id}-warning`, hidden: true },
+          t('listsNetworkWarning'),
         ),
       );
     }),
   );
 }
 
-/** Пометка у списков, которым не хватило места в общем лимите правил Chrome. */
-function renderNoRoom(): void {
+/** Скрытое предупреждение не должно попадать и в описание для экранного диктора. */
+function renderListWarnings(): void {
   for (const list of filtersMeta.lists) {
-    const warning = document.getElementById(`list-${list.id}-noroom`);
-    if (warning) warning.hidden = !noRoom.includes(list.id);
+    const warning = byId(`list-${list.id}-warning`);
+    const meta = `list-${list.id}-meta`;
+    warning.hidden =
+      !settings.enabled || !settings.rulesets[list.id] || !failedRulesets.includes(list.id);
+    byId(`list-${list.id}`).setAttribute(
+      'aria-describedby',
+      warning.hidden ? meta : `${meta} ${warning.id}`,
+    );
   }
 }
 
@@ -227,6 +230,7 @@ function render(): void {
     const checkbox = document.getElementById(`list-${list.id}`) as HTMLInputElement | null;
     if (checkbox) checkbox.checked = settings.rulesets[list.id];
   }
+  renderListWarnings();
   renderListsAge();
 }
 
@@ -459,11 +463,6 @@ byId('backup-apply').addEventListener('click', () => {
 
 // Изменения из popup (или другой вкладки настроек) сразу отражаются здесь.
 chrome.storage.onChanged.addListener((changes, area) => {
-  const status = changes[NO_ROOM_KEY];
-  if (area === 'local' && status) {
-    noRoom = normalizeNoRoom(status.newValue);
-    renderNoRoom();
-  }
   const change = changes[SETTINGS_KEY];
   if (area !== 'local' || !change || settings === undefined) return;
   settings = normalizeSettings(change.newValue);
@@ -472,16 +471,14 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 async function init(): Promise<void> {
   applyI18n();
-  const [loaded, meta, stored] = await Promise.all([
-    call({ type: 'getSettings' }),
-    loadFiltersMeta(),
-    chrome.storage.local.get(NO_ROOM_KEY),
-  ]);
-  [settings, filtersMeta, noRoom] = [loaded, meta, normalizeNoRoom(stored[NO_ROOM_KEY])];
+  [settings, filtersMeta] = await Promise.all([call({ type: 'getSettings' }), loadFiltersMeta()]);
   renderLists();
   render();
-  renderNoRoom();
   renderAbout();
+  await watchFailedRulesets((ids) => {
+    failedRulesets = ids;
+    renderListWarnings();
+  });
 }
 
 init().catch((error: unknown) => {

@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ENTITY_HOSTS_KEY, ENTITY_RULE_ID_BASE } from '../../../src/shared/entity-rules.ts';
 import { FILTER_LIST_IDS, type FilterListId } from '../../../src/shared/filter-lists.ts';
-import { NO_ROOM_KEY } from '../../../src/shared/rulesets-status.ts';
+import { NO_ROOM_KEY, watchFailedRulesets } from '../../../src/shared/rulesets-status.ts';
 import type { Settings } from '../../../src/shared/settings.ts';
 import { YOUTUBE_SCRIPT_ID } from '../../../src/shared/youtube.ts';
 import { installChromeMock, servePackageFiles, type ChromeMock } from '../helpers/chrome-mock.ts';
@@ -109,6 +109,40 @@ describe('reconcile: rulesets', () => {
     await reconcile(settings());
     expect(mock.state.actionOptions).toEqual({ displayActionCountAsBadgeText: true });
   });
+
+  it('при другом отказе API не сообщает о нехватке места и повторяет попытку', async () => {
+    mock.state.enabledRulesets = allExcept('easyprivacy', 'ublock');
+    const error = new Error('Internal error');
+    const update = mock.chrome.declarativeNetRequest.updateEnabledRulesets;
+    // Сначала отклонён общий вызов, затем включение одного EasyPrivacy.
+    update.mockRejectedValueOnce(error).mockRejectedValueOnce(error);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    onTestFinished(() => warn.mockRestore());
+    await reconcile(settings());
+    expect(mock.state.enabledRulesets.sort()).toEqual(allExcept('easyprivacy'));
+    expect(mock.state.storage[NO_ROOM_KEY]).toEqual(['easyprivacy']);
+    expect(warn).toHaveBeenCalledWith(
+      expect.not.stringMatching(/лимит|места/i),
+      'easyprivacy',
+      error,
+    );
+
+    await reconcile(settings());
+    expect(mock.state.enabledRulesets.sort()).toEqual(allExcept());
+    expect(mock.state.storage[NO_ROOM_KEY]).toEqual([]);
+  });
+
+  it('сверка во время загрузки интерфейса не затирается прежним статусом', async () => {
+    mock.state.storage[NO_ROOM_KEY] = ['ublock'];
+    const show = vi.fn();
+    // get уже прочитал прежнее значение, но onChanged приходит раньше его ответа.
+    const loading = watchFailedRulesets(show);
+    await chrome.storage.local.set({ [NO_ROOM_KEY]: ['easylist', 'unknown', 'easylist'] });
+    await loading;
+    expect(show).toHaveBeenCalledExactlyOnceWith(['easylist']);
+    await reconcile(settings());
+    expect(show).toHaveBeenLastCalledWith([]);
+  });
 });
 
 describe('reconcile: общий лимит правил Chrome', () => {
@@ -142,6 +176,15 @@ describe('reconcile: общий лимит правил Chrome', () => {
     await reconcile(settings());
     await reconcile(settings({ enabled: false }));
     expect(mock.state.enabledRulesets).toEqual([]);
+    expect(mock.state.storage[NO_ROOM_KEY]).toEqual([]);
+  });
+
+  it('при выключении недоступного списка снимает статус без повторного включения', async () => {
+    await reconcile(settings());
+    expect(mock.state.storage[NO_ROOM_KEY]).toEqual(['ublock']);
+    mock.chrome.declarativeNetRequest.updateEnabledRulesets.mockClear();
+    await reconcile(settings({ rulesets: rulesetsWithout('ublock') }));
+    expect(mock.chrome.declarativeNetRequest.updateEnabledRulesets).not.toHaveBeenCalled();
     expect(mock.state.storage[NO_ROOM_KEY]).toEqual([]);
   });
 });

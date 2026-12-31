@@ -20,6 +20,15 @@
   "popupStatusOn": { "message": "Protection is on for this site" },
   "popupStatusSiteOff": { "message": "Protection is off for this site" },
   "popupStatusGlobalOff": { "message": "The extension is turned off" },
+  "popupNetworkWarningOne": {
+    "message": "Chrome couldn't enable network rules for $COUNT$ filter list.",
+    "placeholders": { "count": { "content": "$1", "example": "1" } }
+  },
+  "popupNetworkWarningMany": {
+    "message": "Chrome couldn't enable network rules for $COUNT$ filter lists.",
+    "placeholders": { "count": { "content": "$1", "example": "2" } }
+  },
+  "popupOpenLists": { "message": "View filter lists in settings" },
   "popupBlocked": { "message": "Blocked on this page" },
   "popupBlockedUnknown": { "message": "Count unavailable for this page" },
   "popupBlockedByList": { "message": "By list" },
@@ -187,8 +196,8 @@
     "message": "The lists haven't been updated for a while, so new ads may get through. Install a newer version of the extension or rebuild it with fresh lists (npm run filters:update, then npm run build)."
   },
   "listsHomepage": { "message": "List homepage" },
-  "listsNoRoom": {
-    "message": "This list's network rules are not enabled: Chrome's global rule limit, shared by all extensions, has no room left. The list's element hiding and scripts still work. Chrome will retry on the next start or settings change."
+  "listsNetworkWarning": {
+    "message": "Chrome couldn't enable this list's network rules. Element hiding and scripts may still work. The extension will try again when you restart Chrome or change settings."
   },
   "listsBudgetHelp": {
     "message": "Chrome guarantees an extension 30,000 network rules — the first lists get them. The rest are enabled from Chrome's global limit if it has room."

@@ -20,6 +20,15 @@
   "popupStatusOn": { "message": "Защита включена на этом сайте" },
   "popupStatusSiteOff": { "message": "Защита выключена на этом сайте" },
   "popupStatusGlobalOff": { "message": "Расширение выключено" },
+  "popupNetworkWarningOne": {
+    "message": "Chrome не включил сетевые правила $COUNT$ списка.",
+    "placeholders": { "count": { "content": "$1", "example": "1" } }
+  },
+  "popupNetworkWarningMany": {
+    "message": "Chrome не включил сетевые правила $COUNT$ списков.",
+    "placeholders": { "count": { "content": "$1", "example": "2" } }
+  },
+  "popupOpenLists": { "message": "Посмотреть списки в настройках" },
   "popupBlocked": { "message": "Заблокировано на странице" },
   "popupBlockedUnknown": { "message": "Число недоступно для этой страницы" },
   "popupBlockedByList": { "message": "По спискам" },
@@ -191,8 +200,8 @@
   },
   "listsHomepage": { "message": "Сайт списка" },
   "listsSaved": { "message": "Сохранено." },
-  "listsNoRoom": {
-    "message": "Сетевые правила этого списка не включены: в общем лимите правил Chrome, который делят все расширения, нет места. Скрытие элементов и скрипты списка работают. Chrome попробует снова при следующем запуске или изменении настроек."
+  "listsNetworkWarning": {
+    "message": "Chrome не включил сетевые правила этого списка. Скрытие элементов и скрипты могут работать. Расширение повторит попытку при следующем запуске браузера или изменении настроек."
   },
   "listsBudgetHelp": {
     "message": "Chrome гарантирует расширению 30 000 сетевых правил — их получают первые списки. Остальные включаются из общего лимита Chrome, если в нём есть место."

@@ -43,6 +43,17 @@
   background: var(--off);
 }
 
+.network-warning {
+  margin: 6px 0 0;
+  color: var(--warn);
+  font-size: 13px;
+}
+
+.network-warning a {
+  display: block;
+  width: fit-content;
+}
+
 .counter {
   margin: 12px 0;
   padding: 10px 12px;

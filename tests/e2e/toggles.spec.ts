@@ -56,7 +56,7 @@ test.describe('переключатели', () => {
   });
 });
 
-test.describe('списки фильтров: общий лимит правил Chrome', () => {
+test.describe('списки фильтров: сетевые правила', () => {
   test('список, выключенный по умолчанию, включается в настройках', async ({
     extension,
     server,
@@ -80,28 +80,113 @@ test.describe('списки фильтров: общий лимит правил
     expect(server.requested('lists.localhost', '/adguardurltracking.js')).toBe(true);
   });
 
-  test('списки по умолчанию включены; список без места помечается в настройках', async ({
+  test('отказ Chrome, переход из popup к спискам, выключение списка и восстановление', async ({
     extension,
+    server,
   }) => {
-    // В чистом профиле места хватает всем: списки сверх манифеста включает service worker.
-    await expect
-      .poll(async () => (await extension.enabledRulesets()).length)
-      .toBe(DEFAULT_IDS.length);
+    const site = await openTestPage(extension.context, server);
+    const popup = await extension.context.newPage();
+    await popup.goto(extension.popupUrl(await extension.tabIdOf(site)));
+    await expect(popup.getByRole('main')).toHaveAttribute('aria-busy', 'false');
+    await expect(popup.locator('#error')).toBeHidden();
+    const warning = popup.locator('#network-warning');
+    const text = popup.locator('#network-warning-text');
+    await expect(warning).toBeHidden();
+    expect((await extension.enabledRulesets()).sort()).toEqual([...DEFAULT_IDS].sort());
 
-    const options = await extension.context.newPage();
-    await options.goto(extension.optionsUrl());
+    // Убираем два набора из DNR, оставляя их выбранными. Только их повторное включение
+    // отклоняем в worker. Остальные вызовы (включая отключение защиты) выполняет Chrome.
+    const worker = extension.context.serviceWorkers()[0];
+    if (!worker) throw new Error('Service worker расширения не запущен');
+    const restore = await worker.evaluateHandle(async () => {
+      const dnr = chrome.declarativeNetRequest;
+      const update = dnr.updateEnabledRulesets.bind(dnr);
+      await update({ disableRulesetIds: ['easylist', 'adguardbase'] });
+      dnr.updateEnabledRulesets = (request) => {
+        if (request.enableRulesetIds?.includes('easylist')) {
+          return Promise.reject(new Error('The number of enabled static rules exceeds the limit.'));
+        }
+        if (request.enableRulesetIds?.includes('adguardbase')) {
+          return Promise.reject(new Error('Internal error'));
+        }
+        return update(request);
+      };
+      return () => {
+        dnr.updateEnabledRulesets = update;
+      };
+    });
+    await extension.rpc({ type: 'setMode', mode: 'all' });
+    await expect(warning).toBeVisible();
+    await expect(text).toHaveText(/Chrome .*(2 списков|2 filter lists)\./);
+    await expect(text).not.toContainText(/лимит|limit/i);
+
+    const opened = extension.context.waitForEvent('page');
+    await warning.getByRole('link').click();
+    const options = await opened;
+    await expect(options).toHaveURL(`${extension.optionsUrl()}#lists`);
+    const base = options.locator('#list-adguardbase-warning');
+    const easy = options.locator('#list-easylist-warning');
     await expect(options.locator('#list-adguardbase')).toBeChecked();
-    await expect(options.locator('#list-adguardbase-noroom')).toBeHidden();
+    for (const note of [base, easy]) {
+      await expect(note).toBeVisible();
+      await expect(note).toContainText(/Chrome .*(сетевые правила|network rules)/);
+      await expect(note).not.toContainText(/лимит|limit/i);
+    }
+    await expect(options.locator('#list-ruadlist-warning')).toBeHidden();
 
-    // Нехватку места в общем лимите не воспроизвести в чистом профиле — статус пишем сами,
-    // как это сделал бы service worker; страница настроек реагирует на изменение хранилища.
-    await extension.evaluate(
+    // При повторном открытии читается уже записанный статус. Выключение одного списка
+    // оставляет предупреждение второго до успешной сверки.
+    await popup.reload();
+    await expect(warning).toBeVisible();
+    await options.locator('#list-easylist').uncheck();
+    await expect(options.locator('#lists-status')).not.toBeEmpty();
+    await expect(easy).toBeHidden();
+    await expect(base).toBeVisible();
+    await expect(text).toHaveText(/Chrome .*(1 списка|1 filter list)\./);
+
+    await popup.locator('#site-toggle').click();
+    await expect(popup.locator('#site-status')).toHaveAttribute('data-state', 'off');
+    await expect(warning).toBeHidden();
+    await expect(base).toBeVisible();
+    await popup.locator('#site-toggle').click();
+    await expect(warning).toBeVisible();
+
+    await popup.locator('#global-toggle').click();
+    await expect(popup.locator('#global-toggle')).toHaveAttribute('aria-checked', 'false');
+    await expect(warning).toBeHidden();
+    await expect(base).toBeHidden();
+    await popup.locator('#global-toggle').click();
+    await expect(warning).toBeVisible();
+    await expect(base).toBeVisible();
+
+    await restore.evaluate((reset) => reset());
+    await extension.rpc({ type: 'setMode', mode: 'all' });
+    expect(await extension.enabledRulesets()).toContain('adguardbase');
+    await expect(warning).toBeHidden();
+    await expect(base).toBeHidden();
+    await expect(popup.locator('#error')).toBeHidden();
+  });
+
+  test('нет предупреждения на невыбранном сайте и на странице расширения', async ({
+    fresh,
+    server,
+  }) => {
+    const site = await openTestPage(fresh.context, server);
+    const options = await fresh.extensionPage();
+    await fresh.evaluate(
       (key) => chrome.storage.local.set({ [key]: ['adguardbase'] }),
       NO_ROOM_KEY,
     );
-    await expect(options.locator('#list-adguardbase-noroom')).toBeVisible();
-    await expect(options.locator('#list-easylist-noroom')).toBeHidden();
-    await extension.evaluate((key) => chrome.storage.local.set({ [key]: [] }), NO_ROOM_KEY);
-    await expect(options.locator('#list-adguardbase-noroom')).toBeHidden();
+    await expect(options.locator('#list-adguardbase-warning')).toBeVisible();
+    const popup = await fresh.context.newPage();
+    // У страницы расширения поле url в tabs.query может отсутствовать.
+    const optionsId = await options.evaluate(async () => (await chrome.tabs.getCurrent())?.id);
+    if (optionsId === undefined) throw new Error('Вкладка настроек не найдена');
+    for (const id of [await fresh.tabIdOf(site), optionsId]) {
+      await popup.goto(fresh.popupUrl(id));
+      await expect(popup.getByRole('main')).toHaveAttribute('aria-busy', 'false');
+      await expect(popup.locator('#error')).toBeHidden();
+      await expect(popup.locator('#network-warning')).toBeHidden();
+    }
   });
 });

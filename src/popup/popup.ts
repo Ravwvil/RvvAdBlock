@@ -4,11 +4,19 @@
 import { TOGGLE_SITE_COMMAND } from '../shared/commands.ts';
 import { httpHostOf } from '../shared/domain.ts';
 import { DYNAMIC_RULESET_ID } from '../shared/entity-rules.ts';
+import type { FilterListId } from '../shared/filter-lists.ts';
 import { listsAge } from '../shared/filters-age.ts';
 import type { FiltersMeta } from '../shared/filters-meta.ts';
 import type { UiRequest } from '../shared/messages.ts';
 import { toUnicodeHostname } from '../shared/punycode.ts';
-import { canonicalAllowlistHost, enabledLists, type Settings } from '../shared/settings.ts';
+import { watchFailedRulesets } from '../shared/rulesets-status.ts';
+import {
+  canonicalAllowlistHost,
+  enabledLists,
+  normalizeSettings,
+  SETTINGS_KEY,
+  type Settings,
+} from '../shared/settings.ts';
 import { CLOSED_POPUPS_KEY, closedPopupsOf, normalizeClosedPopups } from '../shared/site-info.ts';
 import { findAllowlistEntry, isSiteProtected } from '../shared/site-scope.ts';
 import { uncoveredYoutubeDomains } from '../shared/youtube.ts';
@@ -26,6 +34,8 @@ interface TabInfo {
 const hostEl = byId('site-host');
 const statusEl = byId('site-status');
 const statusTextEl = byId('site-status-text');
+const networkWarning = byId('network-warning');
+const networkWarningText = byId('network-warning-text');
 const countEl = byId('blocked-count');
 const blockedDetails = byId('blocked-details');
 const blockedLists = byId('blocked-lists');
@@ -42,6 +52,8 @@ const reloadBanner = byId('reload-banner');
 const errorEl = byId('error');
 
 let settings: Settings;
+let failedRulesets: FilterListId[] = [];
+let pendingChanges = 0;
 let filtersMeta: FiltersMeta | null = null;
 let tab: TabInfo | null = null;
 /** Хосты всех фреймов страницы вкладки (пусто — узнать не удалось). */
@@ -89,6 +101,18 @@ function render(): void {
   setSwitch(globalToggle, settings.enabled);
   reloadBanner.hidden = !changed || host === null;
   renderYoutubeHint();
+  renderNetworkWarning();
+  renderListsAge();
+}
+
+function renderNetworkWarning(): void {
+  const count = failedRulesets.filter((id) => settings.rulesets[id]).length;
+  networkWarning.hidden = count === 0 || !tab?.host || !isSiteProtected(settings, tab.host);
+  if (networkWarning.hidden) return;
+  networkWarningText.textContent = t(
+    count === 1 ? 'popupNetworkWarningOne' : 'popupNetworkWarningMany',
+    formatNumber(count),
+  );
 }
 
 /**
@@ -123,6 +147,7 @@ function renderListsAge(): void {
 }
 
 async function apply(request: UiRequest): Promise<void> {
+  pendingChanges++;
   errorEl.hidden = true;
   try {
     settings = await call(request, () => {
@@ -140,6 +165,8 @@ async function apply(request: UiRequest): Promise<void> {
     render();
     errorEl.textContent = t(errorCode(error));
     errorEl.hidden = false;
+  } finally {
+    pendingChanges--;
   }
 }
 
@@ -258,9 +285,27 @@ async function init(): Promise<void> {
   applyI18n();
   [tab, settings] = await Promise.all([currentTab(), call({ type: 'getSettings' })]);
   render();
+  // Учитываем изменения извне. Для своих переключателей ждём ответа worker:
+  // запись в storage.local опережает применение правил.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    const change = changes[SETTINGS_KEY];
+    if (area !== 'local' || !change || pendingChanges > 0) return;
+    settings = normalizeSettings(change.newValue);
+    render();
+  });
+  const status = watchFailedRulesets((ids) => {
+    failedRulesets = ids;
+    renderNetworkWarning();
+  });
   // Разделы заполняются независимо. Готовый счётчик ещё не означает, что известны
   // хосты фреймов и сведения о сайте.
-  await Promise.all([showShortcut(), loadFrameHosts(), showSiteDetails(), showFilterStats()]);
+  await Promise.all([
+    status,
+    showShortcut(),
+    loadFrameHosts(),
+    showSiteDetails(),
+    showFilterStats(),
+  ]);
 }
 
 void init()
