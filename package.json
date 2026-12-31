@@ -19,6 +19,7 @@
     "check": "npm run lint && npm test",
     "browser:install": "playwright install --no-shell chromium",
     "bench": "node scripts/benchmark.ts",
+    "bench:browser": "npm run build -- --profile=e2e && playwright test --config=playwright.benchmark.config.ts",
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",

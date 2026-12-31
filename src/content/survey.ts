@@ -14,7 +14,9 @@ import {
   type SurveyResponse,
 } from '../shared/messages.ts';
 
-/** Пауза перед отправкой: за неё набирается пачка, а новый элемент не успевает надолго показаться. */
+/** Для первой пачки целевая пауза меньше кадра при 60 Гц. */
+export const SURVEY_FIRST_DELAY_MS = 8;
+/** Пауза при последующих изменениях DOM. */
 export const SURVEY_DELAY_MS = 20;
 /** Пауза, когда страница без остановки порождает новые class и id (счётчики в id и т. п.). */
 export const SURVEY_SLOW_DELAY_MS = 250;
@@ -89,15 +91,15 @@ export function createSurveyor(options: SurveyorOptions): Surveyor {
   function schedule(): void {
     if (stopped || scheduled || sending || pending.length === 0) return;
     const now = options.now();
+    const first = windowStart === -Infinity;
     if (now - windowStart > SURVEY_WINDOW_MS) {
       windowStart = now;
       windowSends = 0;
     }
     scheduled = true;
-    options.setTimer(
-      () => void flush(),
-      windowSends >= SURVEY_BURST || failures > 0 ? SURVEY_SLOW_DELAY_MS : SURVEY_DELAY_MS,
-    );
+    const delay = first ? SURVEY_FIRST_DELAY_MS : SURVEY_DELAY_MS;
+    const backoff = windowSends >= SURVEY_BURST || failures > 0;
+    options.setTimer(() => void flush(), backoff ? SURVEY_SLOW_DELAY_MS : delay);
   }
 
   const add = (prefix: string, name: string): void => {

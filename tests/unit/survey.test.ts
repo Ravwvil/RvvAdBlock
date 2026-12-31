@@ -3,6 +3,7 @@ import {
   createSurveyor,
   SURVEY_BURST,
   SURVEY_DELAY_MS,
+  SURVEY_FIRST_DELAY_MS,
   SURVEY_MAX_FAILURES,
   SURVEY_MAX_SEEN,
   SURVEY_WINDOW_MS,
@@ -83,7 +84,7 @@ describe('обзор страницы: учёт class и id', () => {
     surveyor.addClass('banner');
     // До срабатывания таймера ничего не уходит: пачка набирается.
     expect(state.sent).toEqual([]);
-    expect(fire()).toBe(SURVEY_DELAY_MS);
+    expect(fire()).toBe(SURVEY_FIRST_DELAY_MS);
     expect(state.sent).toEqual([['.ad', '#ad', '.banner']]);
     await reply({});
 
@@ -148,11 +149,12 @@ describe('обзор страницы: учёт class и id', () => {
 });
 
 describe('обзор страницы: темп отправок', () => {
-  it('редкие отправки всегда идут с короткой паузой', async () => {
+  it('сокращает паузу только перед первой отправкой за всё время жизни документа', async () => {
     const { state, surveyor, fire, reply } = harness();
+    expect(SURVEY_FIRST_DELAY_MS).toBeLessThan(SURVEY_DELAY_MS);
     for (let i = 0; i < SURVEY_BURST * 3; i++) {
       surveyor.addClass(`c${i}`);
-      expect(fire()).toBe(SURVEY_DELAY_MS);
+      expect(fire()).toBe(i === 0 ? SURVEY_FIRST_DELAY_MS : SURVEY_DELAY_MS);
       state.now += 150;
       await reply({});
     }
@@ -167,8 +169,9 @@ describe('обзор страницы: темп отправок', () => {
       state.now += 30;
       await reply({});
     }
-    expect(delays.slice(0, SURVEY_BURST)).toEqual(
-      Array<number>(SURVEY_BURST).fill(SURVEY_DELAY_MS),
+    expect(delays[0]).toBe(SURVEY_FIRST_DELAY_MS);
+    expect(delays.slice(1, SURVEY_BURST)).toEqual(
+      Array<number>(SURVEY_BURST - 1).fill(SURVEY_DELAY_MS),
     );
     expect(delays.slice(SURVEY_BURST)).toEqual([
       SURVEY_SLOW_DELAY_MS,

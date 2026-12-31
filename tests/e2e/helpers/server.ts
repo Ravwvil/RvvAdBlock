@@ -541,6 +541,21 @@ export async function startServer(): Promise<TestServer> {
     ) {
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.end(page(origin));
+    } else if (path === '/benchmark.html') {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      const blocks =
+        '<div id="generic" class="test-ad">Общий</div><div id="specific" class="site-only-ad">Доменный</div>';
+      // В шаблоне классы ещё не видны обзору документа. В статическом случае
+      // ставим отметку прямо перед тем, как парсер добавит блоки в DOM.
+      res.end(
+        html(
+          '',
+          '<p id="content">Контент</p>' +
+            (url.searchParams.has('static')
+              ? '<script>performance.mark("added")</script>' + blocks
+              : '<template>' + blocks + '</template>'),
+        ),
+      );
     } else if (path === '/quirks.html') {
       // Без doctype — режим совместимости: class и id сравниваются без учёта регистра.
       res.setHeader('content-type', 'text/html; charset=utf-8');
